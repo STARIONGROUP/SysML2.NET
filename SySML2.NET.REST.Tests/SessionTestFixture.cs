@@ -26,6 +26,7 @@ namespace SySML2.NET.REST.Tests
     using RichardSzalay.MockHttp;
 
     using SysML2.NET.Dal;
+    using SysML2.NET.PSM;
     using SysML2.NET.REST.Exceptions;
     using SysML2.NET.Serializer.Json;
 
@@ -129,16 +130,24 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(this.assembler.Cache, Is.Empty);
             }
 
-            var derivedSession = new Session(this.httpClientFactory.Object, new DeSerializer(), new Serializer(), clientOptions: new PsmApiClientOptions { IncludeDerivedProperties = true });
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects")
+                .With(request => !request.Headers.Contains(PreferenceHeaders.Prefer))
+                .Respond(JsonMediaType, "[]");
 
-            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").WithHeaders("Prefer", "include-derived").Respond(JsonMediaType, "[]");
+            await this.session.Open(new Uri("http://localhost/api"), null, CancellationToken.None);
 
-            await derivedSession.Open(new Uri("http://localhost/api"), CancellationToken.None);
+            Assert.That(this.session.Client, Is.Not.Null);
 
-            Assert.That(derivedSession.Client, Is.Not.Null);
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects")
+                .WithHeaders(PreferenceHeaders.Prefer, PreferenceHeaders.IncludeDerived)
+                .Respond(JsonMediaType, "[]");
+
+            await this.session.Open(new Uri("http://localhost/api"), new PsmApiClientOptions { RequestDerivedProperties = true }, CancellationToken.None);
+
+            Assert.That(this.session.Client, Is.Not.Null);
 
             this.mockHttp.VerifyNoOutstandingExpectation();
-            this.httpClientFactory.Verify(factory => factory.CreateClient(nameof(Session)), Times.Exactly(4));
+            this.httpClientFactory.Verify(factory => factory.CreateClient(nameof(Session)), Times.Exactly(5));
         }
 
         [Test]

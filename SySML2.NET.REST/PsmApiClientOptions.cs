@@ -15,8 +15,13 @@ namespace SySML2.NET.REST
     public class PsmApiClientOptions
     {
         /// <summary>
-        /// Gets or sets a value indicating whether request bodies carry the derived properties and every request sends the <c>Prefer: include-derived</c> header
+        /// Gets or sets a value indicating whether request bodies carry the derived properties of the data they send
         /// </summary>
-        public bool IncludeDerivedProperties { get; set; }
+        public bool SerializeDerivedProperties { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether every request asks the server for the derived properties with the <c>Prefer: include-derived</c> header
+        /// </summary>
+        public bool RequestDerivedProperties { get; set; }
     }
 }

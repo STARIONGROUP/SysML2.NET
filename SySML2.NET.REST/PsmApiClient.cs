@@ -44,11 +44,6 @@ namespace SySML2.NET.REST
         private const string JsonMediaType = "application/json";
 
         /// <summary>
-        /// The RFC 7240 preference asking the server to include the derived properties in its responses
-        /// </summary>
-        private const string IncludeDerivedPreference = "include-derived";
-
-        /// <summary>
         /// The pattern of one link-value of an RFC 8288 <c>Link</c> header, capturing its target and its relation type
         /// </summary>
         private const string LinkValueExpression = "<(?<target>[^>]*)>[^,]*?;\\s*rel=\"?(?<relation>[^\";,]+)\"?";
@@ -86,6 +81,11 @@ namespace SySML2.NET.REST
         /// The <see cref="JsonWriterOptions"/> used to write every request payload
         /// </summary>
         private static readonly JsonWriterOptions WriterOptions = new();
+
+        /// <summary>
+        /// The characters that end the token of an RFC 7240 preference, before its value or its parameters
+        /// </summary>
+        private static readonly char[] PreferenceTokenDelimiters = [';', '='];
 
         /// <summary>
         /// The <see cref="HttpClient"/> whose <see cref="HttpClient.BaseAddress"/> addresses the server
@@ -250,6 +250,24 @@ namespace SySML2.NET.REST
         }
 
         /// <summary>
+        /// Asserts whether the server confirmed, with the RFC 7240 <c>Preference-Applied</c> header, that the response carries the derived properties
+        /// </summary>
+        /// <param name="response">
+        /// The <see cref="HttpResponseMessage"/> whose <c>Preference-Applied</c> header is read
+        /// </param>
+        /// <returns>
+        /// <c>true</c> when the header lists the <c>include-derived</c> preference, otherwise <c>false</c>
+        /// </returns>
+        private static bool IsDerivedPreferenceApplied(HttpResponseMessage response)
+        {
+            return response.Headers.TryGetValues(PreferenceHeaders.PreferenceApplied, out var headerValues)
+                && headerValues
+                    .SelectMany(headerValue => headerValue.Split(','))
+                    .Select(preference => preference.Split(PreferenceTokenDelimiters)[0].Trim())
+                    .Contains(PreferenceHeaders.IncludeDerived, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Queries the page that the link with the specified relation type of the <c>Link</c> header points to
         /// </summary>
         /// <param name="response">
@@ -315,13 +333,13 @@ namespace SySML2.NET.REST
 
             var stream = new MemoryStream();
 
-            await this.serializer.SerializeRequestAsync(requestBody, SerializationModeKind.JSON, this.options.IncludeDerivedProperties, stream, WriterOptions, cancellationToken);
+            await this.serializer.SerializeRequestAsync(requestBody, SerializationModeKind.JSON, this.options.SerializeDerivedProperties, stream, WriterOptions, cancellationToken);
 
             return CreateContent(stream);
         }
 
         /// <summary>
-        /// Creates the JSON body of a request from a sequence of data items, each written as a full <c>Data</c> including its derived properties
+        /// Creates the JSON body of a request from a sequence of data items, including their derived properties when <see cref="PsmApiClientOptions.SerializeDerivedProperties"/> is set
         /// </summary>
         /// <param name="requestBody">
         /// The <see cref="IData"/> items to send, or <c>null</c> to send no body
@@ -341,7 +359,7 @@ namespace SySML2.NET.REST
 
             var stream = new MemoryStream();
 
-            await this.serializer.SerializeAsync(requestBody, SerializationModeKind.JSON, this.options.IncludeDerivedProperties, stream, WriterOptions, cancellationToken);
+            await this.serializer.SerializeAsync(requestBody, SerializationModeKind.JSON, this.options.SerializeDerivedProperties, stream, WriterOptions, cancellationToken);
 
             return CreateContent(stream);
         }
@@ -575,7 +593,7 @@ namespace SySML2.NET.REST
         {
             await using var stream = await ReadContentStreamAsync(response.Content, cancellationToken);
 
-            var data = await this.deSerializer.DeSerializeAsync<T>(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, false, cancellationToken);
+            var data = await this.deSerializer.DeSerializeAsync<T>(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, IsDerivedPreferenceApplied(response), cancellationToken);
 
             return data.Single();
         }
@@ -599,7 +617,7 @@ namespace SySML2.NET.REST
         {
             await using var stream = await ReadContentStreamAsync(response.Content, cancellationToken);
 
-            var data = await this.deSerializer.DeSerializeAsync<T>(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, false, cancellationToken);
+            var data = await this.deSerializer.DeSerializeAsync<T>(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, IsDerivedPreferenceApplied(response), cancellationToken);
 
             return CreatePagedResult(response, data.ToList());
         }
@@ -691,9 +709,9 @@ namespace SySML2.NET.REST
             requestMessage.Content = content;
             requestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonMediaType));
 
-            if (this.options.IncludeDerivedProperties)
+            if (this.options.RequestDerivedProperties)
             {
-                requestMessage.Headers.Add("Prefer", IncludeDerivedPreference);
+                requestMessage.Headers.Add(PreferenceHeaders.Prefer, PreferenceHeaders.IncludeDerived);
             }
 
             var response = await this.httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken);

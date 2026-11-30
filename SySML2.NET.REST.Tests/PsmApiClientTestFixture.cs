@@ -21,6 +21,7 @@ namespace SySML2.NET.REST.Tests
 
     using RichardSzalay.MockHttp;
 
+    using SysML2.NET.Core.DTO.Kernel.Functions;
     using SysML2.NET.Core.DTO.Root.Namespaces;
     using SysML2.NET.PSM;
     using SysML2.NET.PSM.DTO;
@@ -46,6 +47,10 @@ namespace SySML2.NET.REST.Tests
         private static readonly Guid OtherCommitId = Guid.Parse("2f1a0e1c-6b2a-4d5e-9c3f-8a7b6d5e4c3b");
 
         private static readonly Guid RootNamespaceId = Guid.Parse("864d5403-c87b-4679-9d3a-b09c7fde1dd9");
+
+        private static readonly Guid FunctionId = Guid.Parse("761f87bf-e06e-55f7-8830-ebcc3f619e2d");
+
+        private static readonly KeyValuePair<string, string>[] PreferenceAppliedHeader = [new(PreferenceHeaders.PreferenceApplied, PreferenceHeaders.IncludeDerived)];
 
         private MockHttpMessageHandler mockHttp;
 
@@ -78,6 +83,14 @@ namespace SySML2.NET.REST.Tests
             return [new KeyValuePair<string, string>("Link", link)];
         }
 
+        private PsmApiClient CreateClient(PsmApiClientOptions options)
+        {
+            var httpClient = this.mockHttp.ToHttpClient();
+            httpClient.BaseAddress = BaseAddress;
+
+            return new PsmApiClient(httpClient, new DeSerializer(), new Serializer(), options: options);
+        }
+
         [Test]
         public void VerifyConstructor()
         {
@@ -89,7 +102,7 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(() => new PsmApiClient(httpClient, null, new Serializer()), Throws.TypeOf<ArgumentNullException>());
                 Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), null), Throws.TypeOf<ArgumentNullException>());
                 Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), new Serializer()), Throws.Nothing);
-                Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), new Serializer(), null, new PsmApiClientOptions { IncludeDerivedProperties = true }), Throws.Nothing);
+                Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), new Serializer(), null, new PsmApiClientOptions { SerializeDerivedProperties = true, RequestDerivedProperties = true }), Throws.Nothing);
             }
         }
 
@@ -236,7 +249,14 @@ namespace SySML2.NET.REST.Tests
             {
                 Assert.That(roots.Records, Has.Count.EqualTo(2));
                 Assert.That(roots.Records[0].Id, Is.EqualTo(RootNamespaceId));
+                Assert.That(roots.Records[1], Is.TypeOf<Function>().With.Property(nameof(Function.qualifiedName)).Null);
             }
+
+            this.mockHttp.Expect(HttpMethod.Get, rootsUri).Respond(HttpStatusCode.OK, PreferenceAppliedHeader, JsonMediaType, ReadPayload("roots.json"));
+
+            roots = await this.client.GetRootsByProjectCommitAsync(ProjectId, CommitId);
+
+            Assert.That(roots.Records[1], Is.TypeOf<Function>().With.Property(nameof(Function.qualifiedName)).EqualTo("ControlFunctions::forAll"));
 
             this.mockHttp.Expect(HttpMethod.Get, rootsUri).Respond(HttpStatusCode.NotFound, JsonMediaType, ErrorPayload);
 
@@ -276,18 +296,34 @@ namespace SySML2.NET.REST.Tests
         public async Task VerifyGetElementByProjectCommitIdAsync()
         {
             var elementUri = $"{BaseAddress}projects/{ProjectId}/commits/{CommitId}/elements/{RootNamespaceId}";
+            var functionUri = $"{BaseAddress}projects/{ProjectId}/commits/{CommitId}/elements/{FunctionId}";
             var roots = ReadPayload("roots.json");
+            string functionElement;
 
             using (var rootsDocument = JsonDocument.Parse(roots))
             {
                 this.mockHttp.Expect(HttpMethod.Get, elementUri)
                     .WithExactQueryString("excludeUsed=false")
                     .Respond(JsonMediaType, rootsDocument.RootElement[0].GetRawText());
+
+                functionElement = rootsDocument.RootElement[1].GetRawText();
             }
 
             var element = await this.client.GetElementByProjectCommitIdAsync(ProjectId, CommitId, RootNamespaceId, false);
 
             Assert.That(element, Is.TypeOf<Namespace>().With.Property(nameof(Namespace.Id)).EqualTo(RootNamespaceId));
+
+            this.mockHttp.Expect(HttpMethod.Get, functionUri).Respond(JsonMediaType, functionElement);
+
+            element = await this.client.GetElementByProjectCommitIdAsync(ProjectId, CommitId, FunctionId);
+
+            Assert.That(element, Is.TypeOf<Function>().With.Property(nameof(Function.qualifiedName)).Null);
+
+            this.mockHttp.Expect(HttpMethod.Get, functionUri).Respond(HttpStatusCode.OK, PreferenceAppliedHeader, JsonMediaType, functionElement);
+
+            element = await this.client.GetElementByProjectCommitIdAsync(ProjectId, CommitId, FunctionId);
+
+            Assert.That(element, Is.TypeOf<Function>().With.Property(nameof(Function.qualifiedName)).EqualTo("ControlFunctions::forAll"));
 
             this.mockHttp.Expect(HttpMethod.Get, elementUri).Respond(JsonMediaType, roots);
 
@@ -383,7 +419,7 @@ namespace SySML2.NET.REST.Tests
                 .With(request =>
                 {
                     mergeBody = request.Content.ReadAsStringAsync().GetAwaiter().GetResult();
-                    hasPreferHeader = request.Headers.Contains("Prefer");
+                    hasPreferHeader = request.Headers.Contains(PreferenceHeaders.Prefer);
                     return true;
                 })
                 .Respond(HttpStatusCode.Created, JsonMediaType, ReadPayload("commit.json"));
@@ -400,21 +436,19 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(hasPreferHeader, Is.False);
             }
 
-            using var derivedHttpClient = this.mockHttp.ToHttpClient();
-            derivedHttpClient.BaseAddress = BaseAddress;
-            var derivedClient = new PsmApiClient(derivedHttpClient, new DeSerializer(), new Serializer(), options: new PsmApiClientOptions { IncludeDerivedProperties = true });
+            var serializingClient = this.CreateClient(new PsmApiClientOptions { SerializeDerivedProperties = true });
 
             this.mockHttp.Expect(HttpMethod.Post, mergeUri)
                 .WithExactQueryString($"sourceCommitId={CommitId}")
-                .WithHeaders("Prefer", "include-derived")
                 .With(request =>
                 {
                     mergeBody = request.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    hasPreferHeader = request.Headers.Contains(PreferenceHeaders.Prefer);
                     return true;
                 })
                 .Respond(HttpStatusCode.Created, JsonMediaType, ReadPayload("commit.json"));
 
-            mergeCommit = await derivedClient.MergeAsync(ProjectId, [CommitId], BranchId, [new Namespace { Id = RootNamespaceId }]);
+            mergeCommit = await serializingClient.MergeAsync(ProjectId, [CommitId], BranchId, [new Namespace { Id = RootNamespaceId }]);
 
             using (Assert.EnterMultipleScope())
             {
@@ -422,6 +456,27 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(mergeBody, Does.Contain("\"qualifiedName\""));
                 Assert.That(mergeBody, Does.Contain("\"owner\""));
                 Assert.That(mergeBody, Does.Contain("\"membership\""));
+                Assert.That(hasPreferHeader, Is.False);
+            }
+
+            var requestingClient = this.CreateClient(new PsmApiClientOptions { RequestDerivedProperties = true });
+
+            this.mockHttp.Expect(HttpMethod.Post, mergeUri)
+                .WithExactQueryString($"sourceCommitId={CommitId}")
+                .WithHeaders(PreferenceHeaders.Prefer, PreferenceHeaders.IncludeDerived)
+                .With(request =>
+                {
+                    mergeBody = request.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    return true;
+                })
+                .Respond(HttpStatusCode.Created, JsonMediaType, ReadPayload("commit.json"));
+
+            mergeCommit = await requestingClient.MergeAsync(ProjectId, [CommitId], BranchId, [new Namespace { Id = RootNamespaceId }]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(mergeCommit.Id, Is.EqualTo(CommitId));
+                Assert.That(mergeBody, Does.Not.Contain("\"qualifiedName\""));
             }
 
             await Assert.ThatAsync(() => this.client.MergeAsync(ProjectId, null, BranchId), Throws.TypeOf<ArgumentNullException>());
