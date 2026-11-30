@@ -89,6 +89,7 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(() => new PsmApiClient(httpClient, null, new Serializer()), Throws.TypeOf<ArgumentNullException>());
                 Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), null), Throws.TypeOf<ArgumentNullException>());
                 Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), new Serializer()), Throws.Nothing);
+                Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), new Serializer(), null, new PsmApiClientOptions { IncludeDerivedProperties = true }), Throws.Nothing);
             }
         }
 
@@ -375,12 +376,14 @@ namespace SySML2.NET.REST.Tests
         {
             var mergeUri = $"{BaseAddress}projects/{ProjectId}/branches/{BranchId}/merge";
             string mergeBody = null;
+            var hasPreferHeader = false;
 
             this.mockHttp.Expect(HttpMethod.Post, mergeUri)
                 .WithExactQueryString($"sourceCommitId={CommitId},{OtherCommitId}&description=the%20merge%20description")
                 .With(request =>
                 {
                     mergeBody = request.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    hasPreferHeader = request.Headers.Contains("Prefer");
                     return true;
                 })
                 .Respond(HttpStatusCode.Created, JsonMediaType, ReadPayload("commit.json"));
@@ -391,6 +394,31 @@ namespace SySML2.NET.REST.Tests
             {
                 Assert.That(mergeCommit.Id, Is.EqualTo(CommitId));
                 Assert.That(mergeBody, Does.Contain(RootNamespaceId.ToString()));
+                Assert.That(mergeBody, Does.Not.Contain("\"qualifiedName\""));
+                Assert.That(mergeBody, Does.Not.Contain("\"owner\""));
+                Assert.That(mergeBody, Does.Not.Contain("\"membership\""));
+                Assert.That(hasPreferHeader, Is.False);
+            }
+
+            using var derivedHttpClient = this.mockHttp.ToHttpClient();
+            derivedHttpClient.BaseAddress = BaseAddress;
+            var derivedClient = new PsmApiClient(derivedHttpClient, new DeSerializer(), new Serializer(), options: new PsmApiClientOptions { IncludeDerivedProperties = true });
+
+            this.mockHttp.Expect(HttpMethod.Post, mergeUri)
+                .WithExactQueryString($"sourceCommitId={CommitId}")
+                .WithHeaders("Prefer", "include-derived")
+                .With(request =>
+                {
+                    mergeBody = request.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    return true;
+                })
+                .Respond(HttpStatusCode.Created, JsonMediaType, ReadPayload("commit.json"));
+
+            mergeCommit = await derivedClient.MergeAsync(ProjectId, [CommitId], BranchId, [new Namespace { Id = RootNamespaceId }]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(mergeCommit.Id, Is.EqualTo(CommitId));
                 Assert.That(mergeBody, Does.Contain("\"qualifiedName\""));
                 Assert.That(mergeBody, Does.Contain("\"owner\""));
                 Assert.That(mergeBody, Does.Contain("\"membership\""));

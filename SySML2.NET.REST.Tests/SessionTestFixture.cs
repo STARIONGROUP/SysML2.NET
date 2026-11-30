@@ -129,8 +129,16 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(this.assembler.Cache, Is.Empty);
             }
 
+            var derivedSession = new Session(this.httpClientFactory.Object, new DeSerializer(), new Serializer(), clientOptions: new PsmApiClientOptions { IncludeDerivedProperties = true });
+
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").WithHeaders("Prefer", "include-derived").Respond(JsonMediaType, "[]");
+
+            await derivedSession.Open(new Uri("http://localhost/api"), CancellationToken.None);
+
+            Assert.That(derivedSession.Client, Is.Not.Null);
+
             this.mockHttp.VerifyNoOutstandingExpectation();
-            this.httpClientFactory.Verify(factory => factory.CreateClient(nameof(Session)), Times.Exactly(3));
+            this.httpClientFactory.Verify(factory => factory.CreateClient(nameof(Session)), Times.Exactly(4));
         }
 
         [Test]

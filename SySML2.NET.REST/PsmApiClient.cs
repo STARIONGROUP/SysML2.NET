@@ -44,6 +44,11 @@ namespace SySML2.NET.REST
         private const string JsonMediaType = "application/json";
 
         /// <summary>
+        /// The RFC 7240 preference asking the server to include the derived properties in its responses
+        /// </summary>
+        private const string IncludeDerivedPreference = "include-derived";
+
+        /// <summary>
         /// The pattern of one link-value of an RFC 8288 <c>Link</c> header, capturing its target and its relation type
         /// </summary>
         private const string LinkValueExpression = "<(?<target>[^>]*)>[^,]*?;\\s*rel=\"?(?<relation>[^\";,]+)\"?";
@@ -103,6 +108,11 @@ namespace SySML2.NET.REST
         private readonly ILogger<PsmApiClient> logger;
 
         /// <summary>
+        /// The <see cref="PsmApiClientOptions"/> that tune the exchange with the server
+        /// </summary>
+        private readonly PsmApiClientOptions options;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="PsmApiClient"/> class
         /// </summary>
         /// <param name="httpClient">
@@ -117,15 +127,19 @@ namespace SySML2.NET.REST
         /// <param name="loggerFactory">
         /// The <see cref="ILoggerFactory"/> used to set up logging, or <c>null</c> to disable logging
         /// </param>
+        /// <param name="options">
+        /// The <see cref="PsmApiClientOptions"/> that tune the exchange with the server, or <c>null</c> to use the defaults
+        /// </param>
         /// <exception cref="ArgumentNullException">
         /// Thrown when <paramref name="httpClient"/>, <paramref name="deSerializer"/> or <paramref name="serializer"/> is <c>null</c>
         /// </exception>
-        public PsmApiClient(HttpClient httpClient, IDeSerializer deSerializer, ISerializer serializer, ILoggerFactory loggerFactory = null)
+        public PsmApiClient(HttpClient httpClient, IDeSerializer deSerializer, ISerializer serializer, ILoggerFactory loggerFactory = null, PsmApiClientOptions options = null)
         {
             this.httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
             this.deSerializer = deSerializer ?? throw new ArgumentNullException(nameof(deSerializer));
             this.serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             this.logger = loggerFactory == null ? NullLogger<PsmApiClient>.Instance : loggerFactory.CreateLogger<PsmApiClient>();
+            this.options = options ?? new PsmApiClientOptions();
         }
 
         /// <summary>
@@ -301,7 +315,7 @@ namespace SySML2.NET.REST
 
             var stream = new MemoryStream();
 
-            await this.serializer.SerializeRequestAsync(requestBody, SerializationModeKind.JSON, false, stream, WriterOptions, cancellationToken);
+            await this.serializer.SerializeRequestAsync(requestBody, SerializationModeKind.JSON, this.options.IncludeDerivedProperties, stream, WriterOptions, cancellationToken);
 
             return CreateContent(stream);
         }
@@ -327,7 +341,7 @@ namespace SySML2.NET.REST
 
             var stream = new MemoryStream();
 
-            await this.serializer.SerializeAsync(requestBody, SerializationModeKind.JSON, true, stream, WriterOptions, cancellationToken);
+            await this.serializer.SerializeAsync(requestBody, SerializationModeKind.JSON, this.options.IncludeDerivedProperties, stream, WriterOptions, cancellationToken);
 
             return CreateContent(stream);
         }
@@ -676,6 +690,11 @@ namespace SySML2.NET.REST
             using var requestMessage = new HttpRequestMessage(method, requestUri);
             requestMessage.Content = content;
             requestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonMediaType));
+
+            if (this.options.IncludeDerivedProperties)
+            {
+                requestMessage.Headers.Add("Prefer", IncludeDerivedPreference);
+            }
 
             var response = await this.httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 

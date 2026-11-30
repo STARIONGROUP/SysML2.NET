@@ -63,6 +63,11 @@ namespace SySML2.NET.REST
         private int generation;
 
         /// <summary>
+        /// The <see cref="PsmApiClientOptions"/> handed to each <see cref="PsmApiClient"/>
+        /// </summary>
+        private readonly PsmApiClientOptions clientOptions;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="Session"/> class
         /// </summary>
         /// <param name="httpClientFactory">
@@ -80,16 +85,21 @@ namespace SySML2.NET.REST
         /// <param name="loggerFactory">
         /// The <see cref="ILoggerFactory"/> used to set up logging, or <c>null</c> to disable logging
         /// </param>
+        /// <param name="clientOptions">
+        /// The <see cref="PsmApiClientOptions"/> handed to each <see cref="PsmApiClient"/>, or <c>null</c> to use the defaults
+        /// </param>
         /// <exception cref="ArgumentNullException">
         /// Thrown when <paramref name="httpClientFactory"/>, <paramref name="deSerializer"/>, <paramref name="serializer"/> or <paramref name="assembler"/> is <c>null</c>
         /// </exception>
-        public Session(IHttpClientFactory httpClientFactory, IDeSerializer deSerializer, ISerializer serializer, IAssembler assembler, ILoggerFactory loggerFactory = null)
+        //public Session(IHttpClientFactory httpClientFactory, IDeSerializer deSerializer, ISerializer serializer, IAssembler assembler, ILoggerFactory loggerFactory = null)
+        public Session(IHttpClientFactory httpClientFactory, IDeSerializer deSerializer, ISerializer serializer, IAssembler assembler,ILoggerFactory loggerFactory = null, PsmApiClientOptions clientOptions = null)
         {
             this.httpClientFactory = httpClientFactory ?? throw new ArgumentNullException(nameof(httpClientFactory));
             this.deSerializer = deSerializer ?? throw new ArgumentNullException(nameof(deSerializer));
             this.serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             this.Assembler = assembler ?? throw new ArgumentNullException(nameof(assembler));
             this.loggerFactory = loggerFactory;
+            this.clientOptions = clientOptions;
         }
 
         /// <summary>
