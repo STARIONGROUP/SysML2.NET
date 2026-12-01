@@ -83,6 +83,11 @@ namespace SySML2.NET.REST
         private static readonly JsonWriterOptions WriterOptions = new();
 
         /// <summary>
+        /// The characters that end the token of an RFC 7240 preference, before its value or its parameters
+        /// </summary>
+        private static readonly char[] PreferenceTokenDelimiters = [';', '='];
+
+        /// <summary>
         /// The <see cref="HttpClient"/> whose <see cref="HttpClient.BaseAddress"/> addresses the server
         /// </summary>
         private readonly HttpClient httpClient;
@@ -103,6 +108,11 @@ namespace SySML2.NET.REST
         private readonly ILogger<PsmApiClient> logger;
 
         /// <summary>
+        /// The <see cref="PsmApiClientOptions"/> that tune the exchange with the server
+        /// </summary>
+        private readonly PsmApiClientOptions options;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="PsmApiClient"/> class
         /// </summary>
         /// <param name="httpClient">
@@ -117,15 +127,19 @@ namespace SySML2.NET.REST
         /// <param name="loggerFactory">
         /// The <see cref="ILoggerFactory"/> used to set up logging, or <c>null</c> to disable logging
         /// </param>
+        /// <param name="options">
+        /// The <see cref="PsmApiClientOptions"/> that tune the exchange with the server, or <c>null</c> to use the defaults
+        /// </param>
         /// <exception cref="ArgumentNullException">
         /// Thrown when <paramref name="httpClient"/>, <paramref name="deSerializer"/> or <paramref name="serializer"/> is <c>null</c>
         /// </exception>
-        public PsmApiClient(HttpClient httpClient, IDeSerializer deSerializer, ISerializer serializer, ILoggerFactory loggerFactory = null)
+        public PsmApiClient(HttpClient httpClient, IDeSerializer deSerializer, ISerializer serializer, ILoggerFactory loggerFactory = null, PsmApiClientOptions options = null)
         {
             this.httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
             this.deSerializer = deSerializer ?? throw new ArgumentNullException(nameof(deSerializer));
             this.serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             this.logger = loggerFactory == null ? NullLogger<PsmApiClient>.Instance : loggerFactory.CreateLogger<PsmApiClient>();
+            this.options = options ?? new PsmApiClientOptions();
         }
 
         /// <summary>
@@ -236,6 +250,24 @@ namespace SySML2.NET.REST
         }
 
         /// <summary>
+        /// Asserts whether the server confirmed, with the RFC 7240 <c>Preference-Applied</c> header, that the response carries the derived properties
+        /// </summary>
+        /// <param name="response">
+        /// The <see cref="HttpResponseMessage"/> whose <c>Preference-Applied</c> header is read
+        /// </param>
+        /// <returns>
+        /// <c>true</c> when the header lists the <c>include-derived</c> preference, otherwise <c>false</c>
+        /// </returns>
+        private static bool IsDerivedPreferenceApplied(HttpResponseMessage response)
+        {
+            return response.Headers.TryGetValues(PreferenceHeaders.PreferenceApplied, out var headerValues)
+                && headerValues
+                    .SelectMany(headerValue => headerValue.Split(','))
+                    .Select(preference => preference.Split(PreferenceTokenDelimiters)[0].Trim())
+                    .Contains(PreferenceHeaders.IncludeDerived, StringComparer.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// Queries the page that the link with the specified relation type of the <c>Link</c> header points to
         /// </summary>
         /// <param name="response">
@@ -301,13 +333,13 @@ namespace SySML2.NET.REST
 
             var stream = new MemoryStream();
 
-            await this.serializer.SerializeRequestAsync(requestBody, SerializationModeKind.JSON, false, stream, WriterOptions, cancellationToken);
+            await this.serializer.SerializeRequestAsync(requestBody, SerializationModeKind.JSON, this.options.SerializeDerivedProperties, stream, WriterOptions, cancellationToken);
 
             return CreateContent(stream);
         }
 
         /// <summary>
-        /// Creates the JSON body of a request from a sequence of data items
+        /// Creates the JSON body of a request from a sequence of data items, including their derived properties when <see cref="PsmApiClientOptions.SerializeDerivedProperties"/> is set
         /// </summary>
         /// <param name="requestBody">
         /// The <see cref="IData"/> items to send, or <c>null</c> to send no body
@@ -327,7 +359,7 @@ namespace SySML2.NET.REST
 
             var stream = new MemoryStream();
 
-            await this.serializer.SerializeAsync(requestBody, SerializationModeKind.JSON, false, stream, WriterOptions, cancellationToken);
+            await this.serializer.SerializeAsync(requestBody, SerializationModeKind.JSON, this.options.SerializeDerivedProperties, stream, WriterOptions, cancellationToken);
 
             return CreateContent(stream);
         }
@@ -512,7 +544,7 @@ namespace SySML2.NET.REST
 
             await using var stream = await ReadContentStreamAsync(response.Content, cancellationToken);
 
-            return await this.deSerializer.DeSerializeResponseAsync<T>(stream, SerializationModeKind.JSON, false, cancellationToken);
+            return await this.deSerializer.DeSerializeResponseAsync<T>(stream, SerializationModeKind.JSON, IsDerivedPreferenceApplied(response), cancellationToken);
         }
 
         /// <summary>
@@ -534,7 +566,7 @@ namespace SySML2.NET.REST
         {
             await using var stream = await ReadContentStreamAsync(response.Content, cancellationToken);
 
-            var records = await this.deSerializer.DeSerializeResponsesAsync<T>(stream, SerializationModeKind.JSON, false, cancellationToken);
+            var records = await this.deSerializer.DeSerializeResponsesAsync<T>(stream, SerializationModeKind.JSON, IsDerivedPreferenceApplied(response), cancellationToken);
 
             return CreatePagedResult(response, records.ToList());
         }
@@ -561,7 +593,7 @@ namespace SySML2.NET.REST
         {
             await using var stream = await ReadContentStreamAsync(response.Content, cancellationToken);
 
-            var data = await this.deSerializer.DeSerializeAsync<T>(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, false, cancellationToken);
+            var data = await this.deSerializer.DeSerializeAsync<T>(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, IsDerivedPreferenceApplied(response), cancellationToken);
 
             return data.Single();
         }
@@ -585,7 +617,7 @@ namespace SySML2.NET.REST
         {
             await using var stream = await ReadContentStreamAsync(response.Content, cancellationToken);
 
-            var data = await this.deSerializer.DeSerializeAsync<T>(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, false, cancellationToken);
+            var data = await this.deSerializer.DeSerializeAsync<T>(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, IsDerivedPreferenceApplied(response), cancellationToken);
 
             return CreatePagedResult(response, data.ToList());
         }
@@ -676,6 +708,11 @@ namespace SySML2.NET.REST
             using var requestMessage = new HttpRequestMessage(method, requestUri);
             requestMessage.Content = content;
             requestMessage.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(JsonMediaType));
+
+            if (this.options.RequestDerivedProperties)
+            {
+                requestMessage.Headers.Add(PreferenceHeaders.Prefer, PreferenceHeaders.IncludeDerived);
+            }
 
             var response = await this.httpClient.SendAsync(requestMessage, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
 
