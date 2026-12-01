@@ -544,7 +544,7 @@ namespace SySML2.NET.REST
 
             await using var stream = await ReadContentStreamAsync(response.Content, cancellationToken);
 
-            return await this.deSerializer.DeSerializeResponseAsync<T>(stream, SerializationModeKind.JSON, false, cancellationToken);
+            return await this.deSerializer.DeSerializeResponseAsync<T>(stream, SerializationModeKind.JSON, IsDerivedPreferenceApplied(response), cancellationToken);
         }
 
         /// <summary>
@@ -566,7 +566,7 @@ namespace SySML2.NET.REST
         {
             await using var stream = await ReadContentStreamAsync(response.Content, cancellationToken);
 
-            var records = await this.deSerializer.DeSerializeResponsesAsync<T>(stream, SerializationModeKind.JSON, false, cancellationToken);
+            var records = await this.deSerializer.DeSerializeResponsesAsync<T>(stream, SerializationModeKind.JSON, IsDerivedPreferenceApplied(response), cancellationToken);
 
             return CreatePagedResult(response, records.ToList());
         }

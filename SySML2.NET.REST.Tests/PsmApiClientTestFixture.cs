@@ -50,6 +50,8 @@ namespace SySML2.NET.REST.Tests
 
         private static readonly Guid FunctionId = Guid.Parse("761f87bf-e06e-55f7-8830-ebcc3f619e2d");
 
+        private static readonly Guid ChangeId = Guid.Parse("4b1c7d2e-9f3a-4e6b-8c5d-1a2b3c4d5e6f");
+
         private static readonly KeyValuePair<string, string>[] PreferenceAppliedHeader = [new(PreferenceHeaders.PreferenceApplied, PreferenceHeaders.IncludeDerived)];
 
         private MockHttpMessageHandler mockHttp;
@@ -76,6 +78,13 @@ namespace SySML2.NET.REST.Tests
         private static string ReadPayload(string fileName)
         {
             return File.ReadAllText(Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", fileName));
+        }
+
+        private static string CreateFunctionChangePayload()
+        {
+            using var rootsDocument = JsonDocument.Parse(ReadPayload("roots.json"));
+
+            return $"{{\"@type\":\"DataVersion\",\"@id\":\"{ChangeId}\",\"identity\":{{\"@type\":\"DataIdentity\",\"@id\":\"{FunctionId}\"}},\"payload\":{rootsDocument.RootElement[1].GetRawText()}}}";
         }
 
         private static KeyValuePair<string, string>[] CreateLinkHeader(string link)
@@ -336,6 +345,68 @@ namespace SySML2.NET.REST.Tests
             this.mockHttp.Expect(HttpMethod.Get, elementUri).Respond(HttpStatusCode.NotFound, JsonMediaType, ErrorPayload);
 
             await Assert.ThatAsync(() => this.client.GetElementByProjectCommitIdAsync(ProjectId, CommitId, RootNamespaceId),
+                Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.NotFound));
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task VerifyGetChangesByProjectCommitAsync()
+        {
+            var changesUri = $"{BaseAddress}projects/{ProjectId}/commits/{CommitId}/changes";
+            var changes = $"[{CreateFunctionChangePayload()}]";
+
+            this.mockHttp.Expect(HttpMethod.Get, changesUri).Respond(JsonMediaType, changes);
+
+            var result = await this.client.GetChangesByProjectCommitAsync(ProjectId, CommitId);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(result.Records, Has.Count.EqualTo(1));
+                Assert.That(result.Records[0].Id, Is.EqualTo(ChangeId));
+                Assert.That(result.Records[0].Payload, Is.TypeOf<Function>().With.Property(nameof(Function.qualifiedName)).Null);
+            }
+
+            this.mockHttp.Expect(HttpMethod.Get, changesUri).Respond(HttpStatusCode.OK, PreferenceAppliedHeader, JsonMediaType, changes);
+
+            result = await this.client.GetChangesByProjectCommitAsync(ProjectId, CommitId);
+
+            Assert.That(result.Records[0].Payload, Is.TypeOf<Function>().With.Property(nameof(Function.qualifiedName)).EqualTo("ControlFunctions::forAll"));
+
+            this.mockHttp.Expect(HttpMethod.Get, changesUri).Respond(HttpStatusCode.NotFound, JsonMediaType, ErrorPayload);
+
+            await Assert.ThatAsync(() => this.client.GetChangesByProjectCommitAsync(ProjectId, CommitId),
+                Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.NotFound));
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task VerifyGetChangeByProjectCommitIdAsync()
+        {
+            var changeUri = $"{BaseAddress}projects/{ProjectId}/commits/{CommitId}/changes/{ChangeId}";
+            var change = CreateFunctionChangePayload();
+
+            this.mockHttp.Expect(HttpMethod.Get, changeUri).Respond(JsonMediaType, change);
+
+            var result = await this.client.GetChangeByProjectCommitIdAsync(ProjectId, CommitId, ChangeId);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(result.Id, Is.EqualTo(ChangeId));
+                Assert.That(result.Identity.Id, Is.EqualTo(FunctionId));
+                Assert.That(result.Payload, Is.TypeOf<Function>().With.Property(nameof(Function.qualifiedName)).Null);
+            }
+
+            this.mockHttp.Expect(HttpMethod.Get, changeUri).Respond(HttpStatusCode.OK, PreferenceAppliedHeader, JsonMediaType, change);
+
+            result = await this.client.GetChangeByProjectCommitIdAsync(ProjectId, CommitId, ChangeId);
+
+            Assert.That(result.Payload, Is.TypeOf<Function>().With.Property(nameof(Function.qualifiedName)).EqualTo("ControlFunctions::forAll"));
+
+            this.mockHttp.Expect(HttpMethod.Get, changeUri).Respond(HttpStatusCode.NotFound, JsonMediaType, ErrorPayload);
+
+            await Assert.ThatAsync(() => this.client.GetChangeByProjectCommitIdAsync(ProjectId, CommitId, ChangeId),
                 Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.NotFound));
 
             this.mockHttp.VerifyNoOutstandingExpectation();
