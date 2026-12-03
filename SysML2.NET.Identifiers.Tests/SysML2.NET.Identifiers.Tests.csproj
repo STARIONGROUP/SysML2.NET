@@ -17,7 +17,7 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <ProjectReference Include="..\SysML2.NET.Identifiers\SysML2.NET.Identifiers.csproj" />
+        <ProjectReference Include="..\SysML2.NET.Identifiers\SysML2.NET.Identifiers.csproj" SetTargetFramework="TargetFramework=netstandard2.1" />
     </ItemGroup>
 
     <ItemGroup>

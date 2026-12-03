@@ -12,6 +12,8 @@ namespace SysML2.NET.Identifiers.Tests
     using System;
     using System.Globalization;
     using System.Linq;
+    using System.Reflection;
+    using System.Runtime.Versioning;
 
     using NUnit.Framework;
 
@@ -19,6 +21,14 @@ namespace SysML2.NET.Identifiers.Tests
     public class IdentifierTestFixture
     {
         private const string VariantDigits = "89ab";
+
+        [OneTimeSetUp]
+        public void OneTimeSetUp()
+        {
+            var targetFramework = typeof(Identifier).Assembly.GetCustomAttribute<TargetFrameworkAttribute>();
+
+            Assert.That(targetFramework?.FrameworkName, Is.EqualTo(".NETStandard,Version=v2.1"));
+        }
 
         [Test]
         public void VerifyNewId()
