@@ -40,6 +40,7 @@ namespace SysML2.NET.CodeGenerator.Tests.Extensions
             Assert.That(() => ((IOpenApiSchema)null).QueryUnionAlternativeNames(), Throws.TypeOf<ArgumentNullException>());
             Assert.That(() => ((IOpenApiSchema)null).QueryTypeDiscriminator(), Throws.TypeOf<ArgumentNullException>());
             Assert.That(() => ((IOpenApiSchema)null).QueryHasRequiredIdentifier(), Throws.TypeOf<ArgumentNullException>());
+            Assert.That(() => ((IOpenApiSchema)null).QueryHasOptionalIdentifier(), Throws.TypeOf<ArgumentNullException>());
             Assert.That(() => ((IOpenApiSchema)null).QueryMappableProperties("Project"), Throws.TypeOf<ArgumentNullException>());
             Assert.That(() => this.schemas["Project"].QueryMappableProperties(null), Throws.TypeOf<ArgumentNullException>());
 
@@ -61,6 +62,12 @@ namespace SysML2.NET.CodeGenerator.Tests.Extensions
                 Assert.That(this.schemas["Error"].QueryHasRequiredIdentifier(), Is.False);
                 Assert.That(this.schemas["PrimitiveConstraint"].QueryHasRequiredIdentifier(), Is.False);
                 Assert.That(this.schemas["ProjectUsageRequest"].QueryHasRequiredIdentifier(), Is.False);
+
+                Assert.That(this.schemas["ProjectUsageRequest"].QueryHasOptionalIdentifier(), Is.True);
+                Assert.That(this.schemas["ExternalDataRequest"].QueryHasOptionalIdentifier(), Is.True);
+                Assert.That(this.schemas["Project"].QueryHasOptionalIdentifier(), Is.False);
+                Assert.That(this.schemas["DataIdentityRequest"].QueryHasOptionalIdentifier(), Is.False);
+                Assert.That(this.schemas["Error"].QueryHasOptionalIdentifier(), Is.False);
 
                 Assert.That(this.schemas["Project"].QueryTypeDiscriminator(), Is.EqualTo("Project"));
                 Assert.That(this.schemas["ProjectRequest"].QueryTypeDiscriminator(), Is.EqualTo("Project"));
