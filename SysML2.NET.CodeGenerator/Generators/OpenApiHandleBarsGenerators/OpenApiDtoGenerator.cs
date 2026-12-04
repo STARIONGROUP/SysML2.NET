@@ -253,6 +253,11 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
             {
                 yield return "SysML2.NET.Common.IIdentified";
             }
+
+            if (schema.QueryHasOptionalIdentifier())
+            {
+                yield return "IOptionallyIdentified";
+            }
         }
 
         /// <summary>

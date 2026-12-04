@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
+        <LangVersion>14.0</LangVersion>
+        <Version>0.27.1</Version>
+        <Description>Mints the time-ordered UUID version 7 identifiers given to new SysML v2 data, without dependencies.</Description>
+        <PackageId>SysML2.NET.Identifiers</PackageId>
+        <Company>Starion Group S.A.</Company>
+        <Copyright>Copyright © Starion Group S.A.</Copyright>
+        <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+        <RepositoryUrl>https://github.com/STARIONGROUP/SysML2.NET.git</RepositoryUrl>
+        <RepositoryType>Git</RepositoryType>
+        <Authors>Sam Gerené</Authors>
+        <RequireLicenseAcceptance>true</RequireLicenseAcceptance>
+        <Nullable>disable</Nullable>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <GenerateSBOM>true</GenerateSBOM>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Sbom.Targets" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="SysML2.NET.Identifiers.Tests" />
+    </ItemGroup>
+
+</Project>

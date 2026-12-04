@@ -13,6 +13,9 @@ namespace SysML2.NET.PSM.DTO
     using System.Collections.Generic;
     using System.Linq;
 
+    using SysML2.NET.Extensions;
+    using SysML2.NET.Identifiers;
+
     /// <summary>
     /// Declares the Platform Independent Model counterpart of the Commit request model
     /// </summary>
@@ -41,7 +44,7 @@ namespace SysML2.NET.PSM.DTO
         {
             var commit = new PIM.DTO.Commit
             {
-                Id = Guid.NewGuid(),
+                Id = Identifier.NewId(),
                 Alias = [.. this.Alias ?? []],
                 Description = this.Description,
                 Name = this.Name
@@ -49,8 +52,7 @@ namespace SysML2.NET.PSM.DTO
 
             var change = (this.Change ?? []).Select(request =>
             {
-                var version = request.ToPim();
-                version.Id = Guid.NewGuid();
+                var version = request.ToPim().AssignNewId();
                 version.Commit = commit.Id;
                 return version;
             }).ToList();

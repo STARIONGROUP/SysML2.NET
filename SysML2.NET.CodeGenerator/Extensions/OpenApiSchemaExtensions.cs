@@ -157,6 +157,19 @@ namespace SysML2.NET.CodeGenerator.Extensions
         }
 
         /// <summary>
+        /// Queries whether the schema declares an identifier that it does not list as required
+        /// </summary>
+        /// <param name="schema">The subject <see cref="IOpenApiSchema"/>.</param>
+        /// <returns>True when the identifier is declared and optional.</returns>
+        public static bool QueryHasOptionalIdentifier(this IOpenApiSchema schema)
+        {
+            ArgumentNullException.ThrowIfNull(schema);
+
+            return schema.Properties?.ContainsKey(IdentifierPropertyName) == true
+                   && schema.Required?.Contains(IdentifierPropertyName) != true;
+        }
+
+        /// <summary>
         /// Queries the properties of the schema that can be expressed as C# properties
         /// </summary>
         /// <param name="schema">The subject <see cref="IOpenApiSchema"/>.</param>
