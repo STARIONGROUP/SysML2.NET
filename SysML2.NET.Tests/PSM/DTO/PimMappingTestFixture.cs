@@ -542,7 +542,8 @@ namespace SysML2.NET.Tests.PSM.DTO
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(commit.Id, Is.Not.EqualTo(Guid.Empty));
+                Assert.That(commit.Id.ToString()[14], Is.EqualTo('7'));
+                Assert.That(change.Select(version => version.Id.ToString()[14]), Is.All.EqualTo('4'));
                 Assert.That(commit.Alias, Is.EqualTo(TwoAliases));
                 Assert.That(commit.Name, Is.EqualTo(request.Name));
                 Assert.That(change, Has.Count.EqualTo(2));

@@ -39,7 +39,9 @@ namespace SysML2.NET.Extensions
                     throw new ArgumentNullException(nameof(request));
                 }
 
-                request.Id = IdentifierExtensions.NewIdForUnidentified(request.Id);
+                IdentifierExtensions.EnsureUnidentified(request.Id);
+
+                request.Id = Identifier.NewId();
                 return request;
             }
         }

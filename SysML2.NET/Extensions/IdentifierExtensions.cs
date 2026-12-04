@@ -15,10 +15,12 @@ namespace SysML2.NET.Extensions
     using SysML2.NET.Identifiers;
 
     using DtoElement = SysML2.NET.Core.DTO.Root.Elements.IElement;
+    using PimDataVersion = SysML2.NET.PIM.DTO.DataVersion;
     using PocoElement = SysML2.NET.Core.POCO.Root.Elements.IElement;
+    using PsmDataVersion = SysML2.NET.PSM.DTO.DataVersion;
 
     /// <summary>
-    /// Extension methods that give new data its version 7 identifier
+    /// Extension methods that give new data its identifier
     /// </summary>
     public static class IdentifierExtensions
     {
@@ -30,7 +32,8 @@ namespace SysML2.NET.Extensions
         extension<T>(T subject) where T : class, IIdentified
         {
             /// <summary>
-            /// Sets the <see cref="IIdentified.Id"/> of the subject, and the <c>ElementId</c> of an element, to a new <see cref="Identifier.NewId"/>
+            /// Sets the <see cref="IIdentified.Id"/> of the subject, and the <c>ElementId</c> of an element, to a new <see cref="Identifier.NewId"/>,
+            /// except a data version, which receives a random version 4 UUID (Systems Modeling API and Services §7.1.2)
             /// </summary>
             /// <returns>The subject.</returns>
             /// <exception cref="ArgumentNullException">If the subject is null</exception>
@@ -42,7 +45,9 @@ namespace SysML2.NET.Extensions
                     throw new ArgumentNullException(nameof(subject));
                 }
 
-                var identifier = NewIdForUnidentified(subject.Id);
+                EnsureUnidentified(subject.Id);
+
+                var identifier = subject is PimDataVersion or PsmDataVersion ? Guid.NewGuid() : Identifier.NewId();
 
                 switch (subject)
                 {
@@ -60,16 +65,16 @@ namespace SysML2.NET.Extensions
         }
 
         /// <summary>
-        /// Mints a new identifier for data that has none yet
+        /// Ensures that data has no identifier yet
         /// </summary>
         /// <param name="current">The identifier the data carries, <c>null</c> or <see cref="Guid.Empty"/> when it has none.</param>
-        /// <returns>A new version 7 <see cref="Guid"/>.</returns>
         /// <exception cref="InvalidOperationException">If <paramref name="current"/> is already an identifier</exception>
-        internal static Guid NewIdForUnidentified(Guid? current)
+        internal static void EnsureUnidentified(Guid? current)
         {
-            return current.GetValueOrDefault() == Guid.Empty
-                ? Identifier.NewId()
-                : throw new InvalidOperationException($"The data is already identified by {current}; an identifier never changes.");
+            if (current.GetValueOrDefault() != Guid.Empty)
+            {
+                throw new InvalidOperationException($"The data is already identified by {current}; an identifier never changes.");
+            }
         }
     }
 }

@@ -18,6 +18,7 @@ namespace SysML2.NET.Tests.Extensions
 
     using DtoPartUsage = SysML2.NET.Core.DTO.Systems.Parts.PartUsage;
     using PimCommit = SysML2.NET.PIM.DTO.Commit;
+    using PimDataVersion = SysML2.NET.PIM.DTO.DataVersion;
     using PocoPartUsage = SysML2.NET.Core.POCO.Systems.Parts.PartUsage;
 
     [TestFixture]
@@ -32,6 +33,8 @@ namespace SysML2.NET.Tests.Extensions
             var project = new Project();
             var pocoPart = new PocoPartUsage();
             var dtoPart = new DtoPartUsage();
+            var pimVersion = new PimDataVersion();
+            var psmVersion = new DataVersion();
 
             using (Assert.EnterMultipleScope())
             {
@@ -39,8 +42,11 @@ namespace SysML2.NET.Tests.Extensions
                 Assert.That(commit.Id.ToString()[14], Is.EqualTo('7'));
                 Assert.That(project.AssignNewId().Id, Is.Not.EqualTo(Guid.Empty));
                 Assert.That(pocoPart.AssignNewId().ElementId, Is.EqualTo(pocoPart.Id.ToString()));
+                Assert.That(pocoPart.Id.ToString()[14], Is.EqualTo('7'));
                 Assert.That(dtoPart.AssignNewId().ElementId, Is.EqualTo(dtoPart.Id.ToString()));
                 Assert.That(pocoPart.Id, Is.Not.EqualTo(dtoPart.Id));
+                Assert.That(pimVersion.AssignNewId().Id.ToString()[14], Is.EqualTo('4'));
+                Assert.That(psmVersion.AssignNewId().Id.ToString()[14], Is.EqualTo('4'));
             }
 
             var identifier = commit.Id;

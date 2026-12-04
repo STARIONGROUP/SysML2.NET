@@ -13,6 +13,7 @@ namespace SysML2.NET.PSM.DTO
     using System.Collections.Generic;
     using System.Linq;
 
+    using SysML2.NET.Extensions;
     using SysML2.NET.Identifiers;
 
     /// <summary>
@@ -51,8 +52,7 @@ namespace SysML2.NET.PSM.DTO
 
             var change = (this.Change ?? []).Select(request =>
             {
-                var version = request.ToPim();
-                version.Id = Identifier.NewId();
+                var version = request.ToPim().AssignNewId();
                 version.Commit = commit.Id;
                 return version;
             }).ToList();

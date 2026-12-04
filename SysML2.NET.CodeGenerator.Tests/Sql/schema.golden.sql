@@ -435,7 +435,7 @@ CREATE INDEX ix_data_identity_project_kind ON sysml2.data_identity (project_id, 
 
 CREATE TABLE sysml2.element_version (
     project_id           uuid       NOT NULL,
-    version_id           uuid       NOT NULL,   -- DataVersion.id
+    version_id           uuid       NOT NULL DEFAULT gen_random_uuid(),   -- DataVersion.id: random, version 4 (API Clause 7.1.2)
     identity_id          uuid       NOT NULL,   -- FK via the composite typed-identity check below
     commit_id            uuid       NOT NULL REFERENCES sysml2.commit (id),
     class_kind           smallint   NOT NULL REFERENCES sysml2.class_kind (id),
@@ -1897,21 +1897,22 @@ $$;
 
 -- PG18 OPPORTUNISTIC DEFAULTS (version-guarded; a no-op on the PostgreSQL 16/17 floor).
 --
--- On PostgreSQL 18+ the schema self-activates native uuidv7() defaults on every
--- SERVER-MINTED key. Time-ordered ids turn each project's insert pattern into rightmost
--- btree appends instead of random-page scatter (audit finding R8). The application-side
--- Guid.CreateVersion7() remains the PRIMARY id source — the service usually needs the ids
+-- On PostgreSQL 18+ the schema self-activates native uuidv7() defaults on the server-minted
+-- keys that may be time-ordered. Time-ordered ids turn each project's insert pattern into
+-- rightmost btree appends, not random-page scatter (audit finding R8). The application-side
+-- Identifier.NewId() remains the PRIMARY id source — the service usually needs the ids
 -- before insert (to wire derived_id into branch_head etc.); these defaults are the safety
 -- net that keeps ad-hoc/tooling inserts time-ordered too.
 --
--- Deliberately NOT defaulted: data_identity.id (the spec-visible @id is supplied by the
--- API layer or the client — a silent server default would mask missing-id bugs).
+-- Deliberately NOT defaulted here: element_version.version_id (DataVersion.id is a random,
+-- version 4 UUID, API Clause 7.1.2 — defaulted to gen_random_uuid() in §5) and
+-- data_identity.id (the spec-visible @id is supplied by the API layer or the client — a
+-- silent server default would mask missing-id bugs).
 DO $$
 BEGIN
 
     IF current_setting('server_version_num')::int >= 180000 THEN
 
-        ALTER TABLE sysml2.element_version ALTER COLUMN version_id SET DEFAULT uuidv7();
         ALTER TABLE sysml2.derived_version ALTER COLUMN derived_id SET DEFAULT uuidv7();
         ALTER TABLE sysml2.project         ALTER COLUMN id         SET DEFAULT uuidv7();
         ALTER TABLE sysml2.commit          ALTER COLUMN id         SET DEFAULT uuidv7();
