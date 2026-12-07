@@ -47,11 +47,10 @@ namespace SysML2.NET.Semantics.Implied
 
             return new Subclassification
             {
-                Id = Guid.NewGuid(),
                 IsImplied = true,
                 Subclassifier = specific,
                 Superclassifier = general
-            };
+            }.AssignNewId();
         }
 
         /// <summary>
@@ -75,11 +74,10 @@ namespace SysML2.NET.Semantics.Implied
 
             return new Subsetting
             {
-                Id = Guid.NewGuid(),
                 IsImplied = true,
                 SubsettingFeature = specific,
                 SubsettedFeature = general
-            };
+            }.AssignNewId();
         }
 
         /// <summary>
@@ -101,12 +99,12 @@ namespace SysML2.NET.Semantics.Implied
                 throw new ArgumentNullException(nameof(second));
             }
 
-            var chain = new Feature { Id = Guid.NewGuid() };
+            var chain = new Feature().AssignNewId();
 
             // The chain is expressed through owned FeatureChainings, which is what chainingFeature derives
             // from — setting the derived list directly would not survive a re-read of the property.
-            chain.AssignOwnership(new FeatureChaining { Id = Guid.NewGuid(), IsImplied = true, ChainingFeature = first });
-            chain.AssignOwnership(new FeatureChaining { Id = Guid.NewGuid(), IsImplied = true, ChainingFeature = second });
+            chain.AssignOwnership(new FeatureChaining { IsImplied = true, ChainingFeature = first }.AssignNewId());
+            chain.AssignOwnership(new FeatureChaining { IsImplied = true, ChainingFeature = second }.AssignNewId());
 
             return chain;
         }
@@ -132,11 +130,10 @@ namespace SysML2.NET.Semantics.Implied
 
             return new Redefinition
             {
-                Id = Guid.NewGuid(),
                 IsImplied = true,
                 RedefiningFeature = specific,
                 RedefinedFeature = general
-            };
+            }.AssignNewId();
         }
 
         /// <summary>
@@ -160,11 +157,10 @@ namespace SysML2.NET.Semantics.Implied
 
             return new FeatureTyping
             {
-                Id = Guid.NewGuid(),
                 IsImplied = true,
                 TypedFeature = typedFeature,
                 Type = type
-            };
+            }.AssignNewId();
         }
     }
 }

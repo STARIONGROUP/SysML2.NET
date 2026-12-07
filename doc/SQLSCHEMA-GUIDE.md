@@ -862,8 +862,10 @@ Design notes, column by column:
   uuid without `project_id`** — turned out to matter enormously; section 14 (finding R2) shows
   what happens when you forget.
 - **`version_id` is the row's own identity** (the spec's `DataVersion.id`). It is
-  app-generated, and the audit recommends UUIDv7 (time-ordered) so each project's inserts land
-  on the rightmost btree leaf instead of splattering across the index (finding R8).
+  app-generated, and API Clause 7.1.2 makes it "a new, randomly generated UUID": version 4,
+  defaulted to `gen_random_uuid()`. The time-ordered UUIDv7 of finding R8 is therefore not
+  available here, and each project's inserts land at random positions within its range of the
+  index — the cost the UUIDv4-vs-v7 benchmark A/B measures.
 - **`class_kind` is a `smallint`, not a name.** 175 metaclass names are interned in the
   `class_kind` catalog (section 12). On the hottest, largest table in the database, that is a
   2-byte column instead of a ~15-byte text one, times hundreds of millions of rows, times its
@@ -1633,9 +1635,11 @@ precisely the O(model) operations: checkpoint builds, set reads, vacuum on the b
 The schema exploits 18 automatically where it can, and the rest is deployment guidance:
 
 - **Self-activating `uuidv7()` defaults** (implemented, §12): a version-guarded `DO` block
-  sets `DEFAULT uuidv7()` on every server-minted key (`version_id`, `derived_id`, and the
+  sets `DEFAULT uuidv7()` on the time-orderable server-minted keys (`derived_id` and the
   PIM record ids) when `server_version_num >= 180000` — a verified no-op on the 16/17 floor.
-  `Guid.CreateVersion7()` in the service remains the primary id source (the service needs
+  `version_id` is excluded: it is `DataVersion.id`, version 4 by API Clause 7.1.2, and carries
+  `DEFAULT gen_random_uuid()` on every version.
+  `Identifier.NewId()` in the service remains the primary id source (the service needs
   ids before insert); the defaults are the safety net that keeps ad-hoc and tooling inserts
   time-ordered. `data_identity.id` is deliberately excluded — the spec-visible `@id` must be
   supplied, never silently minted.
@@ -1669,10 +1673,12 @@ Physical decisions that came out of the audit:
 - **lz4 for the jsonb columns**, set on the parents *before* the partition loop so leaves
   inherit it (verified in `pg_attribute`). At this write volume, pglz compression cost is
   measurable on every commit; lz4 is strictly better here.
-- **UUIDv7 for app-generated keys** (`version_id`, `derived_id`): time-ordered uuids turn each
-  project's insert pattern from random-page btree scatter into rightmost-leaf appends. A .NET
-  note (`Guid.CreateVersion7()`), not a schema change. `identity_id` stays as supplied — it is
-  the spec-visible `@id` (and library elements are normatively v5).
+- **UUIDv7 for app-generated keys** (`derived_id` and the PIM record ids): time-ordered uuids
+  turn each project's insert pattern from random-page btree scatter into rightmost-leaf
+  appends. A .NET note (`Identifier.NewId()`), not a schema change. `version_id` is
+  `DataVersion.id`, which API Clause 7.1.2 makes a random UUID (version 4), so its inserts keep
+  the random pattern. `identity_id` stays as supplied — it is the spec-visible `@id` (and
+  library elements are normatively v5).
 - **Bulk import**: the ~3 FK probes per inserted row against a 10⁸-row `data_identity` are
   real but modest; if measurement demands it, the importer path is
   `SET session_replication_role = replica` plus post-import validation queries. The audit
@@ -2289,7 +2295,7 @@ sections** (not the schema files' § banners); "—" means the term is used only
 | **TPT (table-per-type)** | One table per class, joined along inheritance; rejected — the DAG breaks the chain. | 5.2 |
 | **Typed identity** | `data_identity.class_kind`: the element's immutable metaclass on the identity row, making type FK-able where versions never are — enforced on every version by a composite FK. | 7 |
 | **Upsert (`ON CONFLICT`)** | Insert-or-update in one statement; how commits maintain the overlay. | 10.2, 18.2 |
-| **UUID v4 / v5 / v7** | Random / name-based / time-ordered uuids; v7 recommended for app-generated keys (self-activated as `DEFAULT uuidv7()` on PG18), v5 normative for library elementIds. | 7, 13 |
+| **UUID v4 / v5 / v7** | Random / name-based / time-ordered uuids; v4 normative for `DataVersion.id` (`version_id`, API Clause 7.1.2), v7 for the other app-generated keys (self-activated as `DEFAULT uuidv7()` on PG18), v5 normative for library elementIds. | 7, 8.1, 13 |
 | **Version** | One element's stored state as of one commit; an `element_version` row; immutable. | 4, 8.1 |
 | **WAL** | PostgreSQL's write-ahead log — the durability cost of every write. | 14 |
 | **XMI** | XML Metadata Interchange — the UML files that are the metamodel's source of truth for generation. | 2, 17 |

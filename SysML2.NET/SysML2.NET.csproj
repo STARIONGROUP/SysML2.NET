@@ -29,6 +29,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="..\SysML2.NET.Identifiers\SysML2.NET.Identifiers.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
         <InternalsVisibleTo Include="SysML2.NET.Dal" />
         <InternalsVisibleTo Include="SysML2.NET.Dal.Tests" />
         <InternalsVisibleTo Include="SysML2.NET.Serializer.Json" />
