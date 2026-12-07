@@ -376,6 +376,53 @@ namespace SysML2.NET.Core.DTO.Core.Features
         [Implements(implementation: "IElement.TextualRepresentation")]
         public List<Guid> textualRepresentation { get; internal set; } = [];
 
+
+        /// <summary>
+        /// Creates a copy of this <see cref="Redefinition"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="Redefinition"/> carrying the same identifier and property values
+        /// </returns>
+        public Redefinition Clone()
+        {
+            return new Redefinition
+            {
+                Id = this.Id,
+                AliasIds = [.. this.AliasIds],
+                DeclaredName = this.DeclaredName,
+                DeclaredShortName = this.DeclaredShortName,
+                documentation = [.. this.documentation],
+                ElementId = this.ElementId,
+                IsImplied = this.IsImplied,
+                IsImpliedIncluded = this.IsImpliedIncluded,
+                isLibraryElement = this.isLibraryElement,
+                name = this.name,
+                ownedAnnotation = [.. this.ownedAnnotation],
+                ownedElement = [.. this.ownedElement],
+                OwnedRelatedElement = [.. this.OwnedRelatedElement],
+                OwnedRelationship = [.. this.OwnedRelationship],
+                owner = this.owner,
+                owningFeature = this.owningFeature,
+                owningMembership = this.owningMembership,
+                owningNamespace = this.owningNamespace,
+                OwningRelatedElement = this.OwningRelatedElement,
+                OwningRelationship = this.OwningRelationship,
+                qualifiedName = this.qualifiedName,
+                RedefinedFeature = this.RedefinedFeature,
+                RedefiningFeature = this.RedefiningFeature,
+                relatedElement = [.. this.relatedElement],
+                shortName = this.shortName,
+                textualRepresentation = [.. this.textualRepresentation],
+            };
+        }
+
+        /// <summary>
+        /// Creates a copy of this <see cref="Redefinition"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="Redefinition"/> carrying the same identifier and property values
+        /// </returns>
+        object ICloneable.Clone() => this.Clone();
     }
 }
 
