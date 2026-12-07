@@ -3,7 +3,7 @@
    <PropertyGroup>
       <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
        <LangVersion>14.0</LangVersion>
-       <Version>0.27.1</Version>
+       <Version>0.28.0</Version>
       <Description>A .NET implementation of the OMG SysML v2 specification data-acces-layer.</Description>
       <PackageId>SysML2.NET.Dal</PackageId>
       <Company>Starion Group S.A.</Company>
@@ -14,7 +14,7 @@
       <Authors>Sam Gerené</Authors>
       <RequireLicenseAcceptance>true</RequireLicenseAcceptance>
       <PackageReleaseNotes>
-          [Update] Aligned with SysML2.NET 0.27.1 - no functional change
+          [Update] The SQL schema defaults element_version.version_id to a random version 4 UUID on every PostgreSQL version, where PostgreSQL 18 defaulted it to uuidv7() (#469)
       </PackageReleaseNotes>
        <GenerateDocumentationFile>true</GenerateDocumentationFile>
        <GenerateSBOM>true</GenerateSBOM>
