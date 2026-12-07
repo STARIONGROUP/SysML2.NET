@@ -8,7 +8,7 @@ the "what is everything for, and when do I use it" companion to:
 - `doc/SQLSCHEMA.md` — the compact design reference (tables, numbers, audit, open defects)
 - `doc/SQLSCHEMA-GUIDE.md` — the long-form architectural guide (the *why* in depth)
 - `doc/IMPACT-RADIUS.md` — the derived-property engine design sketch
-- `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` — the executable proof of every flow below (76 `PASS` assertions)
+- `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` — the executable proof of every flow below (80 `PASS` assertions)
 
 Every flow cites the smoke-test assertions that prove it (`PASS 9a–9f`, etc.) and the guide
 section that explains it in depth (`guide §10.2`, etc.). If you want to *see* a flow run, open
@@ -68,6 +68,7 @@ Before the flows, the inventory. Everything in the schema belongs to one of four
 | **D. Snapshot resolution + read path** | `commit_checkpoint` + `commit_checkpoint_registry` | A fully materialized snapshot at one commit (one row per live element), and a one-row-per-checkpoint marker. | background cadence; branch-fork bases |
 | | `branch_head` | The sparse **overlay**: only the branch's divergence from its base checkpoint. | every commit (upsert), branch delete (purge) |
 | | `resolve_commit_state()`, `resolve_element_at_commit()` | The fold: the spec's `versionedData` algorithm, bounded by checkpoints. | historical reads, diff, validation, checkpoint build |
+| | `resolve_commit_state_range()` (migration `0002`) | A bounded, identity-ordered slice of the same fold, optionally by kind: O(limit × walked ancestry). | paged reads at a commit (flow 7b) |
 | | `get_element_at_branch_head()`, `get_elements_at_branch_head()`, `get_element_at_commit()`, `get_elements_at_commit()` | The API read functions: `stored_json || derived_json`. Set reads return Elements only. | every GET of an element |
 | | `resolve_kind_at_commit()` + `get_project_usages_at_commit()`, `get_project_usage_for_element_at_commit()`, `get_external_relationships_at_commit()`, `get_external_relationships_by_element_at_commit()` | The kind-driven readers of the API data records. | every GET of a usage or external relationship |
 | | `build_commit_checkpoint()` | Materializes a checkpoint from the resolver, idempotently. | background cadence |
@@ -78,7 +79,7 @@ Before the flows, the inventory. Everything in the schema belongs to one of four
 | | `trg_commit_parent_version` | No downgrade; merge parents must share the merge's release. | commit, merge, conversion commit |
 | **.NET side** | `SysML2.NET/PIM/DTO/*` | `Project`, `Commit`, `Branch`, `Tag`, `DataVersion`, `DataIdentity`, `Query`, `ProjectUsage`, `ExternalRelationship`, `ExternalData` — the PIM records. | the API's domain shapes |
 | | `SysML2.NET/Core/AutoGenEnum/ClassKind.cs` | The generated `enum ClassKind : short` with the frozen registry values. | every write that stamps `class_kind` |
-| | `SysML2.NET.Dal/AutoGenSql/*.sql` + `SqlSchemaScripts` | The schema shipped in the Dal package, and its accessor. | install (flow 2) |
+| | `SysML2.NET.Dal/AutoGenSql/*.sql`, `SysML2.NET.Dal/Sql/*.sql` + `SqlSchemaScripts` | The schema shipped in the Dal package — the generated `0001` and the hand-written later migrations — and its accessor. | install (flow 2) |
 | | `SysML2.NET/Extend/*.Compute*` | The derived-property computations (438, all but 4 implemented) — the engine that fills `derived_version`. | commit time (impact radius) |
 | | `SysML2.NET.Serializer.Json` | Produces `stored_json` (and splits payloads into stored / derived halves). | commit time |
 
@@ -122,7 +123,7 @@ Two further consequences shape the write path:
 | Step | Part | Why |
 |---|---|---|
 | 1 | Start PostgreSQL 18 (17 works) with `max_locks_per_transaction >= 4096` | 58 partitioned tables × 16 hash partitions = 928 leaves; whole-schema DDL exhausts the default 64 locks. Verified: install fails without it. |
-| 2 | Apply the scripts of `SqlSchemaScripts.GetAll()` in order (today `0001_initial.sql`; the same text as `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql`) | The generator output: enum types, registry seeds, PIM tables, element/derived tables, link + subtype tables, API data-record tables, views, resolvers, validators, partitions. Tracking which scripts a database already received is the consumer's job (guide §17.1). |
+| 2 | Apply the scripts of `SqlSchemaScripts.GetAll()` in order (today `0001_initial.sql`, the same text as `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql`, then `0002_commit_state_range.sql`) | `0001` is the generator output: enum types, registry seeds, PIM tables, element/derived tables, link + subtype tables, API data-record tables, views, resolvers, validators, partitions. `0002` adds the range resolver and its index. Tracking which scripts a database already received is the consumer's job (guide §17.1). |
 | 3 | The registry seeds run as `ON CONFLICT (id) DO NOTHING` | Idempotent: safe to re-apply on upgrade; `class_kind` ids are frozen forever by `ClassKindRegistry.cs`. PASS 11a. |
 
 Nothing else is needed; the schema is self-contained. The .NET fixtures do exactly this in a
@@ -263,7 +264,10 @@ Set reads are O(model), so the API must paginate (guide §16.5). Two rules and o
    cursor. (Paging at HEAD while a colleague commits returns a torn collection — §18.3.2.)
 2. **Keyset, never OFFSET.** `WHERE identity_id > :last ORDER BY identity_id LIMIT n` — both
    legs of the set-read function end in `identity_id` in their PKs, so each page is a range
-   scan.
+   scan. At a historical commit, a page is
+   `resolve_commit_state_range(project, commit, :last, n, kinds)` joined to `element_version` /
+   `derived_version` for the payload — O(n × walked ancestry), not O(state) (guide §10.4).
+   PASS 30a–30d.
 3. **The inlining guard.** `get_elements_at_branch_head` is a single-`SELECT` `LANGUAGE sql
    STABLE` function so PostgreSQL inlines it and the keyset predicate reaches the index scans.
    If the plan ever shows `Function Scan on get_elements_at_branch_head`, paging has silently
@@ -691,7 +695,7 @@ plus catastrophic — is the schema's general FK philosophy.
 | 3 | Run `SQLSchemaGeneratorTestFixture` | Drives `SQLSchemaGenerator.cs` → renders `SysML2.NET.CodeGenerator/Templates/Uml/core-sql-schema.hbs`: hand-written sections verbatim (PIM, API data records, resolvers, read path), `[GENERATED]` sections via the seven helpers in `SqlSchemaHelpers.cs` (enums, registry seeds, link + subtype tables, views, validators, partition list) using the census in `SqlSchemaExtensions.cs`. Output: `bin/…/UML/_SysML2.NET.Sql/schema.sql`, compared with `Expected/UML/AutoGenSql/schema.generated.sql`. |
 | 4 | Copy the reviewed output over the expected file and `SysML2.NET.Dal/AutoGenSql/` | The expected file is the generator test's oracle; the Dal script is what ships (guide §17.1 on released scripts). |
 | 5 | Run `ClassKindEnumGeneratorTestFixture` and `SqlSchemaScriptsTestFixture` | Regenerates `ClassKind.cs` from the same registry; checks the shipped scripts seed every compiled member. |
-| 6 | Run the `Integration` fixtures (`SqlSchemaSmokeTestFixture`, `SqlSchemaConcurrencyTestFixture`) | Installs the generated schema on a PostgreSQL 18 Testcontainer and runs the 76-assertion smoke + the concurrency suite. |
+| 6 | Run the `Integration` fixtures (`SqlSchemaSmokeTestFixture`, `SqlSchemaConcurrencyTestFixture`) | Installs the generated schema on a PostgreSQL 18 Testcontainer and runs the 80-assertion smoke + the concurrency suite. |
 | 7 | Update the documents under `doc/` | `doc/SQLSCHEMA.md`, `doc/SQLSCHEMA-GUIDE.md`, this file, `doc/IMPACT-RADIUS.md` and the review's finding status must follow the schema (CLAUDE.md). |
 
 Census rules the generator encodes (and that are easy to get wrong by hand, guide §3): declared
@@ -715,7 +719,7 @@ All under `SysML2.NET.CodeGenerator.Tests/Generators/UmlHandleBarsGenerators/` u
 | `SqlSchemaSmokeTestFixture` (`Integration`) | Docker | Generates the schema in-process, installs it, runs `schema.smoke.sql`; the expected PASS count is read from the script itself. **Every flow in this document, end to end.** |
 | `SqlSchemaConcurrencyTestFixture` (`Integration`) | Docker | Flows 9 and 9b under real concurrency: hot-branch race, spread branches, reads under write storm; invariants C1–C5 (one winner per head, linear chains, losers write nothing, overlay coherence). |
 | `SqlSchemaBenchmarkTestFixture` (`Benchmark`) | Docker | Flows 4, 5, 7, 7b, 8, 13, 14 at scale with authentic serializer payloads: load throughput, commit latency, checkpoint builds, branch fleet, reads at every distance, keyset-page plan shape, both validation tiers, root-rename burst, UUIDv4 vs v7, bloat. Latencies are reported, invariants asserted. Knobs: `SYSML2_BENCH_ELEMENTS`, `SYSML2_BENCH_COMMITS`, `SYSML2_BENCH_BRANCHES`. |
-| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 76 assertions; written to run against the hand-written `schema.golden.sql` as well (every object it touches exists there). |
+| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 80 assertions; written to run against the hand-written `schema.golden.sql` as well (every object it touches exists there). |
 | `schema.concurrency.*.sql` via `pgbench` | PostgreSQL | The SQL-only route to the concurrency suite. |
 | `SysML2.NET.Serializer.Json.Tests` PIM fixtures | nothing | The .NET records round-trip (multi-parent `previousCommits`, `DataVersion` with null payload = tombstone, `Query.orderBy`, `ProjectUsage.usedProjectCommit`). |
 
@@ -739,6 +743,7 @@ Smoke assertion map, by flow:
 | 27a/27b | 12: branch soft delete, name reuse |
 | 28a–28e | 17b: external relationships as commits, reverse lookup, validation |
 | 29a–29g | 4, 20: derived-redefinition columns and their `ck_` CHECKs, subtype `class_kind` pinning |
+| 30a–30d | 7b: ranges of a commit's state equal the full fold, ascending, descending and by kind |
 
 ---
 

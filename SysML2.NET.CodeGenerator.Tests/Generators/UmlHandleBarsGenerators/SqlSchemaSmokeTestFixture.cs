@@ -57,7 +57,7 @@ namespace SysML2.NET.CodeGenerator.Tests.Generators.UmlHandleBarsGenerators
             var generatedSchema = await new SQLSchemaGenerator()
                 .GenerateSqlSchemaAsync(GeneratorSetupFixture.XmiReaderResult, outputDirectory);
 
-            await this.host.ExecuteScriptAsync(generatedSchema);
+            await this.host.InstallSchemaAsync(generatedSchema);
         }
 
         [OneTimeTearDown]

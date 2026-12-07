@@ -1858,3 +1858,107 @@ BEGIN
     RAISE NOTICE 'PASS 29g: each kind is stored with exactly the values it does not derive';
 END;
 $$;
+
+----------------------------------------------------------------------------------------------
+-- RANGE SCENARIO — resolve_commit_state_range pages through a commit's state: at every commit
+-- of the history above (deletions, the merge, the sibling-timestamp tie, the checkpoint at c2
+-- and the commits walking down to it), the concatenated ranges equal resolve_commit_state
+-- ordered by identity, for every page size, both directions and kind restrictions.
+----------------------------------------------------------------------------------------------
+
+DO $$
+DECLARE
+    proj        constant uuid := '11111111-0000-0000-0000-000000000000';
+    commit_row  record;
+    page_size   int;
+    descending  boolean;
+    kind_index  int;
+    kinds       smallint[];
+    cursor_id   uuid;
+    page        text[];
+    collected   text[];
+    expected    text[];
+    mismatches  int[] := ARRAY[0, 0, 0];
+    category    int;
+    first_row   uuid;
+BEGIN
+    FOR commit_row IN SELECT c.id FROM sysml2.commit c WHERE c.project_id = proj LOOP
+        FOREACH page_size IN ARRAY ARRAY[1, 2, 3, 100] LOOP
+            FOREACH descending IN ARRAY ARRAY[false, true] LOOP
+                FOR kind_index IN 0 .. 2 LOOP
+                    kinds := CASE kind_index
+                                 WHEN 0 THEN NULL
+                                 WHEN 1 THEN ARRAY(SELECT ck.id FROM sysml2.class_kind ck
+                                                   WHERE ck.name IN ('Package', 'OwningMembership'))
+                                 ELSE ARRAY(SELECT ck.id FROM sysml2.class_kind ck
+                                            WHERE ck.name IN ('PartUsage', 'ProjectUsage', 'ExternalRelationship'))
+                             END;
+
+                    SELECT COALESCE(array_agg(r.identity_id || '/' || r.version_id || '/' || COALESCE(r.derived_id::text, '-')
+                                              ORDER BY CASE WHEN descending THEN NULL ELSE r.identity_id END,
+                                                       r.identity_id DESC), '{}')
+                    INTO expected
+                    FROM sysml2.resolve_commit_state(proj, commit_row.id) r
+                    JOIN sysml2.data_identity di ON di.id = r.identity_id
+                    WHERE kinds IS NULL OR di.class_kind = ANY (kinds);
+
+                    collected := '{}';
+                    cursor_id := NULL;
+
+                    LOOP
+                        SELECT COALESCE(array_agg(x.identity_id || '/' || x.version_id || '/' || COALESCE(x.derived_id::text, '-')), '{}')
+                        INTO page
+                        FROM sysml2.resolve_commit_state_range(proj, commit_row.id, cursor_id, page_size, kinds, descending) x;
+
+                        EXIT WHEN cardinality(page) = 0;
+
+                        IF cardinality(page) > page_size THEN
+                            RAISE EXCEPTION 'FAIL 30: a range of commit % returned % rows for a limit of %',
+                                commit_row.id, cardinality(page), page_size;
+                        END IF;
+
+                        collected := collected || page;
+                        cursor_id := split_part(page[cardinality(page)], '/', 1)::uuid;
+                    END LOOP;
+
+                    category := CASE WHEN kinds IS NOT NULL THEN 3 WHEN descending THEN 2 ELSE 1 END;
+
+                    IF collected IS DISTINCT FROM expected THEN
+                        mismatches[category] := mismatches[category] + 1;
+                    END IF;
+                END LOOP;
+            END LOOP;
+        END LOOP;
+    END LOOP;
+
+    IF mismatches[1] <> 0 THEN
+        RAISE EXCEPTION 'FAIL 30a: % ascending range reads differ from resolve_commit_state', mismatches[1];
+    END IF;
+    RAISE NOTICE 'PASS 30a: ascending ranges concatenate to resolve_commit_state at every commit';
+
+    IF mismatches[2] <> 0 THEN
+        RAISE EXCEPTION 'FAIL 30b: % descending range reads differ from resolve_commit_state', mismatches[2];
+    END IF;
+    RAISE NOTICE 'PASS 30b: descending ranges concatenate to resolve_commit_state at every commit';
+
+    IF mismatches[3] <> 0 THEN
+        RAISE EXCEPTION 'FAIL 30c: % kind-restricted range reads differ from resolve_commit_state', mismatches[3];
+    END IF;
+    RAISE NOTICE 'PASS 30c: kind-restricted ranges return exactly the resolved identities of those kinds';
+
+    SELECT r.identity_id INTO first_row
+    FROM sysml2.resolve_commit_state(proj, 'c2222222-0000-0000-0000-000000000000') r
+    ORDER BY r.identity_id
+    LIMIT 1;
+
+    IF EXISTS (SELECT 1 FROM sysml2.resolve_commit_state_range(proj, 'c2222222-0000-0000-0000-000000000000', NULL, 0, NULL))
+       OR EXISTS (SELECT 1 FROM sysml2.resolve_commit_state_range(proj, 'c2222222-0000-0000-0000-000000000000', NULL, 10, '{}'))
+       OR EXISTS (SELECT 1 FROM sysml2.resolve_commit_state_range(proj, 'cfffffff-0000-0000-0000-000000000000', NULL, 10, NULL))
+       OR EXISTS (SELECT 1 FROM sysml2.resolve_commit_state_range(proj, 'c2222222-0000-0000-0000-000000000000', first_row, 10, NULL, true))
+       OR (SELECT x.identity_id FROM sysml2.resolve_commit_state_range(proj, 'c2222222-0000-0000-0000-000000000000', NULL, 1, NULL) x)
+          IS DISTINCT FROM first_row THEN
+        RAISE EXCEPTION 'FAIL 30d: a zero limit, an empty kind set, an unknown commit or a bound before the first identity returned rows';
+    END IF;
+    RAISE NOTICE 'PASS 30d: zero limit, empty kind set, unknown commit and exhausted bound return no rows';
+END;
+$$;

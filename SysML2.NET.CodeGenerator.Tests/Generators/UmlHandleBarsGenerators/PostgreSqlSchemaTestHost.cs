@@ -23,11 +23,14 @@ namespace SysML2.NET.CodeGenerator.Tests.Generators.UmlHandleBarsGenerators
     using System;
     using System.Collections.Generic;
     using System.IO;
+    using System.Linq;
     using System.Threading.Tasks;
 
     using Npgsql;
 
     using NUnit.Framework;
+
+    using SysML2.NET.Dal;
 
     using Testcontainers.PostgreSql;
 
@@ -127,6 +130,16 @@ namespace SysML2.NET.CodeGenerator.Tests.Generators.UmlHandleBarsGenerators
             await using var command = new NpgsqlCommand(sql, connection);
             command.CommandTimeout = 600;
             await command.ExecuteNonQueryAsync();
+        }
+
+        public async Task InstallSchemaAsync(string generatedInitialScript)
+        {
+            await this.ExecuteScriptAsync(generatedInitialScript);
+
+            foreach (var script in SqlSchemaScripts.GetAll().Where(script => script.Name != "0001_initial.sql"))
+            {
+                await this.ExecuteScriptAsync(script.Sql);
+            }
         }
 
         /// <summary>

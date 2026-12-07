@@ -142,7 +142,7 @@ namespace SysML2.NET.CodeGenerator.Tests.Generators.UmlHandleBarsGenerators
                 .CreateSubdirectory(Path.Combine("UML", "_SysML2.NET.SqlBenchmark"));
             var generator = new SQLSchemaGenerator();
             var schema = await generator.GenerateSqlSchemaAsync(GeneratorSetupFixture.XmiReaderResult, directoryInfo);
-            await this.host.ExecuteScriptAsync(schema);
+            await this.host.InstallSchemaAsync(schema);
             await this.host.ExecuteScriptAsync("CREATE EXTENSION IF NOT EXISTS pgstattuple;");
 
             this.clock = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);

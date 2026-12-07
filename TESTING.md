@@ -236,7 +236,8 @@ follow these rules:
   also resolves Docker Desktop's modern `dockerDesktopLinuxEngine` named pipe on Windows).
 - **Test the live artifact, not a checked-in copy**: the SQL fixtures generate the schema
   in-process (`SQLSchemaGenerator.GenerateSqlSchemaAsync` returns the DDL) so they also catch
-  generator/registry drift.
+  generator/registry drift, then apply the hand-written migrations shipped by `SqlSchemaScripts`
+  (`PostgreSqlSchemaTestHost.InstallSchemaAsync`).
 - **Self-calibrating assertions over hardcoded counts**: the smoke fixture asserts the number
   of `PASS` notices equals the number of `RAISE NOTICE 'PASS` occurrences in the script
   itself — extending a SQL test never requires touching the fixture.
