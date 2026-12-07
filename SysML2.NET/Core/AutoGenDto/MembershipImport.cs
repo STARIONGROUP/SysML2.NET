@@ -313,6 +313,56 @@ namespace SysML2.NET.Core.DTO.Root.Namespaces
         [Implements(implementation: "IImport.Visibility")]
         public VisibilityKind Visibility { get; set; } = VisibilityKind.Private;
 
+
+        /// <summary>
+        /// Creates a copy of this <see cref="MembershipImport"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="MembershipImport"/> carrying the same identifier and property values
+        /// </returns>
+        public MembershipImport Clone()
+        {
+            return new MembershipImport
+            {
+                Id = this.Id,
+                AliasIds = [.. this.AliasIds],
+                DeclaredName = this.DeclaredName,
+                DeclaredShortName = this.DeclaredShortName,
+                documentation = [.. this.documentation],
+                ElementId = this.ElementId,
+                importedElement = this.importedElement,
+                ImportedMembership = this.ImportedMembership,
+                importOwningNamespace = this.importOwningNamespace,
+                IsImplied = this.IsImplied,
+                IsImpliedIncluded = this.IsImpliedIncluded,
+                IsImportAll = this.IsImportAll,
+                isLibraryElement = this.isLibraryElement,
+                IsRecursive = this.IsRecursive,
+                name = this.name,
+                ownedAnnotation = [.. this.ownedAnnotation],
+                ownedElement = [.. this.ownedElement],
+                OwnedRelatedElement = [.. this.OwnedRelatedElement],
+                OwnedRelationship = [.. this.OwnedRelationship],
+                owner = this.owner,
+                owningMembership = this.owningMembership,
+                owningNamespace = this.owningNamespace,
+                OwningRelatedElement = this.OwningRelatedElement,
+                OwningRelationship = this.OwningRelationship,
+                qualifiedName = this.qualifiedName,
+                relatedElement = [.. this.relatedElement],
+                shortName = this.shortName,
+                textualRepresentation = [.. this.textualRepresentation],
+                Visibility = this.Visibility,
+            };
+        }
+
+        /// <summary>
+        /// Creates a copy of this <see cref="MembershipImport"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="MembershipImport"/> carrying the same identifier and property values
+        /// </returns>
+        object ICloneable.Clone() => this.Clone();
     }
 }
 

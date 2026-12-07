@@ -1101,6 +1101,140 @@ namespace SysML2.NET.Core.DTO.Systems.Actions
         [Implements(implementation: "IUsage.VariantMembership")]
         public List<Guid> variantMembership { get; internal set; } = [];
 
+
+        /// <summary>
+        /// Creates a copy of this <see cref="TerminateActionUsage"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="TerminateActionUsage"/> carrying the same identifier and property values
+        /// </returns>
+        public TerminateActionUsage Clone()
+        {
+            return new TerminateActionUsage
+            {
+                Id = this.Id,
+                actionDefinition = [.. this.actionDefinition],
+                AliasIds = [.. this.AliasIds],
+                chainingFeature = [.. this.chainingFeature],
+                crossFeature = this.crossFeature,
+                DeclaredName = this.DeclaredName,
+                DeclaredShortName = this.DeclaredShortName,
+                differencingType = [.. this.differencingType],
+                directedUsage = [.. this.directedUsage],
+                Direction = this.Direction,
+                documentation = [.. this.documentation],
+                ElementId = this.ElementId,
+                endFeature = [.. this.endFeature],
+                endOwningType = this.endOwningType,
+                feature = [.. this.feature],
+                featureMembership = [.. this.featureMembership],
+                featureTarget = this.featureTarget,
+                featuringType = [.. this.featuringType],
+                importedMembership = [.. this.importedMembership],
+                individualDefinition = this.individualDefinition,
+                inheritedFeature = [.. this.inheritedFeature],
+                inheritedMembership = [.. this.inheritedMembership],
+                input = [.. this.input],
+                intersectingType = [.. this.intersectingType],
+                IsAbstract = this.IsAbstract,
+                IsComposite = this.IsComposite,
+                isConjugated = this.isConjugated,
+                IsConstant = this.IsConstant,
+                IsDerived = this.IsDerived,
+                IsEnd = this.IsEnd,
+                IsImpliedIncluded = this.IsImpliedIncluded,
+                IsIndividual = this.IsIndividual,
+                isLibraryElement = this.isLibraryElement,
+                IsOrdered = this.IsOrdered,
+                IsPortion = this.IsPortion,
+                isReference = this.isReference,
+                IsSufficient = this.IsSufficient,
+                IsUnique = this.IsUnique,
+                IsVariation = this.IsVariation,
+                mayTimeVary = this.mayTimeVary,
+                member = [.. this.member],
+                membership = [.. this.membership],
+                multiplicity = this.multiplicity,
+                name = this.name,
+                nestedAction = [.. this.nestedAction],
+                nestedAllocation = [.. this.nestedAllocation],
+                nestedAnalysisCase = [.. this.nestedAnalysisCase],
+                nestedAttribute = [.. this.nestedAttribute],
+                nestedCalculation = [.. this.nestedCalculation],
+                nestedCase = [.. this.nestedCase],
+                nestedConcern = [.. this.nestedConcern],
+                nestedConnection = [.. this.nestedConnection],
+                nestedConstraint = [.. this.nestedConstraint],
+                nestedEnumeration = [.. this.nestedEnumeration],
+                nestedFlow = [.. this.nestedFlow],
+                nestedInterface = [.. this.nestedInterface],
+                nestedItem = [.. this.nestedItem],
+                nestedMetadata = [.. this.nestedMetadata],
+                nestedOccurrence = [.. this.nestedOccurrence],
+                nestedPart = [.. this.nestedPart],
+                nestedPort = [.. this.nestedPort],
+                nestedReference = [.. this.nestedReference],
+                nestedRendering = [.. this.nestedRendering],
+                nestedRequirement = [.. this.nestedRequirement],
+                nestedState = [.. this.nestedState],
+                nestedTransition = [.. this.nestedTransition],
+                nestedUsage = [.. this.nestedUsage],
+                nestedUseCase = [.. this.nestedUseCase],
+                nestedVerificationCase = [.. this.nestedVerificationCase],
+                nestedView = [.. this.nestedView],
+                nestedViewpoint = [.. this.nestedViewpoint],
+                output = [.. this.output],
+                ownedAnnotation = [.. this.ownedAnnotation],
+                ownedConjugator = this.ownedConjugator,
+                ownedCrossSubsetting = this.ownedCrossSubsetting,
+                ownedDifferencing = [.. this.ownedDifferencing],
+                ownedDisjoining = [.. this.ownedDisjoining],
+                ownedElement = [.. this.ownedElement],
+                ownedEndFeature = [.. this.ownedEndFeature],
+                ownedFeature = [.. this.ownedFeature],
+                ownedFeatureChaining = [.. this.ownedFeatureChaining],
+                ownedFeatureInverting = [.. this.ownedFeatureInverting],
+                ownedFeatureMembership = [.. this.ownedFeatureMembership],
+                ownedImport = [.. this.ownedImport],
+                ownedIntersecting = [.. this.ownedIntersecting],
+                ownedMember = [.. this.ownedMember],
+                ownedMembership = [.. this.ownedMembership],
+                ownedRedefinition = [.. this.ownedRedefinition],
+                ownedReferenceSubsetting = this.ownedReferenceSubsetting,
+                OwnedRelationship = [.. this.OwnedRelationship],
+                ownedSpecialization = [.. this.ownedSpecialization],
+                ownedSubsetting = [.. this.ownedSubsetting],
+                ownedTypeFeaturing = [.. this.ownedTypeFeaturing],
+                ownedTyping = [.. this.ownedTyping],
+                ownedUnioning = [.. this.ownedUnioning],
+                owner = this.owner,
+                owningDefinition = this.owningDefinition,
+                owningFeatureMembership = this.owningFeatureMembership,
+                owningMembership = this.owningMembership,
+                owningNamespace = this.owningNamespace,
+                OwningRelationship = this.OwningRelationship,
+                owningType = this.owningType,
+                owningUsage = this.owningUsage,
+                parameter = [.. this.parameter],
+                PortionKind = this.PortionKind,
+                qualifiedName = this.qualifiedName,
+                shortName = this.shortName,
+                terminatedOccurrenceArgument = this.terminatedOccurrenceArgument,
+                textualRepresentation = [.. this.textualRepresentation],
+                unioningType = [.. this.unioningType],
+                usage = [.. this.usage],
+                variant = [.. this.variant],
+                variantMembership = [.. this.variantMembership],
+            };
+        }
+
+        /// <summary>
+        /// Creates a copy of this <see cref="TerminateActionUsage"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="TerminateActionUsage"/> carrying the same identifier and property values
+        /// </returns>
+        object ICloneable.Clone() => this.Clone();
     }
 }
 

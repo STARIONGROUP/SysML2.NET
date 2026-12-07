@@ -792,6 +792,107 @@ namespace SysML2.NET.Core.DTO.Kernel.Expressions
         [Implements(implementation: "IType.UnioningType")]
         public List<Guid> unioningType { get; internal set; } = [];
 
+
+        /// <summary>
+        /// Creates a copy of this <see cref="CollectExpression"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="CollectExpression"/> carrying the same identifier and property values
+        /// </returns>
+        public CollectExpression Clone()
+        {
+            return new CollectExpression
+            {
+                Id = this.Id,
+                AliasIds = [.. this.AliasIds],
+                argument = [.. this.argument],
+                chainingFeature = [.. this.chainingFeature],
+                crossFeature = this.crossFeature,
+                DeclaredName = this.DeclaredName,
+                DeclaredShortName = this.DeclaredShortName,
+                differencingType = [.. this.differencingType],
+                Direction = this.Direction,
+                documentation = [.. this.documentation],
+                ElementId = this.ElementId,
+                endFeature = [.. this.endFeature],
+                endOwningType = this.endOwningType,
+                feature = [.. this.feature],
+                featureMembership = [.. this.featureMembership],
+                featureTarget = this.featureTarget,
+                featuringType = [.. this.featuringType],
+                function = this.function,
+                importedMembership = [.. this.importedMembership],
+                inheritedFeature = [.. this.inheritedFeature],
+                inheritedMembership = [.. this.inheritedMembership],
+                input = [.. this.input],
+                instantiatedType = this.instantiatedType,
+                intersectingType = [.. this.intersectingType],
+                IsAbstract = this.IsAbstract,
+                IsComposite = this.IsComposite,
+                isConjugated = this.isConjugated,
+                IsConstant = this.IsConstant,
+                IsDerived = this.IsDerived,
+                IsEnd = this.IsEnd,
+                IsImpliedIncluded = this.IsImpliedIncluded,
+                isLibraryElement = this.isLibraryElement,
+                isModelLevelEvaluable = this.isModelLevelEvaluable,
+                IsOrdered = this.IsOrdered,
+                IsPortion = this.IsPortion,
+                IsSufficient = this.IsSufficient,
+                IsUnique = this.IsUnique,
+                IsVariable = this.IsVariable,
+                member = [.. this.member],
+                membership = [.. this.membership],
+                multiplicity = this.multiplicity,
+                name = this.name,
+                Operator = this.Operator,
+                output = [.. this.output],
+                ownedAnnotation = [.. this.ownedAnnotation],
+                ownedConjugator = this.ownedConjugator,
+                ownedCrossSubsetting = this.ownedCrossSubsetting,
+                ownedDifferencing = [.. this.ownedDifferencing],
+                ownedDisjoining = [.. this.ownedDisjoining],
+                ownedElement = [.. this.ownedElement],
+                ownedEndFeature = [.. this.ownedEndFeature],
+                ownedFeature = [.. this.ownedFeature],
+                ownedFeatureChaining = [.. this.ownedFeatureChaining],
+                ownedFeatureInverting = [.. this.ownedFeatureInverting],
+                ownedFeatureMembership = [.. this.ownedFeatureMembership],
+                ownedImport = [.. this.ownedImport],
+                ownedIntersecting = [.. this.ownedIntersecting],
+                ownedMember = [.. this.ownedMember],
+                ownedMembership = [.. this.ownedMembership],
+                ownedRedefinition = [.. this.ownedRedefinition],
+                ownedReferenceSubsetting = this.ownedReferenceSubsetting,
+                OwnedRelationship = [.. this.OwnedRelationship],
+                ownedSpecialization = [.. this.ownedSpecialization],
+                ownedSubsetting = [.. this.ownedSubsetting],
+                ownedTypeFeaturing = [.. this.ownedTypeFeaturing],
+                ownedTyping = [.. this.ownedTyping],
+                ownedUnioning = [.. this.ownedUnioning],
+                owner = this.owner,
+                owningFeatureMembership = this.owningFeatureMembership,
+                owningMembership = this.owningMembership,
+                owningNamespace = this.owningNamespace,
+                OwningRelationship = this.OwningRelationship,
+                owningType = this.owningType,
+                parameter = [.. this.parameter],
+                qualifiedName = this.qualifiedName,
+                result = this.result,
+                shortName = this.shortName,
+                textualRepresentation = [.. this.textualRepresentation],
+                type = [.. this.type],
+                unioningType = [.. this.unioningType],
+            };
+        }
+
+        /// <summary>
+        /// Creates a copy of this <see cref="CollectExpression"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="CollectExpression"/> carrying the same identifier and property values
+        /// </returns>
+        object ICloneable.Clone() => this.Clone();
     }
 }
 

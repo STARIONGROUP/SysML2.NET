@@ -894,6 +894,117 @@ namespace SysML2.NET.Core.DTO.Systems.Allocations
         [Implements(implementation: "IDefinition.VariantMembership")]
         public List<Guid> variantMembership { get; internal set; } = [];
 
+
+        /// <summary>
+        /// Creates a copy of this <see cref="AllocationDefinition"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="AllocationDefinition"/> carrying the same identifier and property values
+        /// </returns>
+        public AllocationDefinition Clone()
+        {
+            return new AllocationDefinition
+            {
+                Id = this.Id,
+                AliasIds = [.. this.AliasIds],
+                allocation = [.. this.allocation],
+                connectionEnd = [.. this.connectionEnd],
+                DeclaredName = this.DeclaredName,
+                DeclaredShortName = this.DeclaredShortName,
+                differencingType = [.. this.differencingType],
+                directedFeature = [.. this.directedFeature],
+                directedUsage = [.. this.directedUsage],
+                documentation = [.. this.documentation],
+                ElementId = this.ElementId,
+                feature = [.. this.feature],
+                featureMembership = [.. this.featureMembership],
+                importedMembership = [.. this.importedMembership],
+                inheritedFeature = [.. this.inheritedFeature],
+                inheritedMembership = [.. this.inheritedMembership],
+                input = [.. this.input],
+                intersectingType = [.. this.intersectingType],
+                IsAbstract = this.IsAbstract,
+                isConjugated = this.isConjugated,
+                IsImplied = this.IsImplied,
+                IsImpliedIncluded = this.IsImpliedIncluded,
+                IsIndividual = this.IsIndividual,
+                isLibraryElement = this.isLibraryElement,
+                IsSufficient = this.IsSufficient,
+                IsVariation = this.IsVariation,
+                member = [.. this.member],
+                membership = [.. this.membership],
+                multiplicity = this.multiplicity,
+                name = this.name,
+                output = [.. this.output],
+                ownedAction = [.. this.ownedAction],
+                ownedAllocation = [.. this.ownedAllocation],
+                ownedAnalysisCase = [.. this.ownedAnalysisCase],
+                ownedAnnotation = [.. this.ownedAnnotation],
+                ownedAttribute = [.. this.ownedAttribute],
+                ownedCalculation = [.. this.ownedCalculation],
+                ownedCase = [.. this.ownedCase],
+                ownedConcern = [.. this.ownedConcern],
+                ownedConjugator = this.ownedConjugator,
+                ownedConnection = [.. this.ownedConnection],
+                ownedConstraint = [.. this.ownedConstraint],
+                ownedDifferencing = [.. this.ownedDifferencing],
+                ownedDisjoining = [.. this.ownedDisjoining],
+                ownedElement = [.. this.ownedElement],
+                ownedEndFeature = [.. this.ownedEndFeature],
+                ownedEnumeration = [.. this.ownedEnumeration],
+                ownedFeature = [.. this.ownedFeature],
+                ownedFeatureMembership = [.. this.ownedFeatureMembership],
+                ownedFlow = [.. this.ownedFlow],
+                ownedImport = [.. this.ownedImport],
+                ownedInterface = [.. this.ownedInterface],
+                ownedIntersecting = [.. this.ownedIntersecting],
+                ownedItem = [.. this.ownedItem],
+                ownedMember = [.. this.ownedMember],
+                ownedMembership = [.. this.ownedMembership],
+                ownedMetadata = [.. this.ownedMetadata],
+                ownedOccurrence = [.. this.ownedOccurrence],
+                ownedPart = [.. this.ownedPart],
+                ownedPort = [.. this.ownedPort],
+                ownedReference = [.. this.ownedReference],
+                OwnedRelatedElement = [.. this.OwnedRelatedElement],
+                OwnedRelationship = [.. this.OwnedRelationship],
+                ownedRendering = [.. this.ownedRendering],
+                ownedRequirement = [.. this.ownedRequirement],
+                ownedSpecialization = [.. this.ownedSpecialization],
+                ownedState = [.. this.ownedState],
+                ownedSubclassification = [.. this.ownedSubclassification],
+                ownedTransition = [.. this.ownedTransition],
+                ownedUnioning = [.. this.ownedUnioning],
+                ownedUsage = [.. this.ownedUsage],
+                ownedUseCase = [.. this.ownedUseCase],
+                ownedVerificationCase = [.. this.ownedVerificationCase],
+                ownedView = [.. this.ownedView],
+                ownedViewpoint = [.. this.ownedViewpoint],
+                owner = this.owner,
+                owningMembership = this.owningMembership,
+                owningNamespace = this.owningNamespace,
+                OwningRelatedElement = this.OwningRelatedElement,
+                OwningRelationship = this.OwningRelationship,
+                qualifiedName = this.qualifiedName,
+                relatedType = [.. this.relatedType],
+                shortName = this.shortName,
+                sourceType = this.sourceType,
+                targetType = [.. this.targetType],
+                textualRepresentation = [.. this.textualRepresentation],
+                unioningType = [.. this.unioningType],
+                usage = [.. this.usage],
+                variant = [.. this.variant],
+                variantMembership = [.. this.variantMembership],
+            };
+        }
+
+        /// <summary>
+        /// Creates a copy of this <see cref="AllocationDefinition"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="AllocationDefinition"/> carrying the same identifier and property values
+        /// </returns>
+        object ICloneable.Clone() => this.Clone();
     }
 }
 

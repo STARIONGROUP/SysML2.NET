@@ -277,6 +277,52 @@ namespace SysML2.NET.Core.DTO.Root.Annotations
         [Implements(implementation: "IElement.TextualRepresentation")]
         public List<Guid> textualRepresentation { get; internal set; } = [];
 
+
+        /// <summary>
+        /// Creates a copy of this <see cref="TextualRepresentation"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="TextualRepresentation"/> carrying the same identifier and property values
+        /// </returns>
+        public TextualRepresentation Clone()
+        {
+            return new TextualRepresentation
+            {
+                Id = this.Id,
+                AliasIds = [.. this.AliasIds],
+                annotation = [.. this.annotation],
+                Body = this.Body,
+                DeclaredName = this.DeclaredName,
+                DeclaredShortName = this.DeclaredShortName,
+                documentation = [.. this.documentation],
+                ElementId = this.ElementId,
+                IsImpliedIncluded = this.IsImpliedIncluded,
+                isLibraryElement = this.isLibraryElement,
+                Language = this.Language,
+                name = this.name,
+                ownedAnnotatingRelationship = [.. this.ownedAnnotatingRelationship],
+                ownedAnnotation = [.. this.ownedAnnotation],
+                ownedElement = [.. this.ownedElement],
+                OwnedRelationship = [.. this.OwnedRelationship],
+                owner = this.owner,
+                owningAnnotatingRelationship = this.owningAnnotatingRelationship,
+                owningMembership = this.owningMembership,
+                owningNamespace = this.owningNamespace,
+                OwningRelationship = this.OwningRelationship,
+                qualifiedName = this.qualifiedName,
+                representedElement = this.representedElement,
+                shortName = this.shortName,
+                textualRepresentation = [.. this.textualRepresentation],
+            };
+        }
+
+        /// <summary>
+        /// Creates a copy of this <see cref="TextualRepresentation"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="TextualRepresentation"/> carrying the same identifier and property values
+        /// </returns>
+        object ICloneable.Clone() => this.Clone();
     }
 }
 

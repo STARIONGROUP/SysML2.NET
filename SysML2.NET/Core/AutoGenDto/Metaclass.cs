@@ -482,6 +482,77 @@ namespace SysML2.NET.Core.DTO.Kernel.Metadata
         [Implements(implementation: "IType.UnioningType")]
         public List<Guid> unioningType { get; internal set; } = [];
 
+
+        /// <summary>
+        /// Creates a copy of this <see cref="Metaclass"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="Metaclass"/> carrying the same identifier and property values
+        /// </returns>
+        public Metaclass Clone()
+        {
+            return new Metaclass
+            {
+                Id = this.Id,
+                AliasIds = [.. this.AliasIds],
+                DeclaredName = this.DeclaredName,
+                DeclaredShortName = this.DeclaredShortName,
+                differencingType = [.. this.differencingType],
+                directedFeature = [.. this.directedFeature],
+                documentation = [.. this.documentation],
+                ElementId = this.ElementId,
+                endFeature = [.. this.endFeature],
+                feature = [.. this.feature],
+                featureMembership = [.. this.featureMembership],
+                importedMembership = [.. this.importedMembership],
+                inheritedFeature = [.. this.inheritedFeature],
+                inheritedMembership = [.. this.inheritedMembership],
+                input = [.. this.input],
+                intersectingType = [.. this.intersectingType],
+                IsAbstract = this.IsAbstract,
+                isConjugated = this.isConjugated,
+                IsImpliedIncluded = this.IsImpliedIncluded,
+                isLibraryElement = this.isLibraryElement,
+                IsSufficient = this.IsSufficient,
+                member = [.. this.member],
+                membership = [.. this.membership],
+                multiplicity = this.multiplicity,
+                name = this.name,
+                output = [.. this.output],
+                ownedAnnotation = [.. this.ownedAnnotation],
+                ownedConjugator = this.ownedConjugator,
+                ownedDifferencing = [.. this.ownedDifferencing],
+                ownedDisjoining = [.. this.ownedDisjoining],
+                ownedElement = [.. this.ownedElement],
+                ownedEndFeature = [.. this.ownedEndFeature],
+                ownedFeature = [.. this.ownedFeature],
+                ownedFeatureMembership = [.. this.ownedFeatureMembership],
+                ownedImport = [.. this.ownedImport],
+                ownedIntersecting = [.. this.ownedIntersecting],
+                ownedMember = [.. this.ownedMember],
+                ownedMembership = [.. this.ownedMembership],
+                OwnedRelationship = [.. this.OwnedRelationship],
+                ownedSpecialization = [.. this.ownedSpecialization],
+                ownedSubclassification = [.. this.ownedSubclassification],
+                ownedUnioning = [.. this.ownedUnioning],
+                owner = this.owner,
+                owningMembership = this.owningMembership,
+                owningNamespace = this.owningNamespace,
+                OwningRelationship = this.OwningRelationship,
+                qualifiedName = this.qualifiedName,
+                shortName = this.shortName,
+                textualRepresentation = [.. this.textualRepresentation],
+                unioningType = [.. this.unioningType],
+            };
+        }
+
+        /// <summary>
+        /// Creates a copy of this <see cref="Metaclass"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="Metaclass"/> carrying the same identifier and property values
+        /// </returns>
+        object ICloneable.Clone() => this.Clone();
     }
 }
 

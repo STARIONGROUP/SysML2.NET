@@ -9,12 +9,14 @@
 
 namespace SysML2.NET.Core.DTO.Root.Elements
 {
+    using System;
+
     using SysML2.NET.Common;
 
     /// <summary>
     /// Hand-coded <see cref="IElement"/> interface
     /// </summary>
-    public partial interface IElement : IData, IDataRequest
+    public partial interface IElement : IData, IDataRequest, ICloneable
     {
     }
 }

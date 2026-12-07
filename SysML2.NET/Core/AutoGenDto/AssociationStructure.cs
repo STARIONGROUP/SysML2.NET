@@ -589,6 +589,83 @@ namespace SysML2.NET.Core.DTO.Kernel.Associations
         [Implements(implementation: "IType.UnioningType")]
         public List<Guid> unioningType { get; internal set; } = [];
 
+
+        /// <summary>
+        /// Creates a copy of this <see cref="AssociationStructure"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="AssociationStructure"/> carrying the same identifier and property values
+        /// </returns>
+        public AssociationStructure Clone()
+        {
+            return new AssociationStructure
+            {
+                Id = this.Id,
+                AliasIds = [.. this.AliasIds],
+                associationEnd = [.. this.associationEnd],
+                DeclaredName = this.DeclaredName,
+                DeclaredShortName = this.DeclaredShortName,
+                differencingType = [.. this.differencingType],
+                directedFeature = [.. this.directedFeature],
+                documentation = [.. this.documentation],
+                ElementId = this.ElementId,
+                feature = [.. this.feature],
+                featureMembership = [.. this.featureMembership],
+                importedMembership = [.. this.importedMembership],
+                inheritedFeature = [.. this.inheritedFeature],
+                inheritedMembership = [.. this.inheritedMembership],
+                input = [.. this.input],
+                intersectingType = [.. this.intersectingType],
+                IsAbstract = this.IsAbstract,
+                isConjugated = this.isConjugated,
+                IsImplied = this.IsImplied,
+                IsImpliedIncluded = this.IsImpliedIncluded,
+                isLibraryElement = this.isLibraryElement,
+                IsSufficient = this.IsSufficient,
+                member = [.. this.member],
+                membership = [.. this.membership],
+                multiplicity = this.multiplicity,
+                name = this.name,
+                output = [.. this.output],
+                ownedAnnotation = [.. this.ownedAnnotation],
+                ownedConjugator = this.ownedConjugator,
+                ownedDifferencing = [.. this.ownedDifferencing],
+                ownedDisjoining = [.. this.ownedDisjoining],
+                ownedElement = [.. this.ownedElement],
+                ownedEndFeature = [.. this.ownedEndFeature],
+                ownedFeature = [.. this.ownedFeature],
+                ownedFeatureMembership = [.. this.ownedFeatureMembership],
+                ownedImport = [.. this.ownedImport],
+                ownedIntersecting = [.. this.ownedIntersecting],
+                ownedMember = [.. this.ownedMember],
+                ownedMembership = [.. this.ownedMembership],
+                OwnedRelatedElement = [.. this.OwnedRelatedElement],
+                OwnedRelationship = [.. this.OwnedRelationship],
+                ownedSpecialization = [.. this.ownedSpecialization],
+                ownedSubclassification = [.. this.ownedSubclassification],
+                ownedUnioning = [.. this.ownedUnioning],
+                owner = this.owner,
+                owningMembership = this.owningMembership,
+                owningNamespace = this.owningNamespace,
+                OwningRelatedElement = this.OwningRelatedElement,
+                OwningRelationship = this.OwningRelationship,
+                qualifiedName = this.qualifiedName,
+                relatedType = [.. this.relatedType],
+                shortName = this.shortName,
+                sourceType = this.sourceType,
+                targetType = [.. this.targetType],
+                textualRepresentation = [.. this.textualRepresentation],
+                unioningType = [.. this.unioningType],
+            };
+        }
+
+        /// <summary>
+        /// Creates a copy of this <see cref="AssociationStructure"/> that shares no collection with it
+        /// </summary>
+        /// <returns>
+        /// A new <see cref="AssociationStructure"/> carrying the same identifier and property values
+        /// </returns>
+        object ICloneable.Clone() => this.Clone();
     }
 }
 
