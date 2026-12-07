@@ -1,8 +1,7 @@
 ------------------------------------------------------------------------------------------------
 -- SysML2.NET — PostgreSQL persistence schema, migration 0002: bounded ranges of a commit's state.
 --
--- Hand-written; applies on top of 0001_initial.sql. Reference design and rationale:
--- SysML2.NET.CodeGenerator.Tests/Sql/schema.golden.sql.
+-- Hand-written; applies on top of 0001_initial.sql. Design and rationale: doc/SQLSCHEMA-GUIDE.md §10.4.
 ------------------------------------------------------------------------------------------------
 
 CREATE INDEX ix_data_identity_project_kind_id ON sysml2.data_identity (project_id, class_kind, id);

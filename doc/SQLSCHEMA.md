@@ -431,8 +431,9 @@ dotnet test SysML2.NET.CodeGenerator.Tests/SysML2.NET.CodeGenerator.Tests.csproj
     --filter "TestCategory=Integration"
 ```
 
-Note: the smoke file is written to run unchanged against the generated schema and the golden
-(every object it touches exists in both); the NUnit fixture runs it against the generated one.
+Note: the smoke file is written to run unchanged against the generated schema and the golden,
+each followed by the shipped migrations of `SysML2.NET.Dal/Sql/` (every object it touches exists
+there); the NUnit fixture runs it against the generated one.
 It seeds `model_version` and `class_kind` itself, idempotently (`ON CONFLICT (id) DO NOTHING`)
 and **with the frozen registry ids** (OwningMembership=116, Package=117, PartUsage=120,
 ExternalData=1001, ExternalRelationship=1002, ProjectUsage=1003 — identical to the generated

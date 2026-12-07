@@ -719,7 +719,7 @@ All under `SysML2.NET.CodeGenerator.Tests/Generators/UmlHandleBarsGenerators/` u
 | `SqlSchemaSmokeTestFixture` (`Integration`) | Docker | Generates the schema in-process, installs it, runs `schema.smoke.sql`; the expected PASS count is read from the script itself. **Every flow in this document, end to end.** |
 | `SqlSchemaConcurrencyTestFixture` (`Integration`) | Docker | Flows 9 and 9b under real concurrency: hot-branch race, spread branches, reads under write storm; invariants C1–C5 (one winner per head, linear chains, losers write nothing, overlay coherence). |
 | `SqlSchemaBenchmarkTestFixture` (`Benchmark`) | Docker | Flows 4, 5, 7, 7b, 8, 13, 14 at scale with authentic serializer payloads: load throughput, commit latency, checkpoint builds, branch fleet, reads at every distance, keyset-page plan shape, both validation tiers, root-rename burst, UUIDv4 vs v7, bloat. Latencies are reported, invariants asserted. Knobs: `SYSML2_BENCH_ELEMENTS`, `SYSML2_BENCH_COMMITS`, `SYSML2_BENCH_BRANCHES`. |
-| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 80 assertions; written to run against the hand-written `schema.golden.sql` as well (every object it touches exists there). |
+| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 80 assertions; written to run against the hand-written `schema.golden.sql` as well, followed by the migrations of `SysML2.NET.Dal/Sql/` (every object it touches exists there). |
 | `schema.concurrency.*.sql` via `pgbench` | PostgreSQL | The SQL-only route to the concurrency suite. |
 | `SysML2.NET.Serializer.Json.Tests` PIM fixtures | nothing | The .NET records round-trip (multi-parent `previousCommits`, `DataVersion` with null payload = tombstone, `Query.orderBy`, `ProjectUsage.usedProjectCommit`). |
 
