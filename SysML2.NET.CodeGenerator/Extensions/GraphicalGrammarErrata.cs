@@ -19,7 +19,8 @@ namespace SysML2.NET.CodeGenerator.Extensions
     /// <remarks>
     /// The grammar is OMG source and is never edited. An entry belongs here only when a reference names no production and exactly
     /// one production is evidently meant; a reference with no evident target stays unresolved and is reported by
-    /// <c>GraphicalNotationSpecification.QueryUnresolvedReferences</c>.
+    /// <c>GraphicalNotationSpecification.QueryUnresolvedReferences</c>. Defects in the images' own text are recorded in the
+    /// <c>note</c> of the image's entry in <c>Resources/SysML-graphical-shape-mappings.json</c>.
     /// </remarks>
     public static class GraphicalGrammarErrata
     {
