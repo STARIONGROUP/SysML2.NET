@@ -55,22 +55,22 @@ namespace SysML2.NET.Extensions.Tests.Core.DTO.References
 
             var owningRelationship = Guid.NewGuid();
             var owningRelatedElement = Guid.NewGuid();
-            IElement partUsage = new PartUsage();
+            var partUsage = new PartUsage();
 
-            Assert.That(partUsage.GetOwner(), Is.Null);
+            Assert.That(ElementReferenceExtensions.GetOwner(partUsage), Is.Null);
 
             partUsage.OwningRelationship = owningRelationship;
 
-            Assert.That(partUsage.GetOwner(), Is.EqualTo(owningRelationship));
+            Assert.That(ElementReferenceExtensions.GetOwner(partUsage), Is.EqualTo(owningRelationship));
 
-            IRelationship featureMembership = new FeatureMembership { OwningRelationship = owningRelationship };
+            var featureMembership = new FeatureMembership { OwningRelationship = owningRelationship };
 
-            Assert.That(featureMembership.GetOwner(), Is.EqualTo(owningRelationship));
+            Assert.That(ElementReferenceExtensions.GetOwner(featureMembership), Is.EqualTo(owningRelationship));
 
             featureMembership.OwningRelationship = null;
             featureMembership.OwningRelatedElement = owningRelatedElement;
 
-            Assert.That(featureMembership.GetOwner(), Is.EqualTo(owningRelatedElement));
+            Assert.That(ElementReferenceExtensions.GetOwner(featureMembership), Is.EqualTo(owningRelatedElement));
         }
 
         [Test]
