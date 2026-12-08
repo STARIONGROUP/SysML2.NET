@@ -122,11 +122,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("kind"u8);
             writer.WriteStringValue(iTransitionFeatureMembership.Kind.ToString().ToLower());
 
-            writer.WritePropertyName("memberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionFeatureMembership.MemberElement);
-            writer.WriteEndObject();
+            if (iTransitionFeatureMembership.MemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("memberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionFeatureMembership.MemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberElementId"u8);
             writer.WriteStringValue(iTransitionFeatureMembership.memberElementId);
@@ -134,11 +137,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("memberName"u8);
             writer.WriteStringValue(iTransitionFeatureMembership.MemberName);
 
-            writer.WritePropertyName("membershipOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionFeatureMembership.membershipOwningNamespace);
-            writer.WriteEndObject();
+            if (iTransitionFeatureMembership.membershipOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("membershipOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionFeatureMembership.membershipOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberShortName"u8);
             writer.WriteStringValue(iTransitionFeatureMembership.MemberShortName);
@@ -170,20 +176,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedMemberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionFeatureMembership.ownedMemberElement);
-            writer.WriteEndObject();
+            if (iTransitionFeatureMembership.ownedMemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionFeatureMembership.ownedMemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberElementId"u8);
             writer.WriteStringValue(iTransitionFeatureMembership.ownedMemberElementId);
 
-            writer.WritePropertyName("ownedMemberFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionFeatureMembership.ownedMemberFeature);
-            writer.WriteEndObject();
+            if (iTransitionFeatureMembership.ownedMemberFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionFeatureMembership.ownedMemberFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberName"u8);
             writer.WriteStringValue(iTransitionFeatureMembership.ownedMemberName);
@@ -285,11 +297,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("owningType"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionFeatureMembership.owningType);
-            writer.WriteEndObject();
+            if (iTransitionFeatureMembership.owningType != Guid.Empty)
+            {
+                writer.WritePropertyName("owningType"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionFeatureMembership.owningType);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iTransitionFeatureMembership.qualifiedName);
@@ -345,11 +360,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("transitionFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionFeatureMembership.transitionFeature);
-            writer.WriteEndObject();
+            if (iTransitionFeatureMembership.transitionFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("transitionFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionFeatureMembership.transitionFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("visibility"u8);
             writer.WriteStringValue(iTransitionFeatureMembership.Visibility.ToString().ToLower());

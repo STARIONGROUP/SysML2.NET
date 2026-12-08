@@ -122,11 +122,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("kind"u8);
             writer.WriteStringValue(iRequirementConstraintMembership.Kind.ToString().ToLower());
 
-            writer.WritePropertyName("memberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementConstraintMembership.MemberElement);
-            writer.WriteEndObject();
+            if (iRequirementConstraintMembership.MemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("memberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementConstraintMembership.MemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberElementId"u8);
             writer.WriteStringValue(iRequirementConstraintMembership.memberElementId);
@@ -134,11 +137,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("memberName"u8);
             writer.WriteStringValue(iRequirementConstraintMembership.MemberName);
 
-            writer.WritePropertyName("membershipOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementConstraintMembership.membershipOwningNamespace);
-            writer.WriteEndObject();
+            if (iRequirementConstraintMembership.membershipOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("membershipOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementConstraintMembership.membershipOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberShortName"u8);
             writer.WriteStringValue(iRequirementConstraintMembership.MemberShortName);
@@ -158,11 +164,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedConstraint"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementConstraintMembership.ownedConstraint);
-            writer.WriteEndObject();
+            if (iRequirementConstraintMembership.ownedConstraint != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedConstraint"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementConstraintMembership.ownedConstraint);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("ownedElement"u8);
 
@@ -176,20 +185,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedMemberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementConstraintMembership.ownedMemberElement);
-            writer.WriteEndObject();
+            if (iRequirementConstraintMembership.ownedMemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementConstraintMembership.ownedMemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberElementId"u8);
             writer.WriteStringValue(iRequirementConstraintMembership.ownedMemberElementId);
 
-            writer.WritePropertyName("ownedMemberFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementConstraintMembership.ownedMemberFeature);
-            writer.WriteEndObject();
+            if (iRequirementConstraintMembership.ownedMemberFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementConstraintMembership.ownedMemberFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberName"u8);
             writer.WriteStringValue(iRequirementConstraintMembership.ownedMemberName);
@@ -291,20 +306,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("owningType"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementConstraintMembership.owningType);
-            writer.WriteEndObject();
+            if (iRequirementConstraintMembership.owningType != Guid.Empty)
+            {
+                writer.WritePropertyName("owningType"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementConstraintMembership.owningType);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iRequirementConstraintMembership.qualifiedName);
 
-            writer.WritePropertyName("referencedConstraint"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementConstraintMembership.referencedConstraint);
-            writer.WriteEndObject();
+            if (iRequirementConstraintMembership.referencedConstraint != Guid.Empty)
+            {
+                writer.WritePropertyName("referencedConstraint"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementConstraintMembership.referencedConstraint);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("relatedElement"u8);
 

@@ -920,11 +920,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iConstraintDefinition.qualifiedName);
 
-            writer.WritePropertyName("result"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iConstraintDefinition.result);
-            writer.WriteEndObject();
+            if (iConstraintDefinition.result != Guid.Empty)
+            {
+                writer.WritePropertyName("result"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iConstraintDefinition.result);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iConstraintDefinition.shortName);

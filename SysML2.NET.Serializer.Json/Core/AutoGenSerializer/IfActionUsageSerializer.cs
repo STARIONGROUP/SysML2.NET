@@ -283,11 +283,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIfActionUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iIfActionUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIfActionUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -301,11 +304,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ifArgument"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIfActionUsage.ifArgument);
-            writer.WriteEndObject();
+            if (iIfActionUsage.ifArgument != Guid.Empty)
+            {
+                writer.WritePropertyName("ifArgument"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIfActionUsage.ifArgument);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("importedMembership"u8);
 
@@ -1256,11 +1262,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("thenAction"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIfActionUsage.thenAction);
-            writer.WriteEndObject();
+            if (iIfActionUsage.thenAction != Guid.Empty)
+            {
+                writer.WritePropertyName("thenAction"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIfActionUsage.thenAction);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("type"u8);
 

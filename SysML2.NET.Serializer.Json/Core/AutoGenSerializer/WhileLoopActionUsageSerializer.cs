@@ -113,11 +113,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("bodyAction"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iWhileLoopActionUsage.bodyAction);
-            writer.WriteEndObject();
+            if (iWhileLoopActionUsage.bodyAction != Guid.Empty)
+            {
+                writer.WritePropertyName("bodyAction"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iWhileLoopActionUsage.bodyAction);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("chainingFeature"u8);
 
@@ -275,11 +278,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iWhileLoopActionUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iWhileLoopActionUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iWhileLoopActionUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -1316,11 +1322,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("whileArgument"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iWhileLoopActionUsage.whileArgument);
-            writer.WriteEndObject();
+            if (iWhileLoopActionUsage.whileArgument != Guid.Empty)
+            {
+                writer.WritePropertyName("whileArgument"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iWhileLoopActionUsage.whileArgument);
+                writer.WriteEndObject();
+            }
 
         }
 

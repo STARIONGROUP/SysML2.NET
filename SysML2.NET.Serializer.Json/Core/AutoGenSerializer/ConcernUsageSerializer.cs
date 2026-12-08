@@ -309,11 +309,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iConcernUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iConcernUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iConcernUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -1333,11 +1336,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("result"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iConcernUsage.result);
-            writer.WriteEndObject();
+            if (iConcernUsage.result != Guid.Empty)
+            {
+                writer.WritePropertyName("result"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iConcernUsage.result);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iConcernUsage.shortName);
@@ -1354,11 +1360,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("subjectParameter"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iConcernUsage.subjectParameter);
-            writer.WriteEndObject();
+            if (iConcernUsage.subjectParameter != Guid.Empty)
+            {
+                writer.WritePropertyName("subjectParameter"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iConcernUsage.subjectParameter);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("text"u8);
 

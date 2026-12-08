@@ -119,11 +119,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("isLibraryElement"u8);
             writer.WriteBooleanValue(iResultExpressionMembership.isLibraryElement);
 
-            writer.WritePropertyName("memberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iResultExpressionMembership.MemberElement);
-            writer.WriteEndObject();
+            if (iResultExpressionMembership.MemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("memberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iResultExpressionMembership.MemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberElementId"u8);
             writer.WriteStringValue(iResultExpressionMembership.memberElementId);
@@ -131,11 +134,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("memberName"u8);
             writer.WriteStringValue(iResultExpressionMembership.MemberName);
 
-            writer.WritePropertyName("membershipOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iResultExpressionMembership.membershipOwningNamespace);
-            writer.WriteEndObject();
+            if (iResultExpressionMembership.membershipOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("membershipOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iResultExpressionMembership.membershipOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberShortName"u8);
             writer.WriteStringValue(iResultExpressionMembership.MemberShortName);
@@ -167,20 +173,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedMemberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iResultExpressionMembership.ownedMemberElement);
-            writer.WriteEndObject();
+            if (iResultExpressionMembership.ownedMemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iResultExpressionMembership.ownedMemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberElementId"u8);
             writer.WriteStringValue(iResultExpressionMembership.ownedMemberElementId);
 
-            writer.WritePropertyName("ownedMemberFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iResultExpressionMembership.ownedMemberFeature);
-            writer.WriteEndObject();
+            if (iResultExpressionMembership.ownedMemberFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iResultExpressionMembership.ownedMemberFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberName"u8);
             writer.WriteStringValue(iResultExpressionMembership.ownedMemberName);
@@ -212,11 +224,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedResultExpression"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iResultExpressionMembership.ownedResultExpression);
-            writer.WriteEndObject();
+            if (iResultExpressionMembership.ownedResultExpression != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedResultExpression"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iResultExpressionMembership.ownedResultExpression);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("owner"u8);
 
@@ -288,11 +303,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("owningType"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iResultExpressionMembership.owningType);
-            writer.WriteEndObject();
+            if (iResultExpressionMembership.owningType != Guid.Empty)
+            {
+                writer.WritePropertyName("owningType"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iResultExpressionMembership.owningType);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iResultExpressionMembership.qualifiedName);

@@ -283,11 +283,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WriteStringValue(iReferenceSubsetting.ReferencedFeature);
             writer.WriteEndObject();
 
-            writer.WritePropertyName("referencingFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iReferenceSubsetting.referencingFeature);
-            writer.WriteEndObject();
+            if (iReferenceSubsetting.referencingFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("referencingFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iReferenceSubsetting.referencingFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("relatedElement"u8);
 
@@ -316,11 +319,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("specific"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iReferenceSubsetting.Specific);
-            writer.WriteEndObject();
+            if (iReferenceSubsetting.Specific != Guid.Empty)
+            {
+                writer.WritePropertyName("specific"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iReferenceSubsetting.Specific);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("subsettedFeature"u8);
             writer.WriteStartObject();
@@ -328,11 +334,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WriteStringValue(iReferenceSubsetting.SubsettedFeature);
             writer.WriteEndObject();
 
-            writer.WritePropertyName("subsettingFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iReferenceSubsetting.SubsettingFeature);
-            writer.WriteEndObject();
+            if (iReferenceSubsetting.SubsettingFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("subsettingFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iReferenceSubsetting.SubsettingFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("target"u8);
 

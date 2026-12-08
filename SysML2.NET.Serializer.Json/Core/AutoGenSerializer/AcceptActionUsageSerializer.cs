@@ -269,11 +269,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iAcceptActionUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iAcceptActionUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iAcceptActionUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -1221,11 +1224,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("payloadParameter"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iAcceptActionUsage.payloadParameter);
-            writer.WriteEndObject();
+            if (iAcceptActionUsage.payloadParameter != Guid.Empty)
+            {
+                writer.WritePropertyName("payloadParameter"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iAcceptActionUsage.payloadParameter);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("portionKind"u8);
 

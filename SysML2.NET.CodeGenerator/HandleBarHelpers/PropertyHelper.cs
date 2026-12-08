@@ -691,7 +691,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                     throw new ArgumentException("The #Property.IsDerivedSerialization helper expects an IProperty and an IClass");
                 }
 
-                return property.QuerySerializedPropertyKind(generatedClass) is SerializedPropertyKind.Derived or SerializedPropertyKind.DerivedAlias;
+                return property.QuerySerializedPropertyKind(generatedClass) is SerializedPropertyKind.Derived or SerializedPropertyKind.DerivedAlias or SerializedPropertyKind.RedefinedDerived;
             });
 
             handlebars.RegisterHelper("Property.WriteMemberAccessor", (writer, _, arguments) =>

@@ -245,11 +245,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("eventOccurrence"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iPerformActionUsage.eventOccurrence);
-            writer.WriteEndObject();
+            if (iPerformActionUsage.eventOccurrence != Guid.Empty)
+            {
+                writer.WritePropertyName("eventOccurrence"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iPerformActionUsage.eventOccurrence);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("feature"u8);
 
@@ -275,11 +278,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iPerformActionUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iPerformActionUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iPerformActionUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -1213,11 +1219,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("performedAction"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iPerformActionUsage.performedAction);
-            writer.WriteEndObject();
+            if (iPerformActionUsage.performedAction != Guid.Empty)
+            {
+                writer.WritePropertyName("performedAction"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iPerformActionUsage.performedAction);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("portionKind"u8);
 

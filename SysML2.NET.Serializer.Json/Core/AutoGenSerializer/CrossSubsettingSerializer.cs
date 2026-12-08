@@ -95,11 +95,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WriteStringValue(iCrossSubsetting.CrossedFeature);
             writer.WriteEndObject();
 
-            writer.WritePropertyName("crossingFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iCrossSubsetting.crossingFeature);
-            writer.WriteEndObject();
+            if (iCrossSubsetting.crossingFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("crossingFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iCrossSubsetting.crossingFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("declaredName"u8);
             writer.WriteStringValue(iCrossSubsetting.DeclaredName);
@@ -316,11 +319,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("specific"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iCrossSubsetting.Specific);
-            writer.WriteEndObject();
+            if (iCrossSubsetting.Specific != Guid.Empty)
+            {
+                writer.WritePropertyName("specific"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iCrossSubsetting.Specific);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("subsettedFeature"u8);
             writer.WriteStartObject();
@@ -328,11 +334,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WriteStringValue(iCrossSubsetting.SubsettedFeature);
             writer.WriteEndObject();
 
-            writer.WritePropertyName("subsettingFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iCrossSubsetting.SubsettingFeature);
-            writer.WriteEndObject();
+            if (iCrossSubsetting.SubsettingFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("subsettingFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iCrossSubsetting.SubsettingFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("target"u8);
 

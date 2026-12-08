@@ -970,11 +970,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iAnalysisCaseDefinition.qualifiedName);
 
-            writer.WritePropertyName("result"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iAnalysisCaseDefinition.result);
-            writer.WriteEndObject();
+            if (iAnalysisCaseDefinition.result != Guid.Empty)
+            {
+                writer.WritePropertyName("result"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iAnalysisCaseDefinition.result);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("resultExpression"u8);
 
@@ -1005,11 +1008,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("subjectParameter"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iAnalysisCaseDefinition.subjectParameter);
-            writer.WriteEndObject();
+            if (iAnalysisCaseDefinition.subjectParameter != Guid.Empty)
+            {
+                writer.WritePropertyName("subjectParameter"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iAnalysisCaseDefinition.subjectParameter);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("textualRepresentation"u8);
 

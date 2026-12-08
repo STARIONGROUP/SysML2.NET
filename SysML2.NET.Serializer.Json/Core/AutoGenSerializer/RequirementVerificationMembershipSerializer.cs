@@ -122,11 +122,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("kind"u8);
             writer.WriteStringValue(iRequirementVerificationMembership.Kind.ToString().ToLower());
 
-            writer.WritePropertyName("memberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementVerificationMembership.MemberElement);
-            writer.WriteEndObject();
+            if (iRequirementVerificationMembership.MemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("memberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementVerificationMembership.MemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberElementId"u8);
             writer.WriteStringValue(iRequirementVerificationMembership.memberElementId);
@@ -134,11 +137,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("memberName"u8);
             writer.WriteStringValue(iRequirementVerificationMembership.MemberName);
 
-            writer.WritePropertyName("membershipOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementVerificationMembership.membershipOwningNamespace);
-            writer.WriteEndObject();
+            if (iRequirementVerificationMembership.membershipOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("membershipOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementVerificationMembership.membershipOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberShortName"u8);
             writer.WriteStringValue(iRequirementVerificationMembership.MemberShortName);
@@ -158,11 +164,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedConstraint"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementVerificationMembership.ownedConstraint);
-            writer.WriteEndObject();
+            if (iRequirementVerificationMembership.ownedConstraint != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedConstraint"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementVerificationMembership.ownedConstraint);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("ownedElement"u8);
 
@@ -176,20 +185,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedMemberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementVerificationMembership.ownedMemberElement);
-            writer.WriteEndObject();
+            if (iRequirementVerificationMembership.ownedMemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementVerificationMembership.ownedMemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberElementId"u8);
             writer.WriteStringValue(iRequirementVerificationMembership.ownedMemberElementId);
 
-            writer.WritePropertyName("ownedMemberFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementVerificationMembership.ownedMemberFeature);
-            writer.WriteEndObject();
+            if (iRequirementVerificationMembership.ownedMemberFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementVerificationMembership.ownedMemberFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberName"u8);
             writer.WriteStringValue(iRequirementVerificationMembership.ownedMemberName);
@@ -221,11 +236,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedRequirement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementVerificationMembership.ownedRequirement);
-            writer.WriteEndObject();
+            if (iRequirementVerificationMembership.ownedRequirement != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedRequirement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementVerificationMembership.ownedRequirement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("owner"u8);
 
@@ -297,20 +315,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("owningType"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementVerificationMembership.owningType);
-            writer.WriteEndObject();
+            if (iRequirementVerificationMembership.owningType != Guid.Empty)
+            {
+                writer.WritePropertyName("owningType"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementVerificationMembership.owningType);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iRequirementVerificationMembership.qualifiedName);
 
-            writer.WritePropertyName("referencedConstraint"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementVerificationMembership.referencedConstraint);
-            writer.WriteEndObject();
+            if (iRequirementVerificationMembership.referencedConstraint != Guid.Empty)
+            {
+                writer.WritePropertyName("referencedConstraint"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementVerificationMembership.referencedConstraint);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("relatedElement"u8);
 
@@ -363,11 +387,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("verifiedRequirement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iRequirementVerificationMembership.verifiedRequirement);
-            writer.WriteEndObject();
+            if (iRequirementVerificationMembership.verifiedRequirement != Guid.Empty)
+            {
+                writer.WritePropertyName("verifiedRequirement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iRequirementVerificationMembership.verifiedRequirement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("visibility"u8);
             writer.WriteStringValue(iRequirementVerificationMembership.Visibility.ToString().ToLower());

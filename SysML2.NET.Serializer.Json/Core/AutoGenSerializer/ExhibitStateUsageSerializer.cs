@@ -273,17 +273,23 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("eventOccurrence"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iExhibitStateUsage.eventOccurrence);
-            writer.WriteEndObject();
+            if (iExhibitStateUsage.eventOccurrence != Guid.Empty)
+            {
+                writer.WritePropertyName("eventOccurrence"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iExhibitStateUsage.eventOccurrence);
+                writer.WriteEndObject();
+            }
 
-            writer.WritePropertyName("exhibitedState"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iExhibitStateUsage.exhibitedState);
-            writer.WriteEndObject();
+            if (iExhibitStateUsage.exhibitedState != Guid.Empty)
+            {
+                writer.WritePropertyName("exhibitedState"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iExhibitStateUsage.exhibitedState);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("exitAction"u8);
 
@@ -323,11 +329,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iExhibitStateUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iExhibitStateUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iExhibitStateUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -1264,11 +1273,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("performedAction"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iExhibitStateUsage.performedAction);
-            writer.WriteEndObject();
+            if (iExhibitStateUsage.performedAction != Guid.Empty)
+            {
+                writer.WritePropertyName("performedAction"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iExhibitStateUsage.performedAction);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("portionKind"u8);
 

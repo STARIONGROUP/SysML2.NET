@@ -280,11 +280,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("portDefinition"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iConjugatedPortTyping.portDefinition);
-            writer.WriteEndObject();
+            if (iConjugatedPortTyping.portDefinition != Guid.Empty)
+            {
+                writer.WritePropertyName("portDefinition"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iConjugatedPortTyping.portDefinition);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iConjugatedPortTyping.qualifiedName);

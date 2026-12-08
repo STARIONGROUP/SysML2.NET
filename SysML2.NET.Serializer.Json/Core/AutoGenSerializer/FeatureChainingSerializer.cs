@@ -116,11 +116,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("elementId"u8);
             writer.WriteStringValue(iFeatureChaining.ElementId);
 
-            writer.WritePropertyName("featureChained"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureChaining.featureChained);
-            writer.WriteEndObject();
+            if (iFeatureChaining.featureChained != Guid.Empty)
+            {
+                writer.WritePropertyName("featureChained"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureChaining.featureChained);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("isImplied"u8);
             writer.WriteBooleanValue(iFeatureChaining.IsImplied);

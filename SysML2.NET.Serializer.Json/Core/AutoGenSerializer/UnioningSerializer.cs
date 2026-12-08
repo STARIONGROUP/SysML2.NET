@@ -294,11 +294,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("typeUnioned"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iUnioning.typeUnioned);
-            writer.WriteEndObject();
+            if (iUnioning.typeUnioned != Guid.Empty)
+            {
+                writer.WritePropertyName("typeUnioned"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iUnioning.typeUnioned);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("unioningType"u8);
             writer.WriteStartObject();

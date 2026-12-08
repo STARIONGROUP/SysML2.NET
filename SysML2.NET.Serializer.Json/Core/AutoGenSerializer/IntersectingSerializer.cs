@@ -300,11 +300,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("typeIntersected"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIntersecting.typeIntersected);
-            writer.WriteEndObject();
+            if (iIntersecting.typeIntersected != Guid.Empty)
+            {
+                writer.WritePropertyName("typeIntersected"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIntersecting.typeIntersected);
+                writer.WriteEndObject();
+            }
 
         }
 

@@ -281,11 +281,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iTransitionUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -1248,23 +1251,32 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iTransitionUsage.shortName);
 
-            writer.WritePropertyName("source"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionUsage.source);
-            writer.WriteEndObject();
+            if (iTransitionUsage.source != Guid.Empty)
+            {
+                writer.WritePropertyName("source"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionUsage.source);
+                writer.WriteEndObject();
+            }
 
-            writer.WritePropertyName("succession"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionUsage.succession);
-            writer.WriteEndObject();
+            if (iTransitionUsage.succession != Guid.Empty)
+            {
+                writer.WritePropertyName("succession"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionUsage.succession);
+                writer.WriteEndObject();
+            }
 
-            writer.WritePropertyName("target"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTransitionUsage.target);
-            writer.WriteEndObject();
+            if (iTransitionUsage.target != Guid.Empty)
+            {
+                writer.WritePropertyName("target"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTransitionUsage.target);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("textualRepresentation"u8);
 

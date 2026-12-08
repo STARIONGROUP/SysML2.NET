@@ -134,11 +134,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("documentedElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iDocumentation.documentedElement);
-            writer.WriteEndObject();
+            if (iDocumentation.documentedElement != Guid.Empty)
+            {
+                writer.WritePropertyName("documentedElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iDocumentation.documentedElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("elementId"u8);
             writer.WriteStringValue(iDocumentation.ElementId);

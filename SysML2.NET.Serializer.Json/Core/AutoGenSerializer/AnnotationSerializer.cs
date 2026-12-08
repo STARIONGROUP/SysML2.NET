@@ -95,11 +95,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WriteStringValue(iAnnotation.AnnotatedElement);
             writer.WriteEndObject();
 
-            writer.WritePropertyName("annotatingElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iAnnotation.annotatingElement);
-            writer.WriteEndObject();
+            if (iAnnotation.annotatingElement != Guid.Empty)
+            {
+                writer.WritePropertyName("annotatingElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iAnnotation.annotatingElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("declaredName"u8);
             writer.WriteStringValue(iAnnotation.DeclaredName);
