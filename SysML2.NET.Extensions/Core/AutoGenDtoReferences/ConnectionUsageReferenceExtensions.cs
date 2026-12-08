@@ -84,7 +84,7 @@ namespace SysML2.NET.Extensions.Core.DTO.References
 
                 return
                 [
-                    new DerivedRelationshipEnd("relatedFeature", ["connectorEnd", "ownedReferenceSubsetting", "referencedFeature"])
+                    new DerivedRelationshipEnd("relatedFeature", ["connectorEnd", "ownedReferenceSubsetting", "referencedFeature"], [new StoredReferenceProperty("ReferenceSubsetting", "referencedFeature")])
                 ];
             }
 

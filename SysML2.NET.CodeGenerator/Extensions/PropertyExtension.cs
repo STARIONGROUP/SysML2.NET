@@ -37,6 +37,17 @@ namespace SysML2.NET.CodeGenerator.Extensions
         private static readonly Regex NavigationPath = new(@"^[A-Za-z]\w*(\.[A-Za-z]\w*)*$", RegexOptions.None, TimeSpan.FromSeconds(1));
 
         /// <summary>
+        /// The stored relationship property read by the derivation of a derived property whose derivation is not a navigation path, keyed by the qualified name of the derived property
+        /// </summary>
+        /// <remarks>
+        /// KerML <c>deriveFeatureType</c>: <c>type = closure(typingFeatures()).typing.type</c>, minus redundant supertypes.
+        /// </remarks>
+        private static readonly Dictionary<string, (string Metaclass, string Property)> NonNavigationalDerivationSources = new()
+        {
+            ["Feature::type"] = ("FeatureTyping", "type")
+        };
+
+        /// <summary>
         /// Gets the name of the property.
         /// </summary>
         /// <param name="property">The <see cref="IProperty"/></param>
@@ -351,6 +362,77 @@ namespace SysML2.NET.CodeGenerator.Extensions
 
                 return path;
             }
+
+            /// <summary>
+            /// Queries the stored relationship properties that hold the values the <paramref name="property"/> reads, one per concrete relationship metaclass that stores them.
+            /// </summary>
+            /// <returns>The concrete relationship metaclasses with their storing property, ordered by metaclass name</returns>
+            /// <exception cref="InvalidOperationException">When the values of the <paramref name="property"/> are not known to be stored by a relationship</exception>
+            public IReadOnlyList<(IClass Metaclass, IProperty Property)> QueryStoringRelationshipProperties()
+            {
+                var source = property.QueryStoredSource();
+                var sourceOwner = (IClass)source.Owner;
+
+                return sourceOwner.Cache.Values.OfType<IClass>()
+                    .Where(candidate => !candidate.IsAbstract && (candidate == sourceOwner || candidate.QueryAllGeneralClassifiers().Contains(sourceOwner)))
+                    .Select(candidate => (Metaclass: candidate, Property: source.QueryStoringPropertyIn(candidate)))
+                    .Where(storing => storing.Property != null)
+                    .OrderBy(storing => storing.Metaclass.Name, StringComparer.Ordinal)
+                    .ToList();
+            }
+
+            /// <summary>
+            /// Queries the stored relationship property whose values the <paramref name="property"/> reads: itself when stored, otherwise the source of its derivation.
+            /// </summary>
+            /// <returns>The stored property, owned by a relationship metaclass</returns>
+            /// <exception cref="InvalidOperationException">When no stored relationship property is known to hold the values of the <paramref name="property"/></exception>
+            private IProperty QueryStoredSource()
+            {
+                var qualifiedName = $"{((INamedElement)property.Owner).Name}::{property.Name}";
+
+                var source = property.IsDerived || property.IsDerivedUnion
+                    ? QueryNonNavigationalDerivationSource(property) ?? throw new InvalidOperationException($"No stored property is known to hold the values of {qualifiedName}")
+                    : property;
+
+                return source.Owner is IClass owner && owner.QueryIsRelationship()
+                    ? source
+                    : throw new InvalidOperationException($"The values of {qualifiedName} are not stored by a relationship");
+            }
+
+            /// <summary>
+            /// Queries the property that stores the value of the <paramref name="property"/> in the <paramref name="classContext"/>, following a redefinition under another stored name.
+            /// </summary>
+            /// <param name="classContext">The concrete <see cref="IClass"/> that stores the value</param>
+            /// <returns>The storing property, or <c>null</c> when the <paramref name="classContext"/> does not store the value</returns>
+            private IProperty QueryStoringPropertyIn(IClass classContext)
+            {
+                return property.QuerySerializedPropertyKind(classContext) switch
+                {
+                    SerializedPropertyKind.Stored => property,
+                    SerializedPropertyKind.StoredAlias when property.TryQueryRedefinedByProperty(classContext, out var redefinition) => redefinition,
+                    _ => null
+                };
+            }
+        }
+
+        /// <summary>
+        /// Queries the stored property read by the derivation of the <paramref name="derivedProperty"/> or of a property it redefines, when that derivation is not a navigation path
+        /// </summary>
+        /// <param name="derivedProperty">The derived <see cref="IProperty"/></param>
+        /// <returns>The stored property, or <c>null</c> when none is known</returns>
+        private static IProperty QueryNonNavigationalDerivationSource(IProperty derivedProperty)
+        {
+            IEnumerable<IProperty> candidates = [derivedProperty, .. derivedProperty.QueryRedefinedAndSubsettedClosure()];
+
+            var source = candidates
+                .Select(candidate => NonNavigationalDerivationSources.GetValueOrDefault($"{((INamedElement)candidate.Owner).Name}::{candidate.Name}"))
+                .FirstOrDefault(candidate => candidate.Metaclass != null);
+
+            return source.Metaclass == null
+                ? null
+                : derivedProperty.Cache.Values.OfType<IClass>()
+                    .Single(candidate => candidate.Name == source.Metaclass)
+                    .OwnedAttribute.Single(candidate => candidate.Name == source.Property);
         }
     }
 }

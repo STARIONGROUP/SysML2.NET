@@ -21,10 +21,12 @@ namespace SysML2.NET.Extensions.Core.DTO.References
         /// </summary>
         /// <param name="propertyName">The metamodel name of the derived end property</param>
         /// <param name="derivationPath">The metamodel names of the properties navigated, from the relationship, to reach the ends</param>
-        public DerivedRelationshipEnd(string propertyName, IReadOnlyList<string> derivationPath)
+        /// <param name="storedIn">The stored relationship properties that hold the values read by the last step of the <paramref name="derivationPath"/></param>
+        public DerivedRelationshipEnd(string propertyName, IReadOnlyList<string> derivationPath, IReadOnlyList<StoredReferenceProperty> storedIn)
         {
             this.PropertyName = propertyName;
             this.DerivationPath = derivationPath;
+            this.StoredIn = storedIn;
         }
 
         /// <summary>
@@ -36,5 +38,10 @@ namespace SysML2.NET.Extensions.Core.DTO.References
         /// Gets the metamodel names of the properties navigated, from the relationship, to reach the ends
         /// </summary>
         public IReadOnlyList<string> DerivationPath { get; }
+
+        /// <summary>
+        /// Gets the stored relationship properties, one per concrete relationship metaclass, that hold the values read by the last step of the <see cref="DerivationPath"/>
+        /// </summary>
+        public IReadOnlyList<StoredReferenceProperty> StoredIn { get; }
     }
 }

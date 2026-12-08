@@ -101,11 +101,19 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         /// Queries the collection expression of the derived relationship ends of the <paramref name="class"/>
         /// </summary>
         /// <param name="class">The <see cref="IClass"/> being generated</param>
-        /// <returns>The collection expression, one element per derived end with its derivation path</returns>
+        /// <returns>The collection expression, one element per derived end with its derivation path and the stored properties its last step reads</returns>
         internal static string QueryDerivedRelationshipEndsExpression(IClass @class)
         {
-            var ends = @class.QueryDerivedRelationshipEnds()
-                .Select(end => $"new DerivedRelationshipEnd(\"{end.Name}\", [{string.Join(", ", end.QueryDerivationPath(@class).Select(step => $"\"{step.Name}\""))}])");
+            var ends = @class.QueryDerivedRelationshipEnds().Select(end =>
+            {
+                var path = end.QueryDerivationPath(@class);
+                var steps = string.Join(", ", path.Select(step => $"\"{step.Name}\""));
+
+                var storingProperties = string.Join(", ", path[^1].QueryStoringRelationshipProperties()
+                    .Select(storing => $"new StoredReferenceProperty(\"{storing.Metaclass.Name}\", \"{storing.Property.Name}\")"));
+
+                return $"new DerivedRelationshipEnd(\"{end.Name}\", [{steps}], [{storingProperties}])";
+            });
 
             return QueryCollectionExpression(ends);
         }

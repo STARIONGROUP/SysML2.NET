@@ -84,7 +84,7 @@ namespace SysML2.NET.Extensions.Core.DTO.References
 
                 return
                 [
-                    new DerivedRelationshipEnd("relatedType", ["flowEnd", "definition"])
+                    new DerivedRelationshipEnd("relatedType", ["flowEnd", "definition"], [new StoredReferenceProperty("ConjugatedPortTyping", "conjugatedPortDefinition"), new StoredReferenceProperty("FeatureTyping", "type")])
                 ];
             }
 

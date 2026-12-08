@@ -41,6 +41,10 @@ namespace SysML2.NET.Extensions.Tests.Core.DTO.References
 
         private static readonly string[] FlowDefinitionEndPath = ["flowEnd", "definition"];
 
+        private static readonly (string Metaclass, string PropertyName)[] ReferenceSubsettingStorage = [("ReferenceSubsetting", "referencedFeature")];
+
+        private static readonly (string Metaclass, string PropertyName)[] FeatureTypingStorage = [("ConjugatedPortTyping", "conjugatedPortDefinition"), ("FeatureTyping", "type")];
+
         private static IEnumerable<System.Type> ConcreteElementTypes =>
             typeof(IElement).Assembly.GetTypes()
                 .Where(type => type.IsClass && !type.IsAbstract && typeof(IElement).IsAssignableFrom(type))
@@ -111,13 +115,13 @@ namespace SysML2.NET.Extensions.Tests.Core.DTO.References
             var relationship = (IRelationship)Activator.CreateInstance(relationshipType);
             var derivedEnds = relationship.GetDerivedRelationshipEnds();
 
-            var (expectedName, expectedPath) = relationship switch
+            var (expectedName, expectedPath, expectedStorage) = relationship switch
             {
-                IConnector => ("relatedFeature", ConnectorEndPath),
-                IFlowDefinition => ("relatedType", FlowDefinitionEndPath),
-                IConnectionDefinition => ("relatedType", ConnectionDefinitionEndPath),
-                IAssociation => ("relatedType", AssociationEndPath),
-                _ => (null, null)
+                IConnector => ("relatedFeature", ConnectorEndPath, ReferenceSubsettingStorage),
+                IFlowDefinition => ("relatedType", FlowDefinitionEndPath, FeatureTypingStorage),
+                IConnectionDefinition => ("relatedType", ConnectionDefinitionEndPath, FeatureTypingStorage),
+                IAssociation => ("relatedType", AssociationEndPath, FeatureTypingStorage),
+                _ => (null, null, null)
             };
 
             if (expectedName == null)
@@ -138,6 +142,15 @@ namespace SysML2.NET.Extensions.Tests.Core.DTO.References
                 Assert.That(derivedEnds, Has.Count.EqualTo(1));
                 Assert.That(derivedEnds[0].PropertyName, Is.EqualTo(expectedName));
                 Assert.That(derivedEnds[0].DerivationPath, Is.EqualTo(expectedPath));
+                Assert.That(derivedEnds[0].StoredIn.Select(storing => (storing.Metaclass, storing.PropertyName)), Is.EqualTo(expectedStorage));
+
+                foreach (var storing in derivedEnds[0].StoredIn)
+                {
+                    var storingType = ConcreteElementTypes.Single(type => type.Name == storing.Metaclass);
+                    var storedPropertyNames = QueryReferenceProperties(storingType).Where(IsStoredReferenceProperty).Select(MetamodelName);
+
+                    Assert.That(storedPropertyNames, Does.Contain(storing.PropertyName), storing.Metaclass);
+                }
             }
         }
 
