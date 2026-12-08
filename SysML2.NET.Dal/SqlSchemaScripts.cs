@@ -21,9 +21,9 @@ namespace SysML2.NET.Dal
     public static class SqlSchemaScripts
     {
         /// <summary>
-        /// The manifest resource name prefixes of the generated and the hand-written schema scripts.
+        /// The manifest resource name prefix shared by every embedded schema script.
         /// </summary>
-        private static readonly string[] ResourcePrefixes = ["SysML2.NET.Dal.AutoGenSql.", "SysML2.NET.Dal.Sql."];
+        private const string ResourcePrefix = "SysML2.NET.Dal.AutoGenSql.";
 
         /// <summary>
         /// Reads every embedded schema script, ordered by name so they can be applied in sequence.
@@ -34,11 +34,9 @@ namespace SysML2.NET.Dal
             var assembly = typeof(SqlSchemaScripts).Assembly;
 
             return assembly.GetManifestResourceNames()
-                .SelectMany(resourceName => ResourcePrefixes
-                    .Where(prefix => resourceName.StartsWith(prefix, StringComparison.Ordinal))
-                    .Select(prefix => (Name: resourceName[prefix.Length..], ResourceName: resourceName)))
-                .OrderBy(script => script.Name, StringComparer.Ordinal)
-                .Select(script => (script.Name, ReadResource(assembly, script.ResourceName)))
+                .Where(resourceName => resourceName.StartsWith(ResourcePrefix, StringComparison.Ordinal))
+                .OrderBy(resourceName => resourceName, StringComparer.Ordinal)
+                .Select(resourceName => (resourceName[ResourcePrefix.Length..], ReadResource(assembly, resourceName)))
                 .ToList();
         }
 

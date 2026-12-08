@@ -29,7 +29,6 @@
 
     <ItemGroup>
       <EmbeddedResource Include="AutoGenSql\*.sql" LogicalName="SysML2.NET.Dal.AutoGenSql.%(Filename)%(Extension)" />
-      <EmbeddedResource Include="Sql\*.sql" LogicalName="SysML2.NET.Dal.Sql.%(Filename)%(Extension)" />
     </ItemGroup>
 
   <ItemGroup>

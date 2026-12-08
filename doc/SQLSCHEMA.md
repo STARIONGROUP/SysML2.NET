@@ -33,9 +33,8 @@ The pipeline artifacts:
 | `SysML2.NET.CodeGenerator/Generators/UmlHandleBarsGenerators/ClassKindEnumGenerator.cs` | Emits the generated `ClassKind` C# enum (`SysML2.NET/Core/AutoGenEnum/ClassKind.cs`: `enum ClassKind : short`, all 178 registry members — 175 metaclasses + 3 API data records — with explicit frozen values) from `ClassKindRegistry.cs` via `Templates/Uml/core-classkind-enum-template.hbs`; shares the registry-drift fail-fast with the SQL helpers. |
 | `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql` | The expected generator output; `SQLSchemaGeneratorTestFixture` compares the live output with it byte for byte. Never hand-edit. |
 | `SysML2.NET.Dal/AutoGenSql/0001_initial.sql` | The shipped copy of the generated schema, embedded in the `SysML2.NET.Dal` package and listed by `SqlSchemaScripts.GetAll()` (guide §17.1). |
-| `SysML2.NET.Dal/Sql/0002_commit_state_range.sql` | Hand-written migration on top of `0001`: `resolve_commit_state_range()` and the `ix_data_identity_project_kind_id` index it walks (guide §10.4, §16.5). Embedded and listed alongside `0001`; not produced by the generator. |
 | `SysML2.NET.CodeGenerator.Tests/Sql/schema.golden.sql` | Hand-written, annotated reference design. Carries the rationale comments; its `[GENERATED]` sections are representative excerpts. |
-| `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | Functional test. 80 `PASS` assertions; raises on any wrong answer. Run by `SqlSchemaSmokeTestFixture` against the freshly generated schema plus the shipped migrations. |
+| `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | Functional test. 80 `PASS` assertions; raises on any wrong answer. Run by `SqlSchemaSmokeTestFixture` against the freshly generated schema. |
 | `SysML2.NET.CodeGenerator.Tests/Sql/schema.concurrency.{setup,hot,spread,read,verify}.sql` | Multi-user suite: pgbench scenarios racing the §18.2 CAS protocol (hot branch / spread / reads-under-write-storm) + invariant verifier C1–C5 (linear chains, losers write nothing, overlay coherence). |
 | `SysML2.NET.CodeGenerator.Tests/Sql/SQL.md` | Inventory of the SQL test assets and the fixtures that consume them, with the regeneration command. |
 
@@ -410,9 +409,8 @@ cp SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql \
 # install + functional smoke (80 assertions) against a real PostgreSQL 18
 docker run -d --name sysml2pg -e POSTGRES_PASSWORD=pg postgres:18 -c max_locks_per_transaction=4096
 docker cp SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql sysml2pg:/tmp/schema.sql
-docker cp SysML2.NET.Dal/Sql/0002_commit_state_range.sql sysml2pg:/tmp/0002.sql
 docker cp SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql sysml2pg:/tmp/smoke.sql
-docker exec sysml2pg psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/schema.sql -f /tmp/0002.sql
+docker exec sysml2pg psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/schema.sql
 docker exec sysml2pg psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/smoke.sql
 
 # multi-user suite (scratch database; setup expects the generated schema installed first)
@@ -422,18 +420,18 @@ docker exec sysml2pg psql -U postgres -v ON_ERROR_STOP=1 -f /tmp/conc-verify.sql
 
 # OR: the .NET route — the same smoke + concurrency suites as NUnit fixtures on a
 # PostgreSQL 18 Testcontainer (Docker required; skips cleanly when unavailable).
-# The fixtures generate 0001 IN-PROCESS from the UML model, so they also catch
-# generator/registry drift, then apply the later scripts shipped by SqlSchemaScripts;
-# the smoke PASS count is read from the script itself.
+# The fixtures generate the schema IN-PROCESS from the UML model, so they also catch
+# generator/registry drift; the smoke PASS count is read from the script itself.
 # Fixtures: SysML2.NET.CodeGenerator.Tests/Generators/UmlHandleBarsGenerators/
 #   SqlSchemaSmokeTestFixture.cs, SqlSchemaConcurrencyTestFixture.cs (TESTING.md §10)
 dotnet test SysML2.NET.CodeGenerator.Tests/SysML2.NET.CodeGenerator.Tests.csproj \
     --filter "TestCategory=Integration"
 ```
 
-Note: the smoke file is written to run unchanged against the generated schema and the golden,
-each followed by the shipped migrations of `SysML2.NET.Dal/Sql/` (every object it touches exists
-there); the NUnit fixture runs it against the generated one.
+Note: the smoke file is written to run unchanged against the generated schema and the golden
+(every object it touches exists in both) — except PASS 30a–30d, which need
+`resolve_commit_state_range`, absent from the golden; the NUnit fixture runs it against the
+generated one.
 It seeds `model_version` and `class_kind` itself, idempotently (`ON CONFLICT (id) DO NOTHING`)
 and **with the frozen registry ids** (OwningMembership=116, Package=117, PartUsage=120,
 ExternalData=1001, ExternalRelationship=1002, ProjectUsage=1003 — identical to the generated

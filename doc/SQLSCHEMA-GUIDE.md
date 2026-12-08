@@ -13,7 +13,6 @@
 > | `SysML2.NET.CodeGenerator.Tests/Sql/schema.golden.sql` | Hand-written, annotated reference design |
 > | `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql` | Actual generator output (the expected file of the generator test) |
 > | `SysML2.NET.Dal/AutoGenSql/0001_initial.sql` | The same schema, shipped in the `SysML2.NET.Dal` package (§17.1) |
-> | `SysML2.NET.Dal/Sql/0002_commit_state_range.sql` | Hand-written migration on top of `0001`: the range resolver of §10.4 (§17.1) |
 > | `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | 80-assertion functional test |
 > | `SysML2.NET.CodeGenerator/Templates/Uml/core-sql-schema.hbs` | The Handlebars template that emits the schema |
 >
@@ -1376,7 +1375,7 @@ each probe an index hit, so the cost is O(walked ancestry): measured 1.8–4 ms 
 from the checkpoint.
 
 The range variant, `resolve_commit_state_range(project, commit, from, limit, class_kinds,
-descending)` (migration `0002_commit_state_range.sql`), returns the rows of
+descending)`, returns the rows of
 `resolve_commit_state` that follow `from` in identity order — at most `limit` of them,
 optionally restricted to some kinds, descending on request. `resolve_commit_state` folds the
 whole window with `DISTINCT ON` before any bound can apply, so a slice of it costs O(state)
@@ -1395,7 +1394,7 @@ against 5.7–6.7 s (no checkpoint) and 21 s (checkpointed parent) for `resolve_
 the bound. The plan shows index probes only — no scan or sort of the commit's versions.
 Concatenated, the ranges return exactly the rows of `resolve_commit_state`; with two
 checkpoints in reach (#409) the range takes the newest one where the full fold returns
-duplicates. The migration also drops `ix_data_identity_project_kind`, a prefix of the new index.
+duplicates.
 
 And `build_commit_checkpoint(project, commit)` — `INSERT … SELECT FROM resolve_commit_state`
 plus the registry row, in one statement so both become visible atomically, `ON CONFLICT DO
@@ -2062,11 +2061,8 @@ kept an old schema copy would get ids that disagree with the enum it serialises.
 `SqlSchemaScriptsTestFixture` asserts that every compiled `ClassKind` member is seeded by the
 embedded scripts.
 
-`0001_initial.sql` is a copy of the generator output, identical to the expected file. Later
-scripts that the metamodel does not shape are hand-written in `SysML2.NET.Dal/Sql/` and
-embedded as `SysML2.NET.Dal.Sql.<file>`; `GetAll()` lists both folders in one ordinal sequence,
-so the ordinal is unique across them. The SQL fixtures install the live generator output for
-`0001` and then every later shipped script. Script names carry a zero-padded ordinal prefix (`0002_<release>.sql`, …); a released script is meant
+`0001_initial.sql` is a copy of the generator output, identical to the expected file. Script
+names carry a zero-padded ordinal prefix (`0002_<release>.sql`, …); a released script is meant
 to be immutable, so a later schema change — a metamodel release appending `class_kind` /
 `model_version` rows, or a defect fix — ships as a new script rather than an edit of an
 earlier one. Tracking which scripts a database has received is the consumer's
@@ -2309,7 +2305,7 @@ sections** (not the schema files' § banners); "—" means the term is used only
 | **Snapshot** | The full model state at one commit (`versionedData`); resolved via checkpoint + fold. | 6.2, 10 |
 | **Soft delete (`deleted`)** | The spec's recorded-event deletion of a ref (`Branch.deleted`/`Tag.deleted`): stamp the row, purge only the overlay cache; names stay unique among live refs via partial unique indexes. Hard delete is administrative purge. | 6.3 |
 | **Specialization closure** | The transitive supertype/subtype set of a type; what `Type::feature` folds over. | 3 |
-| **SqlSchemaScripts** | The `SysML2.NET.Dal` accessor listing the embedded schema scripts (`AutoGenSql/0001_initial.sql`, `Sql/0002_commit_state_range.sql`, …) in apply order. | 17.1 |
+| **SqlSchemaScripts** | The `SysML2.NET.Dal` accessor listing the embedded schema scripts (`AutoGenSql/0001_initial.sql`, …) in apply order. | 17.1 |
 | **Stored property** | A non-derived metamodel property persisted in columns/link tables (2,698 flattened; 97 declarations). | 3 |
 | **Storage-declaring metaclass** | A metaclass declaring ≥ 1 stored scalar of its own → gets a subtype table (47 of them). | 8.3 |
 | **Subtype table** | The per-storage-declaring-metaclass table keyed `(project_id, version_id)`; DAG handled by membership, not joins. | 8.3 |

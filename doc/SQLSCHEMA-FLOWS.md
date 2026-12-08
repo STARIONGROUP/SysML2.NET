@@ -68,7 +68,7 @@ Before the flows, the inventory. Everything in the schema belongs to one of four
 | **D. Snapshot resolution + read path** | `commit_checkpoint` + `commit_checkpoint_registry` | A fully materialized snapshot at one commit (one row per live element), and a one-row-per-checkpoint marker. | background cadence; branch-fork bases |
 | | `branch_head` | The sparse **overlay**: only the branch's divergence from its base checkpoint. | every commit (upsert), branch delete (purge) |
 | | `resolve_commit_state()`, `resolve_element_at_commit()` | The fold: the spec's `versionedData` algorithm, bounded by checkpoints. | historical reads, diff, validation, checkpoint build |
-| | `resolve_commit_state_range()` (migration `0002`) | A bounded, identity-ordered slice of the same fold, optionally by kind: O(limit × walked ancestry). | paged reads at a commit (flow 7b) |
+| | `resolve_commit_state_range()` | A bounded, identity-ordered slice of the same fold, optionally by kind: O(limit × walked ancestry). | paged reads at a commit (flow 7b) |
 | | `get_element_at_branch_head()`, `get_elements_at_branch_head()`, `get_element_at_commit()`, `get_elements_at_commit()` | The API read functions: `stored_json || derived_json`. Set reads return Elements only. | every GET of an element |
 | | `resolve_kind_at_commit()` + `get_project_usages_at_commit()`, `get_project_usage_for_element_at_commit()`, `get_external_relationships_at_commit()`, `get_external_relationships_by_element_at_commit()` | The kind-driven readers of the API data records. | every GET of a usage or external relationship |
 | | `build_commit_checkpoint()` | Materializes a checkpoint from the resolver, idempotently. | background cadence |
@@ -79,7 +79,7 @@ Before the flows, the inventory. Everything in the schema belongs to one of four
 | | `trg_commit_parent_version` | No downgrade; merge parents must share the merge's release. | commit, merge, conversion commit |
 | **.NET side** | `SysML2.NET/PIM/DTO/*` | `Project`, `Commit`, `Branch`, `Tag`, `DataVersion`, `DataIdentity`, `Query`, `ProjectUsage`, `ExternalRelationship`, `ExternalData` — the PIM records. | the API's domain shapes |
 | | `SysML2.NET/Core/AutoGenEnum/ClassKind.cs` | The generated `enum ClassKind : short` with the frozen registry values. | every write that stamps `class_kind` |
-| | `SysML2.NET.Dal/AutoGenSql/*.sql`, `SysML2.NET.Dal/Sql/*.sql` + `SqlSchemaScripts` | The schema shipped in the Dal package — the generated `0001` and the hand-written later migrations — and its accessor. | install (flow 2) |
+| | `SysML2.NET.Dal/AutoGenSql/*.sql` + `SqlSchemaScripts` | The schema shipped in the Dal package, and its accessor. | install (flow 2) |
 | | `SysML2.NET/Extend/*.Compute*` | The derived-property computations (438, all but 4 implemented) — the engine that fills `derived_version`. | commit time (impact radius) |
 | | `SysML2.NET.Serializer.Json` | Produces `stored_json` (and splits payloads into stored / derived halves). | commit time |
 
@@ -123,7 +123,7 @@ Two further consequences shape the write path:
 | Step | Part | Why |
 |---|---|---|
 | 1 | Start PostgreSQL 18 (17 works) with `max_locks_per_transaction >= 4096` | 58 partitioned tables × 16 hash partitions = 928 leaves; whole-schema DDL exhausts the default 64 locks. Verified: install fails without it. |
-| 2 | Apply the scripts of `SqlSchemaScripts.GetAll()` in order (today `0001_initial.sql`, the same text as `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql`, then `0002_commit_state_range.sql`) | `0001` is the generator output: enum types, registry seeds, PIM tables, element/derived tables, link + subtype tables, API data-record tables, views, resolvers, validators, partitions. `0002` adds the range resolver and its index. Tracking which scripts a database already received is the consumer's job (guide §17.1). |
+| 2 | Apply the scripts of `SqlSchemaScripts.GetAll()` in order (today `0001_initial.sql`; the same text as `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql`) | The generator output: enum types, registry seeds, PIM tables, element/derived tables, link + subtype tables, API data-record tables, views, resolvers, validators, partitions. Tracking which scripts a database already received is the consumer's job (guide §17.1). |
 | 3 | The registry seeds run as `ON CONFLICT (id) DO NOTHING` | Idempotent: safe to re-apply on upgrade; `class_kind` ids are frozen forever by `ClassKindRegistry.cs`. PASS 11a. |
 
 Nothing else is needed; the schema is self-contained. The .NET fixtures do exactly this in a
@@ -719,7 +719,7 @@ All under `SysML2.NET.CodeGenerator.Tests/Generators/UmlHandleBarsGenerators/` u
 | `SqlSchemaSmokeTestFixture` (`Integration`) | Docker | Generates the schema in-process, installs it, runs `schema.smoke.sql`; the expected PASS count is read from the script itself. **Every flow in this document, end to end.** |
 | `SqlSchemaConcurrencyTestFixture` (`Integration`) | Docker | Flows 9 and 9b under real concurrency: hot-branch race, spread branches, reads under write storm; invariants C1–C5 (one winner per head, linear chains, losers write nothing, overlay coherence). |
 | `SqlSchemaBenchmarkTestFixture` (`Benchmark`) | Docker | Flows 4, 5, 7, 7b, 8, 13, 14 at scale with authentic serializer payloads: load throughput, commit latency, checkpoint builds, branch fleet, reads at every distance, keyset-page plan shape, both validation tiers, root-rename burst, UUIDv4 vs v7, bloat. Latencies are reported, invariants asserted. Knobs: `SYSML2_BENCH_ELEMENTS`, `SYSML2_BENCH_COMMITS`, `SYSML2_BENCH_BRANCHES`. |
-| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 80 assertions; written to run against the hand-written `schema.golden.sql` as well, followed by the migrations of `SysML2.NET.Dal/Sql/` (every object it touches exists there). |
+| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 80 assertions; written to run against the hand-written `schema.golden.sql` as well (every object it touches exists there), except PASS 30a–30d, which need `resolve_commit_state_range`. |
 | `schema.concurrency.*.sql` via `pgbench` | PostgreSQL | The SQL-only route to the concurrency suite. |
 | `SysML2.NET.Serializer.Json.Tests` PIM fixtures | nothing | The .NET records round-trip (multi-parent `previousCommits`, `DataVersion` with null payload = tombstone, `Query.orderBy`, `ProjectUsage.usedProjectCommit`). |
 

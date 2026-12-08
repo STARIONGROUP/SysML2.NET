@@ -38,9 +38,7 @@ effect.
 
 These scripts are copied to the test output directory (`Sql/`) and read at runtime. Each
 fixture generates the schema in-process and installs it on a PostgreSQL Testcontainer first,
-followed by the later migrations shipped in `SysML2.NET.Dal/Sql/` (through
-`SqlSchemaScripts`), so the scripts always run against the live generator output, never
-against the expected file.
+so the scripts always run against the live generator output, never against the expected file.
 
 | File | Role | Consumed by |
 |---|---|---|
@@ -64,7 +62,7 @@ identical SQL.
 Manual sequence on a scratch database:
 
 1. Install the generated schema (`Expected/UML/AutoGenSql/schema.generated.sql`, or the fresh
-   generator output), then `SysML2.NET.Dal/Sql/0002_commit_state_range.sql`.
+   generator output).
 2. Run `Sql/schema.concurrency.setup.sql`.
 3. Run one or more `pgbench` scenarios.
 4. Run `Sql/schema.concurrency.verify.sql`.
