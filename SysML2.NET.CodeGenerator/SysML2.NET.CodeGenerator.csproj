@@ -121,6 +121,12 @@
     <None Update="Templates\Uml\core-dto-comparerprovider-uml-template.hbs">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Update="Templates\Uml\core-dto-reference-extensions-facade-uml-template.hbs">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Templates\Uml\core-dto-reference-extensions-uml-template.hbs">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
     <None Update="Templates\Uml\core-dto-validator-uml-template.hbs">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>

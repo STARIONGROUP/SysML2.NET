@@ -12,18 +12,30 @@ namespace SysML2.NET.CodeGenerator.Extensions
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Text.RegularExpressions;
 
     using uml4net.Classification;
     using uml4net.CommonStructure;
     using uml4net.Extensions;
     using uml4net.SimpleClassifiers;
     using uml4net.StructuredClassifiers;
+    using uml4net.Values;
 
     /// <summary>
     /// Extension class for the <see cref="IProperty"/> 
     /// </summary>
     public static class PropertyExtension
     {
+        /// <summary>
+        /// Matches the OCL filters and the whitespace that a derivation navigation path ignores
+        /// </summary>
+        private static readonly Regex NavigationNoise = new(@"->\s*(select|reject)\s*\([^()]*\)|\s+", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+        /// <summary>
+        /// Matches a dot-separated sequence of property names
+        /// </summary>
+        private static readonly Regex NavigationPath = new(@"^[A-Za-z]\w*(\.[A-Za-z]\w*)*$", RegexOptions.None, TimeSpan.FromSeconds(1));
+
         /// <summary>
         /// Gets the name of the property.
         /// </summary>
@@ -264,6 +276,80 @@ namespace SysML2.NET.CodeGenerator.Extensions
                 var owner = (INamedElement)property.Owner;
 
                 return $"(({modelNamespace}.{owner.QueryNamespace()}.I{owner.Name}){variable}).{memberName}";
+            }
+
+            /// <summary>
+            /// Queries the properties that the <paramref name="property"/> redefines or subsets, directly or transitively.
+            /// </summary>
+            /// <returns>The redefined and subsetted properties, the <paramref name="property"/> itself excluded</returns>
+            public IReadOnlyCollection<IProperty> QueryRedefinedAndSubsettedClosure()
+            {
+                var closure = new HashSet<IProperty>();
+                var pending = new Queue<IProperty>([property]);
+
+                while (pending.Count > 0)
+                {
+                    var current = pending.Dequeue();
+
+                    foreach (var general in current.RedefinedProperty.Concat(current.SubsettedProperty).Where(closure.Add))
+                    {
+                        pending.Enqueue(general);
+                    }
+                }
+
+                return closure;
+            }
+
+            /// <summary>
+            /// Queries whether the <paramref name="property"/> is a relationship end, its redefinition and subsetting closure reaching <c>Relationship::relatedElement</c>.
+            /// </summary>
+            /// <returns><c>true</c> when the <paramref name="property"/> is a relationship end</returns>
+            public bool QueryIsRelationshipEnd()
+            {
+                return property.QueryRedefinedAndSubsettedClosure()
+                    .Any(general => general is { Name: "relatedElement", Owner: INamedElement { Name: "Relationship" } });
+            }
+
+            /// <summary>
+            /// Queries the properties navigated by the derivation of the <paramref name="property"/>, each resolved to its redefinition in the type it is navigated from.
+            /// </summary>
+            /// <param name="classContext">The <see cref="IClass"/> the navigation starts from</param>
+            /// <returns>The navigated properties, in navigation order</returns>
+            /// <exception cref="InvalidOperationException">When the derivation is not a navigation path, or names a property its source type lacks</exception>
+            public IReadOnlyList<IProperty> QueryDerivationPath(IClass classContext)
+            {
+                var qualifiedName = $"{((INamedElement)property.Owner).Name}::{property.Name}";
+
+                var derivation = property.QueryOwnedConstraints()
+                    .SelectMany(constraint => constraint.Specification.OfType<IOpaqueExpression>())
+                    .SelectMany(expression => expression.Body)
+                    .FirstOrDefault() ?? throw new InvalidOperationException($"{qualifiedName} has no derivation");
+
+                var navigation = NavigationNoise.Replace(derivation[(derivation.IndexOf('=') + 1)..], string.Empty);
+
+                if (!NavigationPath.IsMatch(navigation))
+                {
+                    throw new InvalidOperationException($"The derivation of {qualifiedName} is not a navigation path: {derivation}");
+                }
+
+                var path = new List<IProperty>();
+                var sourceType = classContext;
+
+                foreach (var segment in navigation.Split('.'))
+                {
+                    var step = sourceType?.QueryAllProperties().SingleOrDefault(candidate => candidate.Name == segment)
+                               ?? throw new InvalidOperationException($"The derivation of {qualifiedName} navigates {segment}, which {sourceType?.Name ?? "a non-class type"} lacks");
+
+                    if (step.TryQueryRedefinedByProperty(sourceType, out var redefinition))
+                    {
+                        step = redefinition;
+                    }
+
+                    path.Add(step);
+                    sourceType = step.Type as IClass;
+                }
+
+                return path;
             }
         }
     }
