@@ -13,7 +13,7 @@
 > | `SysML2.NET.CodeGenerator.Tests/Sql/schema.golden.sql` | Hand-written, annotated reference design |
 > | `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql` | Actual generator output (the expected file of the generator test) |
 > | `SysML2.NET.Dal/AutoGenSql/0001_initial.sql` | The same schema, shipped in the `SysML2.NET.Dal` package (§17.1) |
-> | `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | 76-assertion functional test |
+> | `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | 80-assertion functional test |
 > | `SysML2.NET.CodeGenerator/Templates/Uml/core-sql-schema.hbs` | The Handlebars template that emits the schema |
 >
 > Section numbers like **§5** refer to the numbered banners inside the schema files themselves.
@@ -324,7 +324,7 @@ At the rename commit, the write is: **one** new `element_version` row (for P) an
 new `derived_version` rows (for P and every element whose derived values the rename affected —
 its "impact radius"). W's stored state is untouched; W's derived state has a new row.
 
-The 76-assertion smoke test (`SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql`) makes this exact
+The 80-assertion smoke test (`SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql`) makes this exact
 scenario its first and central assertion pair (PASS 2a/2b): after the rename, W's
 `qualifiedName` resolves to `"New::wheel"` *while W still resolves to its original version row*.
 If you ever refactor this schema, keep that test passing — it is the design's load-bearing wall.
@@ -1317,7 +1317,7 @@ the question being asked is a statistics trap.* Registries/marker tables are che
 
 ### 10.4 The resolvers
 
-Three SQL functions implement the spec's fold. The general one:
+Four SQL functions implement the spec's fold. The general one:
 
 ```sql
 CREATE FUNCTION sysml2.resolve_commit_state(p_project_id uuid, p_commit_id uuid)
@@ -1373,6 +1373,28 @@ to answer for one element (audit finding R6). It runs the same ancestry walk but
 fold arms to one identity — `ux_element_version_identity_commit` and its derived twin make
 each probe an index hit, so the cost is O(walked ancestry): measured 1.8–4 ms at 500 commits
 from the checkpoint.
+
+The range variant, `resolve_commit_state_range(project, commit, from, limit, class_kinds,
+descending)`, returns the rows of
+`resolve_commit_state` that follow `from` in identity order — at most `limit` of them,
+optionally restricted to some kinds, descending on request. `resolve_commit_state` folds the
+whole window with `DISTINCT ON` before any bound can apply, so a slice of it costs O(state)
+and reading a commit slice by slice is quadratic. The range variant inverts the drive: a
+recursive walk steps from one identity to the next through
+`ux_element_version_identity_commit` — or, with kinds, through
+`ix_data_identity_project_kind_id (project_id, class_kind, id)`, merging one stream per kind;
+the identity's kind is exact because a version cannot contradict it — and resolves each
+identity with the probes of `resolve_element_at_commit`: newest version in the walked window,
+else the newest boundary checkpoint's row by PK, then the derived fold. The walk counts the
+live identities it found and stops at `limit`, so a range costs O(limit × walked ancestry)
+plus the dead identities it skips (deleted, or written only on other lineages); a whole commit
+read range by range is O(identities of the project). Measured on PostgreSQL 18 (100,001
+elements, 2 commits, 100 slices of 1,000): 0.7–1.1 s in total, ~7–11 ms per slice,
+against 5.7–6.7 s (no checkpoint) and 21 s (checkpointed parent) for `resolve_commit_state` plus
+the bound. The plan shows index probes only — no scan or sort of the commit's versions.
+Concatenated, the ranges return exactly the rows of `resolve_commit_state`; with two
+checkpoints in reach (#409) the range takes the newest one where the full fold returns
+duplicates.
 
 And `build_commit_checkpoint(project, commit)` — `INSERT … SELECT FROM resolve_commit_state`
 plus the registry row, in one statement so both become visible atomically, `ON CONFLICT DO
@@ -1966,12 +1988,13 @@ tiebreaker: `WHERE (dv.name, h.identity_id) > ($last_name, $last_id) ORDER BY dv
 h.identity_id LIMIT n`. `OFFSET` paging re-scans everything before the page and is never the
 right answer here.
 
-**The historical caveat.** `resolve_commit_state` is a plpgsql fold — it resolves the whole
-snapshot *before* any page predicate applies, so naively paging a deep historical commit
-re-pays the fold per page. Page a historical commit either by caching the resolution for the
-token's lifetime, or by running `build_commit_checkpoint` on a commit that will be paged
-heavily — after which it pages exactly like the branch-head case, straight off the
-checkpoint PK.
+**The historical caveat.** `resolve_commit_state` resolves the whole snapshot *before* any
+page predicate applies, so paging a historical commit through it re-pays the fold per page.
+Page a historical commit with `resolve_commit_state_range` (§10.4) instead: the token carries
+the commit and the last identity, each page is one call with that identity as `from`, and the
+cost per page is O(page size × walked ancestry). The same call serves the REST/HTTP PSM's
+cursor pagination and an OSLC Query page alike — the schema bounds the read, the PSM owns the
+token.
 
 **The guard — SQL function inlining.** Everything above rests on one planner mechanism:
 `get_elements_at_branch_head` is a single-`SELECT` `LANGUAGE sql STABLE` function, which
@@ -2022,7 +2045,7 @@ which compares its output byte for byte with
 
 Verification loop, end to end: run the fixture → `SqlSchemaSmokeTestFixture` generates the
 schema in-process, installs it on a PostgreSQL 18 Testcontainer
-(`max_locks_per_transaction=4096`) and runs `schema.smoke.sql` (76 assertions; the expected
+(`max_locks_per_transaction=4096`) and runs `schema.smoke.sql` (80 assertions; the expected
 count is read from the script) — or apply the expected file and the script by hand, as in
 `doc/SQLSCHEMA.md`, "Verification". `SysML2.NET.CodeGenerator.Tests/Sql/SQL.md` inventories every
 SQL test asset and its consumer.
