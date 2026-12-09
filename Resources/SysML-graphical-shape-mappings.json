@@ -219,12 +219,13 @@
   {
     "image": "occurrence",
     "composition": "occurrence-name-compartment sequence-view compartment-stack",
-    "guards": ["isReference = false", "portionKind is empty"]
+    "guards": ["portionKind is empty", "isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
   },
   {
     "image": "occurrence-ref",
     "composition": "occurrence-name-compartment sequence-view compartment-stack",
-    "guards": ["isReference = true"]
+    "guards": ["portionKind is empty", "isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
   },
   {
     "image": "timeslice",
@@ -307,7 +308,8 @@
     "kind": "BoundaryFeature",
     "metaclass": "Feature",
     "composition": "proxy-label",
-    "guards": ["chainingFeature is not empty"]
+    "guards": ["chainingFeature is not empty"],
+    "note": "sq-proxy-1 and sq-proxy-2 differ only in the side of the lifeline the label sits on, which SysML 2.0 §8.2.3.9 leaves to the drawing."
   },
   {
     "image": "sq-proxy-2",
@@ -328,12 +330,13 @@
   {
     "image": "item",
     "composition": "item-name-compartment compartment-stack",
-    "guards": ["isReference = false"]
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
   },
   {
     "image": "item-ref",
     "composition": "item-name-compartment compartment-stack",
-    "guards": ["isReference = true"]
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
   },
   {
     "image": "items-compartment",
@@ -346,12 +349,13 @@
   {
     "image": "part",
     "composition": "part-name-compartment interconnection-view compartment-stack port-t* port-l* port-r* port-b*",
-    "guards": ["isReference = false"]
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
   },
   {
     "image": "part-ref",
     "composition": "part-name-compartment interconnection-view compartment-stack port-t* port-l* port-r* port-b*",
-    "guards": ["isReference = true"]
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
   },
   {
     "image": "parts-compartment",
@@ -421,14 +425,15 @@
     "kind": "BoundaryFeature",
     "metaclass": "PortUsage",
     "composition": "pdh port-label",
-    "guards": ["isReference = false", "nestedPort is empty"]
+    "guards": ["nestedPort is empty", "isReference = false or owningType is not kind of PortDefinition", "isReference = false or owningType is not kind of PortUsage"]
   },
   {
     "image": "port-l-2",
     "kind": "BoundaryFeature",
     "metaclass": "PortUsage",
     "composition": "pdh port-label",
-    "guards": ["isReference = true"]
+    "guards": ["nestedPort is empty", "isReference = true", "owningType is kind of PortDefinition or owningType is kind of PortUsage"],
+    "note": "SysML 2.0 §8.2.3.12 allows the dotted form only for a port nested in a port definition or port usage."
   },
   {
     "image": "port-l-3",
@@ -442,14 +447,15 @@
     "kind": "BoundaryFeature",
     "metaclass": "PortUsage",
     "composition": "pdh port-label",
-    "guards": ["isReference = false", "nestedPort is empty"]
+    "guards": ["nestedPort is empty", "isReference = false or owningType is not kind of PortDefinition", "isReference = false or owningType is not kind of PortUsage"]
   },
   {
     "image": "port-r-2",
     "kind": "BoundaryFeature",
     "metaclass": "PortUsage",
     "composition": "pdh port-label",
-    "guards": ["isReference = true"]
+    "guards": ["nestedPort is empty", "isReference = true", "owningType is kind of PortDefinition or owningType is kind of PortUsage"],
+    "note": "SysML 2.0 §8.2.3.12 allows the dotted form only for a port nested in a port definition or port usage."
   },
   {
     "image": "port-r-3",
@@ -463,14 +469,15 @@
     "kind": "BoundaryFeature",
     "metaclass": "PortUsage",
     "composition": "pdv port-label",
-    "guards": ["isReference = false", "nestedPort is empty"]
+    "guards": ["nestedPort is empty", "isReference = false or owningType is not kind of PortDefinition", "isReference = false or owningType is not kind of PortUsage"]
   },
   {
     "image": "port-t-2",
     "kind": "BoundaryFeature",
     "metaclass": "PortUsage",
     "composition": "pdv port-label",
-    "guards": ["isReference = true"]
+    "guards": ["nestedPort is empty", "isReference = true", "owningType is kind of PortDefinition or owningType is kind of PortUsage"],
+    "note": "SysML 2.0 §8.2.3.12 allows the dotted form only for a port nested in a port definition or port usage."
   },
   {
     "image": "port-t-3",
@@ -484,14 +491,15 @@
     "kind": "BoundaryFeature",
     "metaclass": "PortUsage",
     "composition": "pdv port-label",
-    "guards": ["isReference = false", "nestedPort is empty"]
+    "guards": ["nestedPort is empty", "isReference = false or owningType is not kind of PortDefinition", "isReference = false or owningType is not kind of PortUsage"]
   },
   {
     "image": "port-b-2",
     "kind": "BoundaryFeature",
     "metaclass": "PortUsage",
     "composition": "pdv port-label",
-    "guards": ["isReference = true"]
+    "guards": ["nestedPort is empty", "isReference = true", "owningType is kind of PortDefinition or owningType is kind of PortUsage"],
+    "note": "SysML 2.0 §8.2.3.12 allows the dotted form only for a port nested in a port definition or port usage."
   },
   {
     "image": "port-b-3",
@@ -505,7 +513,8 @@
     "kind": "BoundaryFeature",
     "metaclass": "Feature",
     "composition": "proxy-label",
-    "guards": ["chainingFeature is not empty"]
+    "guards": ["chainingFeature is not empty"],
+    "note": "proxy-v-1 and proxy-v-2 differ only in the side of the boundary the label sits on, which SysML 2.0 §8.2.3.12 leaves to the drawing."
   },
   {
     "image": "proxy-v-2",
@@ -519,7 +528,8 @@
     "kind": "BoundaryFeature",
     "metaclass": "Feature",
     "composition": "proxy-label",
-    "guards": ["chainingFeature is not empty"]
+    "guards": ["chainingFeature is not empty"],
+    "note": "proxy-h-1 and proxy-h-2 differ only in the side of the boundary the label sits on, which SysML 2.0 §8.2.3.12 leaves to the drawing."
   },
   {
     "image": "proxy-h-2",
@@ -736,7 +746,7 @@
   {
     "image": "action",
     "composition": "action-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*",
-    "guards": ["isReference = false"]
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
   },
   {
     "image": "perform-action-usage",
@@ -745,7 +755,8 @@
   {
     "image": "action-ref",
     "composition": "action-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*",
-    "guards": ["isReference = true"]
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
   },
   {
     "image": "actions-compartment",
@@ -773,57 +784,60 @@
     "kind": "BoundaryFeature",
     "metaclass": "Usage",
     "composition": "pdh param-label",
-    "guards": ["nestedUsage is empty"]
+    "guards": ["directedUsage is empty"]
   },
   {
     "image": "param-l-2",
     "kind": "BoundaryFeature",
     "metaclass": "Usage",
     "composition": "pdh param-label param-l*",
-    "guards": ["nestedUsage is not empty"]
+    "guards": ["directedUsage is not empty"],
+    "note": "Nested parameters are read as the directedUsages, inherited ones included; SysML 2.0 §8.2.3.17 does not say whether inherited features are shown."
   },
   {
     "image": "param-r-1",
     "kind": "BoundaryFeature",
     "metaclass": "Usage",
     "composition": "pdh param-label",
-    "guards": ["nestedUsage is empty"]
+    "guards": ["directedUsage is empty"]
   },
   {
     "image": "param-r-2",
     "kind": "BoundaryFeature",
     "metaclass": "Usage",
     "composition": "pdh param-label param-r*",
-    "guards": ["nestedUsage is not empty"]
+    "guards": ["directedUsage is not empty"],
+    "note": "Nested parameters are read as the directedUsages, inherited ones included; SysML 2.0 §8.2.3.17 does not say whether inherited features are shown."
   },
   {
     "image": "param-t-1",
     "kind": "BoundaryFeature",
     "metaclass": "Usage",
     "composition": "pdv param-label",
-    "guards": ["nestedUsage is empty"]
+    "guards": ["directedUsage is empty"]
   },
   {
     "image": "param-t-2",
     "kind": "BoundaryFeature",
     "metaclass": "Usage",
     "composition": "pdv param-label param-t*",
-    "guards": ["nestedUsage is not empty"],
-    "note": "The image omits the nested 'param-t*' that param-l-2, param-r-2 and param-b-2 hold; it is added."
+    "guards": ["directedUsage is not empty"],
+    "note": "The image omits the nested 'param-t*' that param-l-2, param-r-2 and param-b-2 hold; it is added. Nested parameters are read as the directedUsages, inherited ones included; SysML 2.0 §8.2.3.17 does not say whether inherited features are shown."
   },
   {
     "image": "param-b-1",
     "kind": "BoundaryFeature",
     "metaclass": "Usage",
     "composition": "pdv param-label",
-    "guards": ["nestedUsage is empty"]
+    "guards": ["directedUsage is empty"]
   },
   {
     "image": "param-b-2",
     "kind": "BoundaryFeature",
     "metaclass": "Usage",
     "composition": "pdv param-label param-b*",
-    "guards": ["nestedUsage is not empty"]
+    "guards": ["directedUsage is not empty"],
+    "note": "Nested parameters are read as the directedUsages, inherited ones included; SysML 2.0 §8.2.3.17 does not say whether inherited features are shown."
   },
   {
     "image": "start-node",
@@ -937,7 +951,7 @@
     "image": "else-branch",
     "metaclass": "TransitionUsage",
     "composition": "&decision-node 'else' &action-flow-node",
-    "guards": ["guardExpression is empty"]
+    "guards": ["guardExpression is empty", "source is kind of DecisionNode"]
   },
   {
     "image": "perform-edge",
@@ -951,12 +965,13 @@
   {
     "image": "state",
     "composition": "state-name-compartment state-entry-action state-do-action state-transition-view state-exit-action compartment-stack",
-    "guards": ["isReference = false"]
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
   },
   {
     "image": "state-ref",
     "composition": "state-name-compartment state-transition-view compartment-stack",
-    "guards": ["isReference = true"]
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
   },
   {
     "image": "exhibit-state-usage",
@@ -986,7 +1001,7 @@
   {
     "image": "entry-action-1",
     "metaclass": "StateSubactionMembership",
-    "guards": ["kind = entry", "action.declaredName is empty", "action.ownedFeatureMembership is empty"],
+    "guards": ["kind = entry", "action.declaredName is empty", "action.ownedFeatureMembership is empty", "action is not kind of PerformActionUsage"],
     "note": "Read as the empty entry action from which a state's transitions start, drawn as a solid bar."
   },
   {
@@ -1078,12 +1093,13 @@
   {
     "image": "constraint",
     "composition": "constraint-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*",
-    "guards": ["isReference = false"]
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
   },
   {
     "image": "constraint-ref",
     "composition": "constraint-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*",
-    "guards": ["isReference = true"]
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
   },
   {
     "image": "assert-constraint-node",
@@ -1120,12 +1136,13 @@
   {
     "image": "requirement",
     "composition": "requirement-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*",
-    "guards": ["isReference = false"]
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
   },
   {
     "image": "requirement-ref",
     "composition": "requirement-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*",
-    "guards": ["isReference = true"]
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
   },
   {
     "image": "satisfy-requirement-usage",

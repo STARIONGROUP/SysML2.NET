@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------------------------
-// <copyright file="GraphicalShapeGuardKind.cs" company="Starion Group S.A.">
+// <copyright file="GraphicalShapeConditionKind.cs" company="Starion Group S.A.">
 //
 //   Copyright (C) 2022-2026 Starion Group S.A.
 //   SPDX-License-Identifier: Apache-2.0
@@ -10,9 +10,9 @@
 namespace SysML2.NET.CodeGenerator.Extensions
 {
     /// <summary>
-    /// The test a <see cref="GraphicalShapeGuard" /> applies to the property it names.
+    /// The test a <see cref="GraphicalShapeCondition" /> applies to the property it names.
     /// </summary>
-    public enum GraphicalShapeGuardKind
+    public enum GraphicalShapeConditionKind
     {
         /// <summary>
         /// The property equals a Boolean value or an enumeration literal.

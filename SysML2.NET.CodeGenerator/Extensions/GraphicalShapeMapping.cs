@@ -23,7 +23,7 @@ namespace SysML2.NET.CodeGenerator.Extensions
         /// <param name="imageName">The image file name without its extension, as the graphical BNF embeds it.</param>
         /// <param name="metaclassName">The metaclass whose elements the shape presents, or <see langword="null" /> to derive it.</param>
         /// <param name="composition">The text and nested productions the image holds, or <see langword="null" /> to derive it.</param>
-        /// <param name="guards">The conditions that select the shape among those mapped to the same metaclass.</param>
+        /// <param name="guards">The guards that select the shape among those mapped to the same metaclass.</param>
         /// <param name="note">The reading chosen where the clause admits more than one, or the correction made to the image's text.</param>
         /// <param name="kind">The role the shape plays in a diagram, or <see langword="null" /> to derive it.</param>
         /// <param name="libraryFeatureName">The qualified name of the one standard-library feature the shape presents, if any.</param>
@@ -61,7 +61,7 @@ namespace SysML2.NET.CodeGenerator.Extensions
         public string Composition { get; }
 
         /// <summary>
-        /// Gets the conditions, all of which must hold, that select the shape among those mapped to the same metaclass.
+        /// Gets the guards, all of which must hold, that select the shape among those mapped to the same metaclass.
         /// </summary>
         public IReadOnlyList<GraphicalShapeGuard> Guards { get; }
 

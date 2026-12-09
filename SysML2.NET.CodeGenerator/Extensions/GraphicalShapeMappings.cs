@@ -181,7 +181,9 @@ namespace SysML2.NET.CodeGenerator.Extensions
             return
             [
                 ..shapes.SelectMany(shape => metaclasses.TryGetValue(shape.MetaclassName, out var metaclass)
-                    ? shape.Guards.Where(guard => !IsResolved(guard, metaclass, metaclasses)).Select(guard => (shape.ImageName, MetamodelName: guard.ToString()))
+                    ? shape.Guards.SelectMany(guard => guard.Conditions)
+                        .Where(condition => !IsResolved(condition, metaclass, metaclasses))
+                        .Select(condition => (shape.ImageName, MetamodelName: condition.ToString()))
                     : [(shape.ImageName, shape.MetaclassName)])
             ];
         }
@@ -279,19 +281,19 @@ namespace SysML2.NET.CodeGenerator.Extensions
         }
 
         /// <summary>
-        /// Asserts whether a guard's property path navigates single-valued properties of the metamodel from a metaclass, and whether its test
+        /// Asserts whether a condition's property path navigates single-valued properties of the metamodel from a metaclass, and whether its test
         /// and operand fit the multiplicity and type of the last property.
         /// </summary>
-        /// <param name="guard">The guard to resolve.</param>
+        /// <param name="condition">The condition to resolve.</param>
         /// <param name="metaclass">The metaclass the path starts from.</param>
         /// <param name="metaclasses">The metaclasses of the metamodel, by name.</param>
-        /// <returns><see langword="true" /> when the guard can both hold and fail on some element of the metaclass.</returns>
-        private static bool IsResolved(GraphicalShapeGuard guard, IClass metaclass, Dictionary<string, IClass> metaclasses)
+        /// <returns><see langword="true" /> when the condition can both hold and fail on some element of the metaclass.</returns>
+        private static bool IsResolved(GraphicalShapeCondition condition, IClass metaclass, Dictionary<string, IClass> metaclasses)
         {
             IType type = metaclass;
             IProperty property = null;
 
-            foreach (var propertyName in guard.QueryPropertyNames())
+            foreach (var propertyName in condition.QueryPropertyNames())
             {
                 if (property?.QueryIsEnumerable() == true)
                 {
@@ -308,16 +310,17 @@ namespace SysML2.NET.CodeGenerator.Extensions
                 type = property.Type;
             }
 
-            return guard.Kind switch
+            return condition.Kind switch
             {
-                GraphicalShapeGuardKind.IsEmpty or GraphicalShapeGuardKind.IsNotEmpty => property.Lower == 0,
-                GraphicalShapeGuardKind.HasAtMost => property.QueryIsEnumerable() && int.TryParse(guard.Value, NumberStyles.None, CultureInfo.InvariantCulture, out _),
+                GraphicalShapeConditionKind.IsEmpty or GraphicalShapeConditionKind.IsNotEmpty => property.Lower == 0,
+                GraphicalShapeConditionKind.HasAtMost => property.QueryIsEnumerable()
+                                                         && int.TryParse(condition.Value, NumberStyles.None, CultureInfo.InvariantCulture, out _),
                 _ when property.QueryIsEnumerable() => false,
-                GraphicalShapeGuardKind.IsKindOf or GraphicalShapeGuardKind.IsNotKindOf => metaclasses.ContainsKey(guard.Value),
+                GraphicalShapeConditionKind.IsKindOf or GraphicalShapeConditionKind.IsNotKindOf => metaclasses.ContainsKey(condition.Value),
                 _ => type switch
                 {
-                    IEnumeration enumeration => enumeration.OwnedLiteral.Any(literal => literal.Name == guard.Value),
-                    IPrimitiveType { Name: "Boolean" } => guard.Value is "true" or "false",
+                    IEnumeration enumeration => enumeration.OwnedLiteral.Any(literal => literal.Name == condition.Value),
+                    IPrimitiveType { Name: "Boolean" } => condition.Value is "true" or "false",
                     _ => false
                 }
             };
@@ -400,7 +403,7 @@ namespace SysML2.NET.CodeGenerator.Extensions
             public string Composition { get; init; }
 
             /// <summary>
-            /// Gets the guards, each written as a condition such as <c>isReference = true</c>.
+            /// Gets the guards, each written as one condition or several joined by <c>or</c>, such as <c>isReference = true</c>.
             /// </summary>
             public List<string> Guards { get; init; }
 

@@ -28,7 +28,7 @@ namespace SysML2.NET.CodeGenerator.Extensions
         /// <param name="clause">The SysML 2.0 clause that defines the shape.</param>
         /// <param name="metaclassName">The metaclass whose elements the shape presents.</param>
         /// <param name="composition">The text and nested productions the image holds, written as a graphical production body.</param>
-        /// <param name="guards">The conditions that select the shape among those mapped to the same metaclass.</param>
+        /// <param name="guards">The guards that select the shape among those mapped to the same metaclass.</param>
         /// <param name="note">The reading chosen where the clause admits more than one, or the correction made to the image's text.</param>
         /// <param name="libraryFeatureName">The qualified name of the one standard-library feature the shape presents, if any.</param>
         /// <exception cref="ArgumentException">Thrown when the image name, clause or metaclass name is blank.</exception>
@@ -86,7 +86,7 @@ namespace SysML2.NET.CodeGenerator.Extensions
         public string Composition { get; }
 
         /// <summary>
-        /// Gets the conditions, all of which must hold, that select the shape among those mapped to the same metaclass.
+        /// Gets the guards, all of which must hold, that select the shape among those mapped to the same metaclass.
         /// </summary>
         public IReadOnlyList<GraphicalShapeGuard> Guards { get; }
 

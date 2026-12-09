@@ -304,7 +304,9 @@ namespace SysML2.NET.CodeGenerator.Tests.Extensions
                 new("multi-valued-path", GraphicalShapeKind.Node, "8.2.3.11", "PartUsage", string.Empty, [GraphicalShapeGuard.Parse("ownedFeature.isComposite = true")]),
                 new("never-empty", GraphicalShapeKind.Edge, "8.2.3.5", "Membership", string.Empty, [GraphicalShapeGuard.Parse("memberElement is empty")]),
                 new("single-count", GraphicalShapeKind.Node, "8.2.3.11", "PartUsage", string.Empty, [GraphicalShapeGuard.Parse("owningMembership has at most 1")]),
-                new("multi-valued-kind", GraphicalShapeKind.Node, "8.2.3.11", "PartUsage", string.Empty, [GraphicalShapeGuard.Parse("ownedRelationship is kind of Membership")])
+                new("multi-valued-kind", GraphicalShapeKind.Node, "8.2.3.11", "PartUsage", string.Empty, [GraphicalShapeGuard.Parse("ownedRelationship is kind of Membership")]),
+                new("one-disjunct", GraphicalShapeKind.Node, "8.2.3.11", "PartUsage", string.Empty,
+                    [GraphicalShapeGuard.Parse("isReference = false or owningType is kind of NoSuchMetaclass or owningType is empty")])
             ];
 
             Assert.That(GraphicalShapeMappings.QueryUnresolvedMetamodelNames(defective, this.cache), Is.EquivalentTo(
@@ -319,7 +321,8 @@ namespace SysML2.NET.CodeGenerator.Tests.Extensions
                 ("multi-valued-path", "ownedFeature.isComposite = true"),
                 ("never-empty", "memberElement is empty"),
                 ("single-count", "owningMembership has at most 1"),
-                ("multi-valued-kind", "ownedRelationship is kind of Membership")
+                ("multi-valued-kind", "ownedRelationship is kind of Membership"),
+                ("one-disjunct", "owningType is kind of NoSuchMetaclass")
             ]));
         }
 

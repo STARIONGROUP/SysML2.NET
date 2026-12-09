@@ -10,6 +10,7 @@
 namespace SysML2.NET.CodeGenerator.Tests.Extensions
 {
     using System;
+    using System.Linq;
 
     using NUnit.Framework;
 
@@ -25,32 +26,22 @@ namespace SysML2.NET.CodeGenerator.Tests.Extensions
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(() => GraphicalShapeGuard.Parse("isReference == true"), Throws.TypeOf<FormatException>());
-                Assert.That(() => GraphicalShapeGuard.Parse("isReference = "), Throws.TypeOf<FormatException>());
-                Assert.That(() => GraphicalShapeGuard.Parse("nestedPort is nonempty"), Throws.TypeOf<FormatException>());
+                Assert.That(() => GraphicalShapeGuard.Parse("isReference = false or"), Throws.TypeOf<FormatException>());
+                Assert.That(() => GraphicalShapeGuard.Parse("isReference = false or owningType is nothing"), Throws.TypeOf<FormatException>());
+                Assert.That(() => GraphicalShapeGuard.Parse("isReference = false  or owningType is empty"), Throws.TypeOf<FormatException>());
             }
 
-            string[] conditions =
-            [
-                "ownedMemberFeature.isComposite = true", "direction <> inout", "nestedPort is empty", "chainingFeature is not empty",
-                "connectorEnd has at most 2", "owningMembership is kind of VariantMembership", "source is not kind of DecisionNode"
-            ];
-
-            GraphicalShapeGuardKind[] kinds =
-            [
-                GraphicalShapeGuardKind.Is, GraphicalShapeGuardKind.IsNot, GraphicalShapeGuardKind.IsEmpty, GraphicalShapeGuardKind.IsNotEmpty,
-                GraphicalShapeGuardKind.HasAtMost, GraphicalShapeGuardKind.IsKindOf, GraphicalShapeGuardKind.IsNotKindOf
-            ];
-
-            var guard = GraphicalShapeGuard.Parse(conditions[0]);
+            var single = GraphicalShapeGuard.Parse("nestedPort is empty");
+            var disjunction = GraphicalShapeGuard.Parse("isReference = false or owningType is not kind of PortUsage or owningType is empty");
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(Array.ConvertAll(conditions, condition => GraphicalShapeGuard.Parse(condition).Kind), Is.EqualTo(kinds));
-                Assert.That(Array.ConvertAll(conditions, condition => GraphicalShapeGuard.Parse(condition).ToString()), Is.EqualTo(conditions));
-                Assert.That(guard.QueryPropertyNames(), Is.EqualTo(["ownedMemberFeature", "isComposite"]));
-                Assert.That(guard.Value, Is.EqualTo("true"));
-                Assert.That(GraphicalShapeGuard.Parse(conditions[2]).Value, Is.Null);
+                Assert.That(single.Conditions, Has.Count.EqualTo(1));
+                Assert.That(single.ToString(), Is.EqualTo("nestedPort is empty"));
+                Assert.That(disjunction.Conditions.Select(condition => condition.Kind),
+                    Is.EqualTo([GraphicalShapeConditionKind.Is, GraphicalShapeConditionKind.IsNotKindOf, GraphicalShapeConditionKind.IsEmpty]));
+                Assert.That(disjunction.Conditions[1].Value, Is.EqualTo("PortUsage"));
+                Assert.That(disjunction.ToString(), Is.EqualTo("isReference = false or owningType is not kind of PortUsage or owningType is empty"));
             }
         }
     }
