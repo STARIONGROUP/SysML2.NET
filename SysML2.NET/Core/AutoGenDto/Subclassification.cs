@@ -334,53 +334,6 @@ namespace SysML2.NET.Core.DTO.Core.Classifiers
         [Implements(implementation: "IElement.TextualRepresentation")]
         public List<Guid> textualRepresentation { get; internal set; } = [];
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Subclassification"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Subclassification"/> carrying the same identifier and property values
-        /// </returns>
-        public Subclassification Clone()
-        {
-            return new Subclassification
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                IsImplied = this.IsImplied,
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                isLibraryElement = this.isLibraryElement,
-                name = this.name,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                OwnedRelatedElement = [.. this.OwnedRelatedElement],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                owner = this.owner,
-                owningClassifier = this.owningClassifier,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelatedElement = this.OwningRelatedElement,
-                OwningRelationship = this.OwningRelationship,
-                qualifiedName = this.qualifiedName,
-                relatedElement = [.. this.relatedElement],
-                shortName = this.shortName,
-                Subclassifier = this.Subclassifier,
-                Superclassifier = this.Superclassifier,
-                textualRepresentation = [.. this.textualRepresentation],
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Subclassification"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Subclassification"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 

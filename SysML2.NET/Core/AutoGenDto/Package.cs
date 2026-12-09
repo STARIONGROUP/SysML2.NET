@@ -260,53 +260,6 @@ namespace SysML2.NET.Core.DTO.Kernel.Packages
         [Implements(implementation: "IElement.TextualRepresentation")]
         public List<Guid> textualRepresentation { get; internal set; } = [];
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Package"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Package"/> carrying the same identifier and property values
-        /// </returns>
-        public Package Clone()
-        {
-            return new Package
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                filterCondition = [.. this.filterCondition],
-                importedMembership = [.. this.importedMembership],
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                isLibraryElement = this.isLibraryElement,
-                member = [.. this.member],
-                membership = [.. this.membership],
-                name = this.name,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                ownedImport = [.. this.ownedImport],
-                ownedMember = [.. this.ownedMember],
-                ownedMembership = [.. this.ownedMembership],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                owner = this.owner,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelationship = this.OwningRelationship,
-                qualifiedName = this.qualifiedName,
-                shortName = this.shortName,
-                textualRepresentation = [.. this.textualRepresentation],
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Package"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Package"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 

@@ -360,54 +360,6 @@ namespace SysML2.NET.Core.DTO.Systems.Ports
         [Implements(implementation: "IFeatureTyping.TypedFeature")]
         public Guid TypedFeature { get; set; }
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="ConjugatedPortTyping"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="ConjugatedPortTyping"/> carrying the same identifier and property values
-        /// </returns>
-        public ConjugatedPortTyping Clone()
-        {
-            return new ConjugatedPortTyping
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                ConjugatedPortDefinition = this.ConjugatedPortDefinition,
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                IsImplied = this.IsImplied,
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                isLibraryElement = this.isLibraryElement,
-                name = this.name,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                OwnedRelatedElement = [.. this.OwnedRelatedElement],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                owner = this.owner,
-                owningFeature = this.owningFeature,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelatedElement = this.OwningRelatedElement,
-                OwningRelationship = this.OwningRelationship,
-                portDefinition = this.portDefinition,
-                qualifiedName = this.qualifiedName,
-                relatedElement = [.. this.relatedElement],
-                shortName = this.shortName,
-                textualRepresentation = [.. this.textualRepresentation],
-                TypedFeature = this.TypedFeature,
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="ConjugatedPortTyping"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="ConjugatedPortTyping"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 

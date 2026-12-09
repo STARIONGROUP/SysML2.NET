@@ -283,52 +283,6 @@ namespace SysML2.NET.Core.DTO.Core.Types
         [Implements(implementation: "IDifferencing.TypeDifferenced")]
         public Guid typeDifferenced { get; internal set; }
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Differencing"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Differencing"/> carrying the same identifier and property values
-        /// </returns>
-        public Differencing Clone()
-        {
-            return new Differencing
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                DifferencingType = this.DifferencingType,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                IsImplied = this.IsImplied,
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                isLibraryElement = this.isLibraryElement,
-                name = this.name,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                OwnedRelatedElement = [.. this.OwnedRelatedElement],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                owner = this.owner,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelatedElement = this.OwningRelatedElement,
-                OwningRelationship = this.OwningRelationship,
-                qualifiedName = this.qualifiedName,
-                relatedElement = [.. this.relatedElement],
-                shortName = this.shortName,
-                textualRepresentation = [.. this.textualRepresentation],
-                typeDifferenced = this.typeDifferenced,
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Differencing"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Differencing"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 

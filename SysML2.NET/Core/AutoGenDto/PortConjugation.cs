@@ -321,53 +321,6 @@ namespace SysML2.NET.Core.DTO.Systems.Ports
         [Implements(implementation: "IElement.TextualRepresentation")]
         public List<Guid> textualRepresentation { get; internal set; } = [];
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="PortConjugation"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="PortConjugation"/> carrying the same identifier and property values
-        /// </returns>
-        public PortConjugation Clone()
-        {
-            return new PortConjugation
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                conjugatedPortDefinition = this.conjugatedPortDefinition,
-                ConjugatedType = this.ConjugatedType,
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                IsImplied = this.IsImplied,
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                isLibraryElement = this.isLibraryElement,
-                name = this.name,
-                OriginalPortDefinition = this.OriginalPortDefinition,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                OwnedRelatedElement = [.. this.OwnedRelatedElement],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                owner = this.owner,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelatedElement = this.OwningRelatedElement,
-                OwningRelationship = this.OwningRelationship,
-                qualifiedName = this.qualifiedName,
-                relatedElement = [.. this.relatedElement],
-                shortName = this.shortName,
-                textualRepresentation = [.. this.textualRepresentation],
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="PortConjugation"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="PortConjugation"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 

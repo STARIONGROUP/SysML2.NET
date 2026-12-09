@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------------------------------------
-// <copyright file="ElementCloneTestFixture.cs" company="Starion Group S.A.">
+// <copyright file="ElementCloneExtensionsTestFixture.cs" company="Starion Group S.A.">
 //
 //   Copyright (C) 2022-2026 Starion Group S.A.
 //   SPDX-License-Identifier: Apache-2.0
@@ -7,7 +7,7 @@
 // </copyright>
 // ------------------------------------------------------------------------------------------------
 
-namespace SysML2.NET.Tests.Core.DTO
+namespace SysML2.NET.Extensions.Tests.Core.DTO
 {
     using System;
     using System.Collections;
@@ -18,9 +18,10 @@ namespace SysML2.NET.Tests.Core.DTO
     using NUnit.Framework;
 
     using SysML2.NET.Core.DTO.Root.Elements;
+    using SysML2.NET.Extensions.Core.DTO;
 
     [TestFixture]
-    public class ElementCloneTestFixture
+    public class ElementCloneExtensionsTestFixture
     {
         private static IEnumerable<Type> ConcreteElementTypes =>
             typeof(IElement).Assembly.GetTypes()
@@ -31,6 +32,8 @@ namespace SysML2.NET.Tests.Core.DTO
         [TestCaseSource(nameof(ConcreteElementTypes))]
         public void VerifyClone(Type elementType)
         {
+            Assert.That(() => ((IElement)null).Clone(), Throws.TypeOf<ArgumentNullException>());
+
             var original = (IElement)Activator.CreateInstance(elementType);
 
             var storedProperties = elementType.GetProperties(BindingFlags.Public | BindingFlags.Instance)
@@ -44,10 +47,13 @@ namespace SysML2.NET.Tests.Core.DTO
 
             var clone = original.Clone();
 
-            Assert.That(clone, Is.TypeOf(elementType).And.Not.SameAs(original));
-
             using (Assert.EnterMultipleScope())
             {
+                Assert.That(clone, Is.TypeOf(elementType).And.Not.SameAs(original));
+                Assert.That(original.Original, Is.Null);
+                Assert.That(clone.Original, Is.SameAs(original));
+                Assert.That(clone.Clone().Original, Is.SameAs(original));
+
                 foreach (var property in storedProperties)
                 {
                     var originalValue = property.GetValue(original);
@@ -59,6 +65,23 @@ namespace SysML2.NET.Tests.Core.DTO
                     {
                         Assert.That(clonedValue, Is.Not.SameAs(originalValue), property.Name);
                     }
+                }
+            }
+
+            var collectionProperties = storedProperties.Where(property => typeof(IList).IsAssignableFrom(property.PropertyType)).ToList();
+
+            foreach (var property in collectionProperties)
+            {
+                property.SetValue(original, null);
+            }
+
+            clone = original.Clone();
+
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var property in collectionProperties)
+                {
+                    Assert.That(property.GetValue(clone), Is.Empty, property.Name);
                 }
             }
         }

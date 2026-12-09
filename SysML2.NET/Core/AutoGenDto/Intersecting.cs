@@ -283,52 +283,6 @@ namespace SysML2.NET.Core.DTO.Core.Types
         [Implements(implementation: "IIntersecting.TypeIntersected")]
         public Guid typeIntersected { get; internal set; }
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Intersecting"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Intersecting"/> carrying the same identifier and property values
-        /// </returns>
-        public Intersecting Clone()
-        {
-            return new Intersecting
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                IntersectingType = this.IntersectingType,
-                IsImplied = this.IsImplied,
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                isLibraryElement = this.isLibraryElement,
-                name = this.name,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                OwnedRelatedElement = [.. this.OwnedRelatedElement],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                owner = this.owner,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelatedElement = this.OwningRelatedElement,
-                OwningRelationship = this.OwningRelationship,
-                qualifiedName = this.qualifiedName,
-                relatedElement = [.. this.relatedElement],
-                shortName = this.shortName,
-                textualRepresentation = [.. this.textualRepresentation],
-                typeIntersected = this.typeIntersected,
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Intersecting"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Intersecting"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 

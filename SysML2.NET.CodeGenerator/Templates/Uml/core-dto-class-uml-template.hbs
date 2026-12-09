@@ -42,37 +42,8 @@ namespace SysML2.NET.Core.DTO.{{ #NamedElement.WriteFullyQualifiedNameSpace this
         {{ #Property.WriteRedefinedByPropertyAttribute property ../ }}
         {{ #Decorator.WriteImplementsAttribute property }}
         {{ #Property.WriteForDTOClass property ../ }}
-
+            
         {{/each}}
-
-        /// <summary>
-        /// Creates a copy of this <see cref="{{this.Name}}"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="{{this.Name}}"/> carrying the same identifier and property values
-        /// </returns>
-        public {{this.Name}} Clone()
-        {
-            return new {{this.Name}}
-            {
-                Id = this.Id,
-                {{ #each (Class.QuerySerializedProperties this "Stored" "Derived") as | property | }}
-                {{ #if (Property.QueryIsEnumerable property) }}
-                {{ #Property.WritePropertyName property }} = [.. this.{{ #Property.WritePropertyName property }}],
-                {{ else }}
-                {{ #Property.WritePropertyName property }} = this.{{ #Property.WritePropertyName property }},
-                {{ /if }}
-                {{/each}}
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="{{this.Name}}"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="{{this.Name}}"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 

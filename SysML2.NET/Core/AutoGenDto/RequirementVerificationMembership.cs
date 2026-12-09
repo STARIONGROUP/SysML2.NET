@@ -455,58 +455,6 @@ namespace SysML2.NET.Core.DTO.Systems.VerificationCases
         [Implements(implementation: "IMembership.Visibility")]
         public VisibilityKind Visibility { get; set; } = VisibilityKind.Public;
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="RequirementVerificationMembership"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="RequirementVerificationMembership"/> carrying the same identifier and property values
-        /// </returns>
-        public RequirementVerificationMembership Clone()
-        {
-            return new RequirementVerificationMembership
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                IsImplied = this.IsImplied,
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                isLibraryElement = this.isLibraryElement,
-                Kind = this.Kind,
-                name = this.name,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                ownedMemberElementId = this.ownedMemberElementId,
-                ownedMemberName = this.ownedMemberName,
-                ownedMemberShortName = this.ownedMemberShortName,
-                OwnedRelatedElement = [.. this.OwnedRelatedElement],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                ownedRequirement = this.ownedRequirement,
-                owner = this.owner,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelatedElement = this.OwningRelatedElement,
-                OwningRelationship = this.OwningRelationship,
-                owningType = this.owningType,
-                qualifiedName = this.qualifiedName,
-                relatedElement = [.. this.relatedElement],
-                shortName = this.shortName,
-                textualRepresentation = [.. this.textualRepresentation],
-                verifiedRequirement = this.verifiedRequirement,
-                Visibility = this.Visibility,
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="RequirementVerificationMembership"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="RequirementVerificationMembership"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 

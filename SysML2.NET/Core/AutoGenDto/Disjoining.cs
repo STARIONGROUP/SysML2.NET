@@ -295,53 +295,6 @@ namespace SysML2.NET.Core.DTO.Core.Types
         [Implements(implementation: "IDisjoining.TypeDisjoined")]
         public Guid TypeDisjoined { get; set; }
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Disjoining"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Disjoining"/> carrying the same identifier and property values
-        /// </returns>
-        public Disjoining Clone()
-        {
-            return new Disjoining
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                DisjoiningType = this.DisjoiningType,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                IsImplied = this.IsImplied,
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                isLibraryElement = this.isLibraryElement,
-                name = this.name,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                OwnedRelatedElement = [.. this.OwnedRelatedElement],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                owner = this.owner,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelatedElement = this.OwningRelatedElement,
-                OwningRelationship = this.OwningRelationship,
-                owningType = this.owningType,
-                qualifiedName = this.qualifiedName,
-                relatedElement = [.. this.relatedElement],
-                shortName = this.shortName,
-                textualRepresentation = [.. this.textualRepresentation],
-                TypeDisjoined = this.TypeDisjoined,
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Disjoining"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Disjoining"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 

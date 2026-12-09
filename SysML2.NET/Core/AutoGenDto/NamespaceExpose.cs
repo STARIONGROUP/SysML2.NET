@@ -345,56 +345,6 @@ namespace SysML2.NET.Core.DTO.Systems.Views
             }
         }
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="NamespaceExpose"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="NamespaceExpose"/> carrying the same identifier and property values
-        /// </returns>
-        public NamespaceExpose Clone()
-        {
-            return new NamespaceExpose
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                importedElement = this.importedElement,
-                ImportedNamespace = this.ImportedNamespace,
-                importOwningNamespace = this.importOwningNamespace,
-                IsImplied = this.IsImplied,
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                IsImportAll = this.IsImportAll,
-                isLibraryElement = this.isLibraryElement,
-                IsRecursive = this.IsRecursive,
-                name = this.name,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                OwnedRelatedElement = [.. this.OwnedRelatedElement],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                owner = this.owner,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelatedElement = this.OwningRelatedElement,
-                OwningRelationship = this.OwningRelationship,
-                qualifiedName = this.qualifiedName,
-                relatedElement = [.. this.relatedElement],
-                shortName = this.shortName,
-                textualRepresentation = [.. this.textualRepresentation],
-                Visibility = this.Visibility,
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="NamespaceExpose"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="NamespaceExpose"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 
