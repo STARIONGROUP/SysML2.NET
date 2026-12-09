@@ -5,7 +5,7 @@
     <PropertyGroup>
         <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
         <LangVersion>14.0</LangVersion>
-        <Version>0.28.0</Version>
+        <Version>0.29.0</Version>
         <Description>A .NET implementation of the OMG SysML v2 specification.</Description>
         <PackageId>SysML2.NET</PackageId>
         <Company>Starion Group S.A.</Company>
@@ -16,11 +16,7 @@
         <Authors>Sam Gerené</Authors>
         <RequireLicenseAcceptance>true</RequireLicenseAcceptance>
         <PackageReleaseNotes>
-            [Add] AssignNewId gives a new element DTO or POCO a time-ordered version 7 UUID as both Id and ElementId, gives a data version a random version 4 UUID, and throws when the subject is already identified (#469)
-            [Add] IOptionallyIdentified marks the PSM requests whose schema declares an optional identifier, such as ProjectUsageRequest, ExternalDataRequest and ExternalRelationshipRequest, and AssignNewId gives them a version 7 UUID (#469)
-            [Add] PreferenceHeaders names the RFC 7240 Prefer and Preference-Applied headers and the include-derived preference (#429)
-            [Update] CommitRequest.ToPim gives the commit a version 7 UUID and each data version a random version 4 UUID (#469)
-            [Update] SysML2.NET depends on the new SysML2.NET.Identifiers package, which mints version 7 UUIDs on every target framework (#469)
+            [Update] Version 0.29.0 - no functional change
         </PackageReleaseNotes>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <GenerateSBOM>true</GenerateSBOM>

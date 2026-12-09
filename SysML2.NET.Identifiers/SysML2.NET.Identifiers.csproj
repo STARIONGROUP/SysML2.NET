@@ -5,7 +5,7 @@
     <PropertyGroup>
         <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
         <LangVersion>14.0</LangVersion>
-        <Version>0.28.0</Version>
+        <Version>0.29.0</Version>
         <Description>Mints the time-ordered UUID version 7 identifiers given to new SysML v2 data, without dependencies.</Description>
         <PackageId>SysML2.NET.Identifiers</PackageId>
         <Company>Starion Group S.A.</Company>
@@ -16,7 +16,7 @@
         <Authors>Sam Gerené</Authors>
         <RequireLicenseAcceptance>true</RequireLicenseAcceptance>
         <PackageReleaseNotes>
-            [Add] Identifier.NewId mints a time-ordered version 7 UUID (RFC 9562), natively on net10.0 and by an equivalent implementation on netstandard2.1 (#469)
+            [Update] Version 0.29.0 - no functional change
         </PackageReleaseNotes>
         <Nullable>disable</Nullable>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
