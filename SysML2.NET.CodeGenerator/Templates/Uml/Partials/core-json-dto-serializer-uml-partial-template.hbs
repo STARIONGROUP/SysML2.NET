@@ -49,22 +49,36 @@
                                 }
                             {{/if}}
                         {{ else if (Property.QueryIsScalar property)}}
-                            writer.WritePropertyName("{{ String.LowerCaseFirstLetter property.Name }}"u8);
                             {{#if (Property.QueryIsReferenceProperty property)}}
-                                writer.WriteStartObject();
-                                writer.WritePropertyName("@id"u8);
-                                writer.WriteStringValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
-                                writer.WriteEndObject();
-                            {{else if (Property.QueryIsBool property )}}
-                                writer.WriteBooleanValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
-                            {{else if (Property.QueryIsString property )}}
-                                writer.WriteStringValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
-                            {{else if (Property.QueryIsEnum property )}}
-                                writer.WriteStringValue(i{{classContext.Name}}.{{Property.WritePropertyName property}}.ToString().ToLower());
-                            {{else if (Property.QueryIsNumeric property )}}
-                                writer.WriteNumberValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
+                                {{#if (Property.IsDerivedSerialization property classContext)}}
+                                    if (i{{classContext.Name}}.{{Property.WritePropertyName property}} != Guid.Empty)
+                                    {
+                                        writer.WritePropertyName("{{ String.LowerCaseFirstLetter property.Name }}"u8);
+                                        writer.WriteStartObject();
+                                        writer.WritePropertyName("@id"u8);
+                                        writer.WriteStringValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
+                                        writer.WriteEndObject();
+                                    }
+                                {{else}}
+                                    writer.WritePropertyName("{{ String.LowerCaseFirstLetter property.Name }}"u8);
+                                    writer.WriteStartObject();
+                                    writer.WritePropertyName("@id"u8);
+                                    writer.WriteStringValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
+                                    writer.WriteEndObject();
+                                {{/if}}
                             {{else}}
-                                writer.WriteStringValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
+                                writer.WritePropertyName("{{ String.LowerCaseFirstLetter property.Name }}"u8);
+                                {{#if (Property.QueryIsBool property )}}
+                                    writer.WriteBooleanValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
+                                {{else if (Property.QueryIsString property )}}
+                                    writer.WriteStringValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
+                                {{else if (Property.QueryIsEnum property )}}
+                                    writer.WriteStringValue(i{{classContext.Name}}.{{Property.WritePropertyName property}}.ToString().ToLower());
+                                {{else if (Property.QueryIsNumeric property )}}
+                                    writer.WriteNumberValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
+                                {{else}}
+                                    writer.WriteStringValue(i{{classContext.Name}}.{{Property.WritePropertyName property}});
+                                {{/if}}
                             {{/if}}
                         {{/if}}
 

@@ -119,11 +119,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("isLibraryElement"u8);
             writer.WriteBooleanValue(iSubjectMembership.isLibraryElement);
 
-            writer.WritePropertyName("memberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSubjectMembership.MemberElement);
-            writer.WriteEndObject();
+            if (iSubjectMembership.MemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("memberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSubjectMembership.MemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberElementId"u8);
             writer.WriteStringValue(iSubjectMembership.memberElementId);
@@ -131,11 +134,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("memberName"u8);
             writer.WriteStringValue(iSubjectMembership.MemberName);
 
-            writer.WritePropertyName("membershipOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSubjectMembership.membershipOwningNamespace);
-            writer.WriteEndObject();
+            if (iSubjectMembership.membershipOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("membershipOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSubjectMembership.membershipOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberShortName"u8);
             writer.WriteStringValue(iSubjectMembership.MemberShortName);
@@ -167,29 +173,38 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedMemberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSubjectMembership.ownedMemberElement);
-            writer.WriteEndObject();
+            if (iSubjectMembership.ownedMemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSubjectMembership.ownedMemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberElementId"u8);
             writer.WriteStringValue(iSubjectMembership.ownedMemberElementId);
 
-            writer.WritePropertyName("ownedMemberFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSubjectMembership.ownedMemberFeature);
-            writer.WriteEndObject();
+            if (iSubjectMembership.ownedMemberFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSubjectMembership.ownedMemberFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberName"u8);
             writer.WriteStringValue(iSubjectMembership.ownedMemberName);
 
-            writer.WritePropertyName("ownedMemberParameter"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSubjectMembership.ownedMemberParameter);
-            writer.WriteEndObject();
+            if (iSubjectMembership.ownedMemberParameter != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberParameter"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSubjectMembership.ownedMemberParameter);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberShortName"u8);
             writer.WriteStringValue(iSubjectMembership.ownedMemberShortName);
@@ -218,11 +233,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedSubjectParameter"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSubjectMembership.ownedSubjectParameter);
-            writer.WriteEndObject();
+            if (iSubjectMembership.ownedSubjectParameter != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedSubjectParameter"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSubjectMembership.ownedSubjectParameter);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("owner"u8);
 
@@ -294,11 +312,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("owningType"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSubjectMembership.owningType);
-            writer.WriteEndObject();
+            if (iSubjectMembership.owningType != Guid.Empty)
+            {
+                writer.WritePropertyName("owningType"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSubjectMembership.owningType);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iSubjectMembership.qualifiedName);

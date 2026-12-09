@@ -982,11 +982,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iUseCaseDefinition.qualifiedName);
 
-            writer.WritePropertyName("result"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iUseCaseDefinition.result);
-            writer.WriteEndObject();
+            if (iUseCaseDefinition.result != Guid.Empty)
+            {
+                writer.WritePropertyName("result"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iUseCaseDefinition.result);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iUseCaseDefinition.shortName);
@@ -1003,11 +1006,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("subjectParameter"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iUseCaseDefinition.subjectParameter);
-            writer.WriteEndObject();
+            if (iUseCaseDefinition.subjectParameter != Guid.Empty)
+            {
+                writer.WritePropertyName("subjectParameter"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iUseCaseDefinition.subjectParameter);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("textualRepresentation"u8);
 

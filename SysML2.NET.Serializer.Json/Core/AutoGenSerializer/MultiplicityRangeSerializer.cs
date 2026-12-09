@@ -233,11 +233,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iMultiplicityRange.featureTarget);
-            writer.WriteEndObject();
+            if (iMultiplicityRange.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iMultiplicityRange.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -825,11 +828,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("upperBound"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iMultiplicityRange.upperBound);
-            writer.WriteEndObject();
+            if (iMultiplicityRange.upperBound != Guid.Empty)
+            {
+                writer.WritePropertyName("upperBound"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iMultiplicityRange.upperBound);
+                writer.WriteEndObject();
+            }
 
         }
 

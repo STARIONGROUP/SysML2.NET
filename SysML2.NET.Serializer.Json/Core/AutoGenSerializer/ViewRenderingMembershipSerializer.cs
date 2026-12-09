@@ -119,11 +119,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("isLibraryElement"u8);
             writer.WriteBooleanValue(iViewRenderingMembership.isLibraryElement);
 
-            writer.WritePropertyName("memberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iViewRenderingMembership.MemberElement);
-            writer.WriteEndObject();
+            if (iViewRenderingMembership.MemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("memberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iViewRenderingMembership.MemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberElementId"u8);
             writer.WriteStringValue(iViewRenderingMembership.memberElementId);
@@ -131,11 +134,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("memberName"u8);
             writer.WriteStringValue(iViewRenderingMembership.MemberName);
 
-            writer.WritePropertyName("membershipOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iViewRenderingMembership.membershipOwningNamespace);
-            writer.WriteEndObject();
+            if (iViewRenderingMembership.membershipOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("membershipOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iViewRenderingMembership.membershipOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberShortName"u8);
             writer.WriteStringValue(iViewRenderingMembership.MemberShortName);
@@ -167,20 +173,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedMemberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iViewRenderingMembership.ownedMemberElement);
-            writer.WriteEndObject();
+            if (iViewRenderingMembership.ownedMemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iViewRenderingMembership.ownedMemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberElementId"u8);
             writer.WriteStringValue(iViewRenderingMembership.ownedMemberElementId);
 
-            writer.WritePropertyName("ownedMemberFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iViewRenderingMembership.ownedMemberFeature);
-            writer.WriteEndObject();
+            if (iViewRenderingMembership.ownedMemberFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iViewRenderingMembership.ownedMemberFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberName"u8);
             writer.WriteStringValue(iViewRenderingMembership.ownedMemberName);
@@ -212,11 +224,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedRendering"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iViewRenderingMembership.ownedRendering);
-            writer.WriteEndObject();
+            if (iViewRenderingMembership.ownedRendering != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedRendering"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iViewRenderingMembership.ownedRendering);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("owner"u8);
 
@@ -288,20 +303,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("owningType"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iViewRenderingMembership.owningType);
-            writer.WriteEndObject();
+            if (iViewRenderingMembership.owningType != Guid.Empty)
+            {
+                writer.WritePropertyName("owningType"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iViewRenderingMembership.owningType);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iViewRenderingMembership.qualifiedName);
 
-            writer.WritePropertyName("referencedRendering"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iViewRenderingMembership.referencedRendering);
-            writer.WriteEndObject();
+            if (iViewRenderingMembership.referencedRendering != Guid.Empty)
+            {
+                writer.WritePropertyName("referencedRendering"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iViewRenderingMembership.referencedRendering);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("relatedElement"u8);
 

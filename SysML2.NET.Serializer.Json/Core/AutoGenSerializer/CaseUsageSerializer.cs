@@ -309,11 +309,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iCaseUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iCaseUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iCaseUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -1292,20 +1295,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iCaseUsage.qualifiedName);
 
-            writer.WritePropertyName("result"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iCaseUsage.result);
-            writer.WriteEndObject();
+            if (iCaseUsage.result != Guid.Empty)
+            {
+                writer.WritePropertyName("result"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iCaseUsage.result);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iCaseUsage.shortName);
 
-            writer.WritePropertyName("subjectParameter"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iCaseUsage.subjectParameter);
-            writer.WriteEndObject();
+            if (iCaseUsage.subjectParameter != Guid.Empty)
+            {
+                writer.WritePropertyName("subjectParameter"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iCaseUsage.subjectParameter);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("textualRepresentation"u8);
 

@@ -233,11 +233,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iMetadataAccessExpression.featureTarget);
-            writer.WriteEndObject();
+            if (iMetadataAccessExpression.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iMetadataAccessExpression.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -801,17 +804,23 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iMetadataAccessExpression.qualifiedName);
 
-            writer.WritePropertyName("referencedElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iMetadataAccessExpression.referencedElement);
-            writer.WriteEndObject();
+            if (iMetadataAccessExpression.referencedElement != Guid.Empty)
+            {
+                writer.WritePropertyName("referencedElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iMetadataAccessExpression.referencedElement);
+                writer.WriteEndObject();
+            }
 
-            writer.WritePropertyName("result"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iMetadataAccessExpression.result);
-            writer.WriteEndObject();
+            if (iMetadataAccessExpression.result != Guid.Empty)
+            {
+                writer.WritePropertyName("result"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iMetadataAccessExpression.result);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iMetadataAccessExpression.shortName);

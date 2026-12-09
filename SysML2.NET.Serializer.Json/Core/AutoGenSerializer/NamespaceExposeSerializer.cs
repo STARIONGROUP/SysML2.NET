@@ -110,11 +110,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("elementId"u8);
             writer.WriteStringValue(iNamespaceExpose.ElementId);
 
-            writer.WritePropertyName("importedElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iNamespaceExpose.importedElement);
-            writer.WriteEndObject();
+            if (iNamespaceExpose.importedElement != Guid.Empty)
+            {
+                writer.WritePropertyName("importedElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iNamespaceExpose.importedElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("importedNamespace"u8);
             writer.WriteStartObject();
@@ -122,11 +125,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WriteStringValue(iNamespaceExpose.ImportedNamespace);
             writer.WriteEndObject();
 
-            writer.WritePropertyName("importOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iNamespaceExpose.importOwningNamespace);
-            writer.WriteEndObject();
+            if (iNamespaceExpose.importOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("importOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iNamespaceExpose.importOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("isImplied"u8);
             writer.WriteBooleanValue(iNamespaceExpose.IsImplied);

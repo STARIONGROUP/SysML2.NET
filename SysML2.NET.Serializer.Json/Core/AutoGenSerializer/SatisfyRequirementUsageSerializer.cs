@@ -101,11 +101,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("assertedConstraint"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSatisfyRequirementUsage.assertedConstraint);
-            writer.WriteEndObject();
+            if (iSatisfyRequirementUsage.assertedConstraint != Guid.Empty)
+            {
+                writer.WritePropertyName("assertedConstraint"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSatisfyRequirementUsage.assertedConstraint);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("assumedConstraint"u8);
 
@@ -301,11 +304,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSatisfyRequirementUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iSatisfyRequirementUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSatisfyRequirementUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -1328,23 +1334,32 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("result"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSatisfyRequirementUsage.result);
-            writer.WriteEndObject();
+            if (iSatisfyRequirementUsage.result != Guid.Empty)
+            {
+                writer.WritePropertyName("result"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSatisfyRequirementUsage.result);
+                writer.WriteEndObject();
+            }
 
-            writer.WritePropertyName("satisfiedRequirement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSatisfyRequirementUsage.satisfiedRequirement);
-            writer.WriteEndObject();
+            if (iSatisfyRequirementUsage.satisfiedRequirement != Guid.Empty)
+            {
+                writer.WritePropertyName("satisfiedRequirement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSatisfyRequirementUsage.satisfiedRequirement);
+                writer.WriteEndObject();
+            }
 
-            writer.WritePropertyName("satisfyingFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSatisfyRequirementUsage.satisfyingFeature);
-            writer.WriteEndObject();
+            if (iSatisfyRequirementUsage.satisfyingFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("satisfyingFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSatisfyRequirementUsage.satisfyingFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iSatisfyRequirementUsage.shortName);
@@ -1361,11 +1376,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("subjectParameter"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iSatisfyRequirementUsage.subjectParameter);
-            writer.WriteEndObject();
+            if (iSatisfyRequirementUsage.subjectParameter != Guid.Empty)
+            {
+                writer.WritePropertyName("subjectParameter"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iSatisfyRequirementUsage.subjectParameter);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("text"u8);
 

@@ -245,11 +245,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureChainExpression.featureTarget);
-            writer.WriteEndObject();
+            if (iFeatureChainExpression.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureChainExpression.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -325,11 +328,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("instantiatedType"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureChainExpression.instantiatedType);
-            writer.WriteEndObject();
+            if (iFeatureChainExpression.instantiatedType != Guid.Empty)
+            {
+                writer.WritePropertyName("instantiatedType"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureChainExpression.instantiatedType);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("intersectingType"u8);
 
@@ -822,20 +828,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iFeatureChainExpression.qualifiedName);
 
-            writer.WritePropertyName("result"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureChainExpression.result);
-            writer.WriteEndObject();
+            if (iFeatureChainExpression.result != Guid.Empty)
+            {
+                writer.WritePropertyName("result"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureChainExpression.result);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iFeatureChainExpression.shortName);
 
-            writer.WritePropertyName("targetFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureChainExpression.targetFeature);
-            writer.WriteEndObject();
+            if (iFeatureChainExpression.targetFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("targetFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureChainExpression.targetFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("textualRepresentation"u8);
 

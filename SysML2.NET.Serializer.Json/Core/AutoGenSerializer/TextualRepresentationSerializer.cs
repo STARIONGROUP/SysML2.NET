@@ -270,11 +270,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iTextualRepresentation.qualifiedName);
 
-            writer.WritePropertyName("representedElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iTextualRepresentation.representedElement);
-            writer.WriteEndObject();
+            if (iTextualRepresentation.representedElement != Guid.Empty)
+            {
+                writer.WritePropertyName("representedElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iTextualRepresentation.representedElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iTextualRepresentation.shortName);

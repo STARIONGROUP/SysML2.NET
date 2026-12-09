@@ -110,11 +110,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("elementId"u8);
             writer.WriteStringValue(iFeatureValue.ElementId);
 
-            writer.WritePropertyName("featureWithValue"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureValue.featureWithValue);
-            writer.WriteEndObject();
+            if (iFeatureValue.featureWithValue != Guid.Empty)
+            {
+                writer.WritePropertyName("featureWithValue"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureValue.featureWithValue);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("isDefault"u8);
             writer.WriteBooleanValue(iFeatureValue.IsDefault);
@@ -131,11 +134,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("isLibraryElement"u8);
             writer.WriteBooleanValue(iFeatureValue.isLibraryElement);
 
-            writer.WritePropertyName("memberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureValue.MemberElement);
-            writer.WriteEndObject();
+            if (iFeatureValue.MemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("memberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureValue.MemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberElementId"u8);
             writer.WriteStringValue(iFeatureValue.memberElementId);
@@ -143,11 +149,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("memberName"u8);
             writer.WriteStringValue(iFeatureValue.MemberName);
 
-            writer.WritePropertyName("membershipOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureValue.membershipOwningNamespace);
-            writer.WriteEndObject();
+            if (iFeatureValue.membershipOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("membershipOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureValue.membershipOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberShortName"u8);
             writer.WriteStringValue(iFeatureValue.MemberShortName);
@@ -179,11 +188,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedMemberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureValue.ownedMemberElement);
-            writer.WriteEndObject();
+            if (iFeatureValue.ownedMemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureValue.ownedMemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberElementId"u8);
             writer.WriteStringValue(iFeatureValue.ownedMemberElementId);
@@ -342,11 +354,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("value"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFeatureValue.value);
-            writer.WriteEndObject();
+            if (iFeatureValue.value != Guid.Empty)
+            {
+                writer.WritePropertyName("value"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFeatureValue.value);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("visibility"u8);
             writer.WriteStringValue(iFeatureValue.Visibility.ToString().ToLower());

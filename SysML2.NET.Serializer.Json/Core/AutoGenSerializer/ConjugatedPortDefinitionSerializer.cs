@@ -318,11 +318,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("name"u8);
             writer.WriteStringValue(iConjugatedPortDefinition.name);
 
-            writer.WritePropertyName("originalPortDefinition"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iConjugatedPortDefinition.originalPortDefinition);
-            writer.WriteEndObject();
+            if (iConjugatedPortDefinition.originalPortDefinition != Guid.Empty)
+            {
+                writer.WritePropertyName("originalPortDefinition"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iConjugatedPortDefinition.originalPortDefinition);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("output"u8);
 
@@ -686,11 +689,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedPortConjugator"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iConjugatedPortDefinition.ownedPortConjugator);
-            writer.WriteEndObject();
+            if (iConjugatedPortDefinition.ownedPortConjugator != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedPortConjugator"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iConjugatedPortDefinition.ownedPortConjugator);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("ownedReference"u8);
 

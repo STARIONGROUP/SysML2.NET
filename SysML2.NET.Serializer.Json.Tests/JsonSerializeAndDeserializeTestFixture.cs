@@ -22,6 +22,7 @@ namespace SysML2.NET.Serializer.Json.Tests
     using SysML2.NET.Core.DTO.Core.Features;
     using SysML2.NET.Core.DTO.Core.Types;
     using SysML2.NET.Core.DTO.Kernel.Connectors;
+    using SysML2.NET.Core.DTO.Kernel.Expressions;
     using SysML2.NET.Core.DTO.Root.Elements;
     using SysML2.NET.Core.DTO.Root.Namespaces;
     using SysML2.NET.Core.DTO.Systems.Parts;
@@ -168,6 +169,42 @@ namespace SysML2.NET.Serializer.Json.Tests
             var membership = (IMembership)this.deSerializer.DeSerialize(stream, SerializationModeKind.JSON, SerializationTargetKind.CORE, true).Single();
 
             Assert.That(membership.MemberElement, Is.EqualTo(ownedMember));
+        }
+
+        [Test]
+        public void SerializeAndDeSerialize_WithDerivedReferenceWithoutValue_LeavesItOut()
+        {
+            var resolvedId = Guid.NewGuid();
+            var unresolvedId = Guid.NewGuid();
+            var instantiatedType = Guid.NewGuid();
+            var json = $$$"""
+                [{"@id": "{{{resolvedId}}}", "@type": "OperatorExpression", "instantiatedType": {"@id": "{{{instantiatedType}}}"}},
+                 {"@id": "{{{unresolvedId}}}", "@type": "OperatorExpression"}]
+                """;
+
+            using var sourceStream = new MemoryStream(Encoding.UTF8.GetBytes(json));
+            var elements = this.deSerializer.DeSerialize(sourceStream, SerializationModeKind.JSON, SerializationTargetKind.CORE, true).Cast<IData>().ToList();
+
+            using var targetStream = new MemoryStream();
+            this.serializer.Serialize(elements, SerializationModeKind.JSON, true, targetStream, new JsonWriterOptions());
+
+            using var document = JsonDocument.Parse(targetStream.ToArray());
+            var serialized = document.RootElement.EnumerateArray().ToDictionary(element => element.GetProperty("@id").GetGuid());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(serialized[resolvedId].GetProperty("instantiatedType").GetProperty("@id").GetGuid(), Is.EqualTo(instantiatedType));
+                Assert.That(serialized[unresolvedId].TryGetProperty("instantiatedType", out _), Is.False);
+                Assert.That(serialized[unresolvedId].TryGetProperty("operator", out _), Is.True);
+            }
+
+            var roundTripped = this.RoundTrip(elements, true);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(((IInstantiationExpression)roundTripped[resolvedId]).instantiatedType, Is.EqualTo(instantiatedType));
+                Assert.That(((IInstantiationExpression)roundTripped[unresolvedId]).instantiatedType, Is.EqualTo(Guid.Empty));
+            }
         }
 
         private Dictionary<Guid, IData> RoundTrip(IEnumerable<IData> elements, bool includeDerivedProperties)

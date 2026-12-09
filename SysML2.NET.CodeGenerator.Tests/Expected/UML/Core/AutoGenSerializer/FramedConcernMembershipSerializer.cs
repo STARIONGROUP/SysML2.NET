@@ -122,11 +122,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("kind"u8);
             writer.WriteStringValue(iFramedConcernMembership.Kind.ToString().ToLower());
 
-            writer.WritePropertyName("memberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFramedConcernMembership.MemberElement);
-            writer.WriteEndObject();
+            if (iFramedConcernMembership.MemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("memberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFramedConcernMembership.MemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberElementId"u8);
             writer.WriteStringValue(iFramedConcernMembership.memberElementId);
@@ -134,11 +137,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("memberName"u8);
             writer.WriteStringValue(iFramedConcernMembership.MemberName);
 
-            writer.WritePropertyName("membershipOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFramedConcernMembership.membershipOwningNamespace);
-            writer.WriteEndObject();
+            if (iFramedConcernMembership.membershipOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("membershipOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFramedConcernMembership.membershipOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("memberShortName"u8);
             writer.WriteStringValue(iFramedConcernMembership.MemberShortName);
@@ -158,17 +164,23 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedConcern"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFramedConcernMembership.ownedConcern);
-            writer.WriteEndObject();
+            if (iFramedConcernMembership.ownedConcern != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedConcern"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFramedConcernMembership.ownedConcern);
+                writer.WriteEndObject();
+            }
 
-            writer.WritePropertyName("ownedConstraint"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFramedConcernMembership.ownedConstraint);
-            writer.WriteEndObject();
+            if (iFramedConcernMembership.ownedConstraint != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedConstraint"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFramedConcernMembership.ownedConstraint);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("ownedElement"u8);
 
@@ -182,20 +194,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("ownedMemberElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFramedConcernMembership.ownedMemberElement);
-            writer.WriteEndObject();
+            if (iFramedConcernMembership.ownedMemberElement != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFramedConcernMembership.ownedMemberElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberElementId"u8);
             writer.WriteStringValue(iFramedConcernMembership.ownedMemberElementId);
 
-            writer.WritePropertyName("ownedMemberFeature"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFramedConcernMembership.ownedMemberFeature);
-            writer.WriteEndObject();
+            if (iFramedConcernMembership.ownedMemberFeature != Guid.Empty)
+            {
+                writer.WritePropertyName("ownedMemberFeature"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFramedConcernMembership.ownedMemberFeature);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("ownedMemberName"u8);
             writer.WriteStringValue(iFramedConcernMembership.ownedMemberName);
@@ -297,26 +315,35 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("owningType"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFramedConcernMembership.owningType);
-            writer.WriteEndObject();
+            if (iFramedConcernMembership.owningType != Guid.Empty)
+            {
+                writer.WritePropertyName("owningType"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFramedConcernMembership.owningType);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iFramedConcernMembership.qualifiedName);
 
-            writer.WritePropertyName("referencedConcern"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFramedConcernMembership.referencedConcern);
-            writer.WriteEndObject();
+            if (iFramedConcernMembership.referencedConcern != Guid.Empty)
+            {
+                writer.WritePropertyName("referencedConcern"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFramedConcernMembership.referencedConcern);
+                writer.WriteEndObject();
+            }
 
-            writer.WritePropertyName("referencedConstraint"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iFramedConcernMembership.referencedConstraint);
-            writer.WriteEndObject();
+            if (iFramedConcernMembership.referencedConstraint != Guid.Empty)
+            {
+                writer.WritePropertyName("referencedConstraint"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iFramedConcernMembership.referencedConstraint);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("relatedElement"u8);
 

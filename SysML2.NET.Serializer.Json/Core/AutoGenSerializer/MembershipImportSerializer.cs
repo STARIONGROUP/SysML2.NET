@@ -110,11 +110,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("elementId"u8);
             writer.WriteStringValue(iMembershipImport.ElementId);
 
-            writer.WritePropertyName("importedElement"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iMembershipImport.importedElement);
-            writer.WriteEndObject();
+            if (iMembershipImport.importedElement != Guid.Empty)
+            {
+                writer.WritePropertyName("importedElement"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iMembershipImport.importedElement);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("importedMembership"u8);
             writer.WriteStartObject();
@@ -122,11 +125,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WriteStringValue(iMembershipImport.ImportedMembership);
             writer.WriteEndObject();
 
-            writer.WritePropertyName("importOwningNamespace"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iMembershipImport.importOwningNamespace);
-            writer.WriteEndObject();
+            if (iMembershipImport.importOwningNamespace != Guid.Empty)
+            {
+                writer.WritePropertyName("importOwningNamespace"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iMembershipImport.importOwningNamespace);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("isImplied"u8);
             writer.WriteBooleanValue(iMembershipImport.IsImplied);

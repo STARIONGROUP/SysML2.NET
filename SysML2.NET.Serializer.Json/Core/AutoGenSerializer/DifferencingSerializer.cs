@@ -300,11 +300,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("typeDifferenced"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iDifferencing.typeDifferenced);
-            writer.WriteEndObject();
+            if (iDifferencing.typeDifferenced != Guid.Empty)
+            {
+                writer.WritePropertyName("typeDifferenced"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iDifferencing.typeDifferenced);
+                writer.WriteEndObject();
+            }
 
         }
 

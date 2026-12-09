@@ -113,11 +113,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("bodyAction"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iForLoopActionUsage.bodyAction);
-            writer.WriteEndObject();
+            if (iForLoopActionUsage.bodyAction != Guid.Empty)
+            {
+                writer.WritePropertyName("bodyAction"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iForLoopActionUsage.bodyAction);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("chainingFeature"u8);
 
@@ -275,11 +278,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iForLoopActionUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iForLoopActionUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iForLoopActionUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -415,11 +421,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("isVariation"u8);
             writer.WriteBooleanValue(iForLoopActionUsage.IsVariation);
 
-            writer.WritePropertyName("loopVariable"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iForLoopActionUsage.loopVariable);
-            writer.WriteEndObject();
+            if (iForLoopActionUsage.loopVariable != Guid.Empty)
+            {
+                writer.WritePropertyName("loopVariable"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iForLoopActionUsage.loopVariable);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("mayTimeVary"u8);
             writer.WriteBooleanValue(iForLoopActionUsage.mayTimeVary);
@@ -1233,11 +1242,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iForLoopActionUsage.qualifiedName);
 
-            writer.WritePropertyName("seqArgument"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iForLoopActionUsage.seqArgument);
-            writer.WriteEndObject();
+            if (iForLoopActionUsage.seqArgument != Guid.Empty)
+            {
+                writer.WritePropertyName("seqArgument"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iForLoopActionUsage.seqArgument);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iForLoopActionUsage.shortName);

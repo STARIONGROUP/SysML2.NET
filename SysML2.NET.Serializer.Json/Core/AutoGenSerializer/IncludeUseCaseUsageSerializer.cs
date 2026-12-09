@@ -285,11 +285,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("eventOccurrence"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIncludeUseCaseUsage.eventOccurrence);
-            writer.WriteEndObject();
+            if (iIncludeUseCaseUsage.eventOccurrence != Guid.Empty)
+            {
+                writer.WritePropertyName("eventOccurrence"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIncludeUseCaseUsage.eventOccurrence);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("feature"u8);
 
@@ -315,11 +318,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIncludeUseCaseUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iIncludeUseCaseUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIncludeUseCaseUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
@@ -1296,11 +1302,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("performedAction"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIncludeUseCaseUsage.performedAction);
-            writer.WriteEndObject();
+            if (iIncludeUseCaseUsage.performedAction != Guid.Empty)
+            {
+                writer.WritePropertyName("performedAction"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIncludeUseCaseUsage.performedAction);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("portionKind"u8);
 
@@ -1316,20 +1325,26 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
             writer.WritePropertyName("qualifiedName"u8);
             writer.WriteStringValue(iIncludeUseCaseUsage.qualifiedName);
 
-            writer.WritePropertyName("result"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIncludeUseCaseUsage.result);
-            writer.WriteEndObject();
+            if (iIncludeUseCaseUsage.result != Guid.Empty)
+            {
+                writer.WritePropertyName("result"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIncludeUseCaseUsage.result);
+                writer.WriteEndObject();
+            }
 
             writer.WritePropertyName("shortName"u8);
             writer.WriteStringValue(iIncludeUseCaseUsage.shortName);
 
-            writer.WritePropertyName("subjectParameter"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIncludeUseCaseUsage.subjectParameter);
-            writer.WriteEndObject();
+            if (iIncludeUseCaseUsage.subjectParameter != Guid.Empty)
+            {
+                writer.WritePropertyName("subjectParameter"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIncludeUseCaseUsage.subjectParameter);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("textualRepresentation"u8);
 
@@ -1393,11 +1408,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("useCaseIncluded"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iIncludeUseCaseUsage.useCaseIncluded);
-            writer.WriteEndObject();
+            if (iIncludeUseCaseUsage.useCaseIncluded != Guid.Empty)
+            {
+                writer.WritePropertyName("useCaseIncluded"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iIncludeUseCaseUsage.useCaseIncluded);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("variant"u8);
 

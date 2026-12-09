@@ -221,11 +221,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
                 writer.WriteNullValue();
             }
 
-            writer.WritePropertyName("eventOccurrence"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iEventOccurrenceUsage.eventOccurrence);
-            writer.WriteEndObject();
+            if (iEventOccurrenceUsage.eventOccurrence != Guid.Empty)
+            {
+                writer.WritePropertyName("eventOccurrence"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iEventOccurrenceUsage.eventOccurrence);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("feature"u8);
 
@@ -251,11 +254,14 @@ namespace SysML2.NET.Serializer.Json.Core.DTO
 
             writer.WriteEndArray();
 
-            writer.WritePropertyName("featureTarget"u8);
-            writer.WriteStartObject();
-            writer.WritePropertyName("@id"u8);
-            writer.WriteStringValue(iEventOccurrenceUsage.featureTarget);
-            writer.WriteEndObject();
+            if (iEventOccurrenceUsage.featureTarget != Guid.Empty)
+            {
+                writer.WritePropertyName("featureTarget"u8);
+                writer.WriteStartObject();
+                writer.WritePropertyName("@id"u8);
+                writer.WriteStringValue(iEventOccurrenceUsage.featureTarget);
+                writer.WriteEndObject();
+            }
 
             writer.WriteStartArray("featuringType"u8);
 
