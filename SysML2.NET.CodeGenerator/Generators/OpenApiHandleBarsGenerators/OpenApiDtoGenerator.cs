@@ -210,7 +210,7 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
         /// <returns>
         /// The generated interface, the type that replaces it, or <c>null</c> when the alternatives implement nothing
         /// </returns>
-        private static string QueryUnionInterfaceName(string unionName)
+        internal static string QueryUnionInterfaceName(string unionName)
         {
             return SuppressedUnionInterfaces.TryGetValue(unionName, out var replacementName)
                 ? replacementName

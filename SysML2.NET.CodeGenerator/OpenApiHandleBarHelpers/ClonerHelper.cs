@@ -10,6 +10,7 @@
 namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
 
     using HandlebarsDotNet;
@@ -17,12 +18,23 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
     using Microsoft.OpenApi;
 
     using SysML2.NET.CodeGenerator.Extensions;
+    using SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators;
 
     /// <summary>
-    /// A handlebars block helper that supports the generation of the data transfer object cloners
+    /// A handlebars block helper that supports the generation of the data transfer object clone extensions
     /// </summary>
     public static class ClonerHelper
     {
+        /// <summary>
+        /// The name of the variable that holds the data transfer object being cloned
+        /// </summary>
+        private const string SourceName = "dto";
+
+        /// <summary>
+        /// The names of the union alternatives that stand for a SysML v2 element, cloned by the Core DTO clone extensions
+        /// </summary>
+        private static readonly HashSet<string> ElementSchemaNames = new(["Element", "ElementRequest"], StringComparer.Ordinal);
+
         /// <summary>
         /// Registers the <see cref="ClonerHelper"/>
         /// </summary>
@@ -30,7 +42,7 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
         /// The <see cref="IHandlebars"/> context with which the helper needs to be registered
         /// </param>
         /// <param name="queryIsCloneable">
-        /// A function that returns whether a cloner is generated for the schema with the specified name
+        /// A function that returns whether a clone extension is generated for the schema with the specified name
         /// </param>
         public static void RegisterClonerHelper(this IHandlebars handlebars, Func<string, bool> queryIsCloneable)
         {
@@ -57,21 +69,90 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
             handlebars.RegisterHelper("Cloner.WriteInstanceName", (writer, _, arguments) =>
                 writer.WriteSafeString(HandleBarArguments.QueryInstanceName(arguments.QuerySchemaName(0))));
 
+            handlebars.RegisterHelper("Cloner.WriteFamilyInterfaceName", (writer, _, arguments) =>
+                writer.WriteSafeString(QueryFamilyInterfaceName(arguments.QuerySchemaName(0))));
+
             handlebars.RegisterHelper("Property.WriteName", (writer, _, arguments) =>
                 writer.WriteSafeString(OpenApiSchemaExtensions.QueryPropertyName(arguments.QuerySchemaName(0))));
 
-            handlebars.RegisterHelper("Property.QueryIsCollection", (_, arguments) =>
-                arguments.QueryPropertySchema().QueryIsCollection());
-
-            handlebars.RegisterHelper("Property.QueryIsPolymorphic", (_, arguments) =>
-                arguments.QueryPropertySchema().QueryIsPolymorphicReference());
-
-            handlebars.RegisterHelper("Property.QueryIsCloneable", (_, arguments) =>
+            handlebars.RegisterHelper("Property.WriteCloneExpression", (writer, _, arguments) =>
             {
                 var propertySchema = arguments.QueryPropertySchema();
+                var source = $"{SourceName}.{OpenApiSchemaExtensions.QueryPropertyName(arguments.QuerySchemaName(0))}";
 
-                return propertySchema.QueryIsCompositeReference() && queryIsCloneable(propertySchema.QueryTerminalReferenceName());
+                writer.WriteSafeString(propertySchema.QueryIsCollection()
+                    ? QueryCollectionCloneExpression(propertySchema, source, queryIsCloneable)
+                    : QueryValueCloneExpression(propertySchema, source, queryIsCloneable));
             });
+        }
+
+        /// <summary>
+        /// Queries the family interface that the data transfer object generated for a schema implements
+        /// </summary>
+        /// <param name="schemaName">The name of the schema.</param>
+        /// <returns><c>IRequest</c> for a request schema, otherwise <c>IResponse</c>.</returns>
+        private static string QueryFamilyInterfaceName(string schemaName)
+        {
+            return schemaName.EndsWith(OpenApiDtoGenerator.RequestSchemaNameSuffix, StringComparison.Ordinal) ? "IRequest" : "IResponse";
+        }
+
+        /// <summary>
+        /// Queries the expression that clones a collection property into a new collection
+        /// </summary>
+        /// <param name="propertySchema">The schema of the property.</param>
+        /// <param name="source">The expression that reads the property.</param>
+        /// <param name="queryIsCloneable">A function that returns whether a clone extension is generated for a schema.</param>
+        /// <returns>The clone expression.</returns>
+        private static string QueryCollectionCloneExpression(IOpenApiSchema propertySchema, string source, Func<string, bool> queryIsCloneable)
+        {
+            return propertySchema.QueryIsPolymorphicReference() || IsCloneableComposite(propertySchema, queryIsCloneable)
+                ? $"{source}?.Select(item => {QueryValueCloneExpression(propertySchema, "item", queryIsCloneable)}).ToList()"
+                : $"{source}?.ToList()";
+        }
+
+        /// <summary>
+        /// Queries the expression that clones a single-valued property
+        /// </summary>
+        /// <param name="propertySchema">The schema of the property.</param>
+        /// <param name="source">The expression that reads the value.</param>
+        /// <param name="queryIsCloneable">A function that returns whether a clone extension is generated for a schema.</param>
+        /// <returns>The clone expression; the value itself when the schema holds no inline data transfer object.</returns>
+        private static string QueryValueCloneExpression(IOpenApiSchema propertySchema, string source, Func<string, bool> queryIsCloneable)
+        {
+            if (propertySchema.QueryIsPolymorphicReference())
+            {
+                return QueryUnionCloneExpression(propertySchema.QueryTerminalReference(), source);
+            }
+
+            return IsCloneableComposite(propertySchema, queryIsCloneable) ? $"{source}?.Clone()" : source;
+        }
+
+        /// <summary>
+        /// Queries the expression that clones a value whose declared type is a union, through the clone of its family interface
+        /// </summary>
+        /// <param name="union">The reference to the union schema.</param>
+        /// <param name="source">The expression that reads the value.</param>
+        /// <returns>The clone expression.</returns>
+        private static string QueryUnionCloneExpression(OpenApiSchemaReference union, string source)
+        {
+            var unionName = union.Reference.Id;
+            var interfaceName = OpenApiDtoGenerator.QueryUnionInterfaceName(unionName);
+            var familyClone = $"({interfaceName})(({QueryFamilyInterfaceName(unionName)}){source})?.Clone()";
+
+            return union.QueryUnionAlternativeNames().Any(ElementSchemaNames.Contains)
+                ? $"{source} is SysML2.NET.Core.DTO.Root.Elements.IElement element ? element.Clone() : {familyClone}"
+                : familyClone;
+        }
+
+        /// <summary>
+        /// Queries whether the schema holds an inline data transfer object that a clone extension is generated for
+        /// </summary>
+        /// <param name="propertySchema">The schema of the property.</param>
+        /// <param name="queryIsCloneable">A function that returns whether a clone extension is generated for a schema.</param>
+        /// <returns>True when the value is cloned by its own clone extension.</returns>
+        private static bool IsCloneableComposite(IOpenApiSchema propertySchema, Func<string, bool> queryIsCloneable)
+        {
+            return propertySchema.QueryIsCompositeReference() && queryIsCloneable(propertySchema.QueryTerminalReferenceName());
         }
     }
 }
