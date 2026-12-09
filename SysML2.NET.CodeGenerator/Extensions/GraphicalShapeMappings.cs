@@ -398,6 +398,7 @@ namespace SysML2.NET.CodeGenerator.Extensions
             /// <param name="note">The reading chosen where the clause admits more than one, or the correction made to the image's text.</param>
             /// <param name="kind">The role the shape plays in a diagram, when the grammars do not supply it.</param>
             /// <param name="libraryFeature">The qualified name of the one standard-library feature the shape presents, if any.</param>
+             [JsonConstructor]
             public MappingRecord(string image, string metaclass = null, string composition = null, List<string> guards = null, string note = null,
                 GraphicalShapeKind? kind = null, string libraryFeature = null)
             {
