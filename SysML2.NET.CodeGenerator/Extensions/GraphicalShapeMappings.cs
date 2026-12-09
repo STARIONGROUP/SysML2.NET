@@ -38,12 +38,13 @@ namespace SysML2.NET.CodeGenerator.Extensions
     public sealed class GraphicalShapeMappings
     {
         /// <summary>
-        /// The options that read the mappings file, rejecting any property a mapping does not declare.
+        /// The options that read the mappings file, rejecting any property a mapping does not declare and any mapping without an image.
         /// </summary>
         private static readonly JsonSerializerOptions SerializerOptions = new()
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+            RespectRequiredConstructorParameters = true,
             Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
         };
 
@@ -310,7 +311,7 @@ namespace SysML2.NET.CodeGenerator.Extensions
                 type = property.Type;
             }
 
-            return condition.Kind switch
+            return property != null && condition.Kind switch
             {
                 GraphicalShapeConditionKind.IsEmpty or GraphicalShapeConditionKind.IsNotEmpty => property.Lower == 0,
                 GraphicalShapeConditionKind.HasAtMost => property.QueryIsEnumerable()
@@ -388,39 +389,61 @@ namespace SysML2.NET.CodeGenerator.Extensions
         private sealed class MappingRecord
         {
             /// <summary>
+            /// Initializes a new instance of the <see cref="MappingRecord" /> class.
+            /// </summary>
+            /// <param name="image">The image file name without its extension.</param>
+            /// <param name="metaclass">The metaclass whose elements the shape presents, when the grammars do not supply it.</param>
+            /// <param name="composition">The text and nested productions the image holds, when the grammars do not supply them.</param>
+            /// <param name="guards">The guards, each written as one condition or several joined by <c>or</c>.</param>
+            /// <param name="note">The reading chosen where the clause admits more than one, or the correction made to the image's text.</param>
+            /// <param name="kind">The role the shape plays in a diagram, when the grammars do not supply it.</param>
+            /// <param name="libraryFeature">The qualified name of the one standard-library feature the shape presents, if any.</param>
+            public MappingRecord(string image, string metaclass = null, string composition = null, List<string> guards = null, string note = null,
+                GraphicalShapeKind? kind = null, string libraryFeature = null)
+            {
+                this.Image = image;
+                this.Metaclass = metaclass;
+                this.Composition = composition;
+                this.Guards = guards;
+                this.Note = note;
+                this.Kind = kind;
+                this.LibraryFeature = libraryFeature;
+            }
+
+            /// <summary>
             /// Gets the image file name without its extension.
             /// </summary>
-            public required string Image { get; init; }
+            public string Image { get; }
 
             /// <summary>
             /// Gets the metaclass whose elements the shape presents, when the grammars do not supply it.
             /// </summary>
-            public string Metaclass { get; init; }
+            public string Metaclass { get; }
 
             /// <summary>
             /// Gets the text and nested productions the image holds, when the grammars do not supply them.
             /// </summary>
-            public string Composition { get; init; }
+            public string Composition { get; }
 
             /// <summary>
             /// Gets the guards, each written as one condition or several joined by <c>or</c>, such as <c>isReference = true</c>.
             /// </summary>
-            public List<string> Guards { get; init; }
+            public List<string> Guards { get; }
 
             /// <summary>
             /// Gets the reading chosen where the clause admits more than one, or the correction made to the image's text.
             /// </summary>
-            public string Note { get; init; }
+            public string Note { get; }
 
             /// <summary>
             /// Gets the role the shape plays in a diagram, when the grammars do not supply it.
             /// </summary>
-            public GraphicalShapeKind? Kind { get; init; }
+            public GraphicalShapeKind? Kind { get; }
 
             /// <summary>
             /// Gets the qualified name of the one standard-library feature the shape presents, if any.
             /// </summary>
-            public string LibraryFeature { get; init; }
+            public string LibraryFeature { get; }
         }
     }
 }
