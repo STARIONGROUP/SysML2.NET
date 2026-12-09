@@ -115,5 +115,78 @@ namespace SysML2.NET.CodeGenerator.Extensions
         {
             return umlClass.QueryAllGeneralClassifiers().Contains(potentialSuperClass);
         }
+
+        /// <param name="class">The subject <see cref="IClass" /></param>
+        extension(IClass @class)
+        {
+            /// <summary>
+            /// Queries whether the <paramref name="class" /> is <c>Relationship</c> or one of its subclasses
+            /// </summary>
+            /// <returns><c>true</c> when the <paramref name="class" /> is a relationship</returns>
+            public bool QueryIsRelationship()
+            {
+                return @class.Name == "Relationship" || @class.QueryAllGeneralClassifiers().Any(general => general.Name == "Relationship");
+            }
+
+            /// <summary>
+            /// Queries the element-valued properties that the DTO of the <paramref name="class" /> carries
+            /// </summary>
+            /// <returns>The <see cref="SerializedPropertyKind.Stored" /> and <see cref="SerializedPropertyKind.Derived" /> properties typed by a class, ordered by name</returns>
+            public IReadOnlyList<IProperty> QueryReferenceProperties()
+            {
+                return @class.QuerySerializedProperties(SerializedPropertyKind.Stored, SerializedPropertyKind.Derived)
+                    .Where(property => property.Type is IClass)
+                    .ToList();
+            }
+
+            /// <summary>
+            /// Queries the stored element-valued properties that are neither composite nor owner pointers
+            /// </summary>
+            /// <returns>The stored reference properties, ordered by name</returns>
+            public IReadOnlyList<IProperty> QueryStoredReferenceProperties()
+            {
+                return @class.QuerySerializedProperties(SerializedPropertyKind.Stored)
+                    .Where(property => property.Type is IClass && !property.QueryPropertyIsPartOfNonDerivedCompositeAggregation())
+                    .ToList();
+            }
+
+            /// <summary>
+            /// Queries the stored properties that point to the owner, the opposite of a non-derived composite property
+            /// </summary>
+            /// <returns>The owner properties, ordered by name</returns>
+            public IReadOnlyList<IProperty> QueryOwnerProperties()
+            {
+                return @class.QuerySerializedProperties(SerializedPropertyKind.Stored)
+                    .Where(property => property.Opposite is { IsComposite: true, IsDerived: false })
+                    .ToList();
+            }
+
+            /// <summary>
+            /// Queries the derived relationship ends of the <paramref name="class" /> that no stored property holds and that no other derived end subsets or redefines
+            /// </summary>
+            /// <returns>The derived end properties, ordered by name</returns>
+            public IReadOnlyList<IProperty> QueryDerivedRelationshipEnds()
+            {
+                var storedProperties = @class.QuerySerializedProperties(SerializedPropertyKind.Stored);
+                var allProperties = @class.QueryAllProperties();
+
+                var derivedEnds = @class.QuerySerializedProperties(SerializedPropertyKind.Derived)
+                    .Where(property => property.Type is IClass && property.QueryIsRelationshipEnd())
+                    .ToList();
+
+                return derivedEnds
+                    .Where(end => !end.QueryRedefinedAndSubsettedClosure().Any(derivedEnds.Contains) && !IsHeldByStoredProperties(end))
+                    .ToList();
+
+                bool ReachesStoredProperty(IProperty property) => property.QueryRedefinedAndSubsettedClosure().Any(storedProperties.Contains);
+
+                bool IsHeldByStoredProperties(IProperty end)
+                {
+                    var contributors = allProperties.Where(property => property.QueryRedefinedAndSubsettedClosure().Contains(end)).ToList();
+
+                    return ReachesStoredProperty(end) || (contributors.Count > 0 && contributors.TrueForAll(ReachesStoredProperty));
+                }
+            }
+        }
     }
 }
