@@ -257,52 +257,6 @@ namespace SysML2.NET.Core.DTO.Root.Namespaces
         [Implements(implementation: "IElement.TextualRepresentation")]
         public List<Guid> textualRepresentation { get; internal set; } = [];
 
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Namespace"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Namespace"/> carrying the same identifier and property values
-        /// </returns>
-        public Namespace Clone()
-        {
-            return new Namespace
-            {
-                Id = this.Id,
-                AliasIds = [.. this.AliasIds],
-                DeclaredName = this.DeclaredName,
-                DeclaredShortName = this.DeclaredShortName,
-                documentation = [.. this.documentation],
-                ElementId = this.ElementId,
-                importedMembership = [.. this.importedMembership],
-                IsImpliedIncluded = this.IsImpliedIncluded,
-                isLibraryElement = this.isLibraryElement,
-                member = [.. this.member],
-                membership = [.. this.membership],
-                name = this.name,
-                ownedAnnotation = [.. this.ownedAnnotation],
-                ownedElement = [.. this.ownedElement],
-                ownedImport = [.. this.ownedImport],
-                ownedMember = [.. this.ownedMember],
-                ownedMembership = [.. this.ownedMembership],
-                OwnedRelationship = [.. this.OwnedRelationship],
-                owner = this.owner,
-                owningMembership = this.owningMembership,
-                owningNamespace = this.owningNamespace,
-                OwningRelationship = this.OwningRelationship,
-                qualifiedName = this.qualifiedName,
-                shortName = this.shortName,
-                textualRepresentation = [.. this.textualRepresentation],
-            };
-        }
-
-        /// <summary>
-        /// Creates a copy of this <see cref="Namespace"/> that shares no collection with it
-        /// </summary>
-        /// <returns>
-        /// A new <see cref="Namespace"/> carrying the same identifier and property values
-        /// </returns>
-        object ICloneable.Clone() => this.Clone();
     }
 }
 
