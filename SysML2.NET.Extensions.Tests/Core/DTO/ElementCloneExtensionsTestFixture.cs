@@ -32,7 +32,7 @@ namespace SysML2.NET.Extensions.Tests.Core.DTO
         [TestCaseSource(nameof(ConcreteElementTypes))]
         public void VerifyClone(Type elementType)
         {
-            Assert.That(() => ((IElement)null).Clone(), Throws.TypeOf<ArgumentNullException>());
+            Assert.That(() => ElementCloneExtensions.Clone((IElement)null), Throws.TypeOf<ArgumentNullException>());
 
             var original = (IElement)Activator.CreateInstance(elementType);
 
@@ -45,14 +45,14 @@ namespace SysML2.NET.Extensions.Tests.Core.DTO
                 property.SetValue(original, CreateDistinctValue(property.PropertyType, property.GetValue(original)));
             }
 
-            var clone = original.Clone();
+            var clone = ElementCloneExtensions.Clone(original);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(clone, Is.TypeOf(elementType).And.Not.SameAs(original));
                 Assert.That(original.Original, Is.Null);
                 Assert.That(clone.Original, Is.SameAs(original));
-                Assert.That(clone.Clone().Original, Is.SameAs(original));
+                Assert.That(ElementCloneExtensions.Clone(original).Original, Is.SameAs(original));
 
                 foreach (var property in storedProperties)
                 {
@@ -75,7 +75,7 @@ namespace SysML2.NET.Extensions.Tests.Core.DTO
                 property.SetValue(original, null);
             }
 
-            clone = original.Clone();
+            clone = ElementCloneExtensions.Clone(original);
 
             using (Assert.EnterMultipleScope())
             {
