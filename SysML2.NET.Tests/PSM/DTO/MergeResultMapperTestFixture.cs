@@ -26,14 +26,32 @@ namespace SysML2.NET.Tests.PSM.DTO
         [Test]
         public void VerifyToPsm()
         {
+            var mergeCommit = new PIM.DTO.Commit
+            {
+                Id = Guid.NewGuid(),
+                Created = new DateTime(1976, 8, 20, 0, 0, 0, DateTimeKind.Utc),
+                OwningProject = Guid.NewGuid(),
+                PreviousCommits = [Guid.NewGuid()]
+            };
+
+            var firstIdentity = new PIM.DTO.DataIdentity { Id = Guid.NewGuid(), Name = "the first identity" };
+            var secondIdentity = new PIM.DTO.DataIdentity { Id = Guid.NewGuid(), Name = "the second identity" };
+            PIM.DTO.Commit[] commits = [mergeCommit];
+            PIM.DTO.DataIdentity[] identities = [firstIdentity, secondIdentity];
+            var mergeRecord = new PIM.DTO.MergeResult { MergeCommit = mergeCommit.Id };
+
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(MergeResultMapper.ToPsm(null), Is.Null);
-                Assert.That(() => MergeResultMapper.ToPsm(new MergeResult()), Throws.TypeOf<IncompleteModelException>());
+                Assert.That(MergeResultMapper.ToPsm(null, commits, identities), Is.Null);
+                Assert.That(() => MergeResultMapper.ToPsm(new MergeResult(), commits, identities), Throws.TypeOf<IncompleteModelException>());
+                Assert.That(() => MergeResultMapper.ToPsm(mergeRecord, null, identities), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => MergeResultMapper.ToPsm(mergeRecord, commits, null), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => MergeResultMapper.ToPsm(mergeRecord, [], identities), Throws.TypeOf<ArgumentException>());
+                Assert.That(() => MergeResultMapper.ToPsm(new MergeResult { Conflict = [firstIdentity.Id] }, commits, [secondIdentity]), Throws.TypeOf<ArgumentException>());
+                Assert.That(() => MergeResultMapper.ToPsm(new MergeResult { Conflict = [firstIdentity.Id] }, commits, [firstIdentity, firstIdentity]), Throws.TypeOf<ArgumentException>());
             }
 
-            var mergeCommit = Guid.NewGuid();
-            var merged = MergeResultMapper.ToPsm(new PIM.DTO.MergeResult { MergeCommit = mergeCommit });
+            var merged = MergeResultMapper.ToPsm(mergeRecord, commits, identities);
 
             using (Assert.EnterMultipleScope())
             {
@@ -41,13 +59,14 @@ namespace SysML2.NET.Tests.PSM.DTO
                 Assert.That(merged.IsMerged, Is.True);
                 Assert.That(merged.TryGetMergeCommit(out var commit), Is.True);
                 Assert.That(merged.TryGetConflict(out var noConflict), Is.False);
-                Assert.That(commit.Id, Is.EqualTo(mergeCommit));
+                Assert.That(commit.Id, Is.EqualTo(mergeCommit.Id));
+                Assert.That(commit.Created, Is.EqualTo(mergeCommit.Created));
+                Assert.That(commit.OwningProject, Is.EqualTo(mergeCommit.OwningProject));
+                Assert.That(commit.PreviousCommit, Is.EqualTo(mergeCommit.PreviousCommits));
                 Assert.That(noConflict, Is.Empty);
             }
 
-            var firstIdentity = Guid.NewGuid();
-            var secondIdentity = Guid.NewGuid();
-            var conflicted = MergeResultMapper.ToPsm(new PIM.DTO.MergeResult { Conflict = [firstIdentity, secondIdentity] });
+            var conflicted = MergeResultMapper.ToPsm(new PIM.DTO.MergeResult { Conflict = [firstIdentity.Id, secondIdentity.Id] }, commits, identities);
 
             using (Assert.EnterMultipleScope())
             {
@@ -57,11 +76,12 @@ namespace SysML2.NET.Tests.PSM.DTO
                 Assert.That(absentCommit, Is.Null);
                 Assert.That(conflicted.TryGetConflict(out var conflict), Is.True);
                 Assert.That(conflict, Has.Count.EqualTo(2));
-                Assert.That(conflict[0].Id, Is.EqualTo(firstIdentity));
-                Assert.That(conflict[1].Id, Is.EqualTo(secondIdentity));
+                Assert.That(conflict[0].Id, Is.EqualTo(firstIdentity.Id));
+                Assert.That(conflict[0].Name, Is.EqualTo(firstIdentity.Name));
+                Assert.That(conflict[1].Id, Is.EqualTo(secondIdentity.Id));
             }
 
-            var both = MergeResultMapper.ToPsm(new PIM.DTO.MergeResult { MergeCommit = mergeCommit, Conflict = [firstIdentity] });
+            var both = MergeResultMapper.ToPsm(new PIM.DTO.MergeResult { MergeCommit = mergeCommit.Id, Conflict = [firstIdentity.Id] }, commits, identities);
 
             Assert.That(both.Kind, Is.EqualTo(MergeOutcomeKind.Conflicted));
         }
@@ -93,15 +113,18 @@ namespace SysML2.NET.Tests.PSM.DTO
         [Test]
         public void VerifyRoundTrip()
         {
-            var merged = new PIM.DTO.MergeResult { MergeCommit = Guid.NewGuid() };
-            var conflicted = new PIM.DTO.MergeResult { Conflict = [Guid.NewGuid(), Guid.NewGuid()] };
+            var mergeCommit = new PIM.DTO.Commit { Id = Guid.NewGuid() };
+            PIM.DTO.Commit[] commits = [mergeCommit];
+            PIM.DTO.DataIdentity[] identities = [new() { Id = Guid.NewGuid() }, new() { Id = Guid.NewGuid() }];
+            var merged = new PIM.DTO.MergeResult { MergeCommit = mergeCommit.Id };
+            var conflicted = new PIM.DTO.MergeResult { Conflict = [identities[0].Id, identities[1].Id] };
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(MergeResultMapper.ToPim(MergeResultMapper.ToPsm(merged)).MergeCommit, Is.EqualTo(merged.MergeCommit));
-                Assert.That(MergeResultMapper.ToPim(MergeResultMapper.ToPsm(merged)).Conflict, Has.Count.EqualTo(0));
-                Assert.That(MergeResultMapper.ToPim(MergeResultMapper.ToPsm(conflicted)).Conflict, Is.EqualTo(conflicted.Conflict));
-                Assert.That(MergeResultMapper.ToPim(MergeResultMapper.ToPsm(conflicted)).MergeCommit, Is.Null);
+                Assert.That(MergeResultMapper.ToPim(MergeResultMapper.ToPsm(merged, commits, identities)).MergeCommit, Is.EqualTo(merged.MergeCommit));
+                Assert.That(MergeResultMapper.ToPim(MergeResultMapper.ToPsm(merged, commits, identities)).Conflict, Has.Count.EqualTo(0));
+                Assert.That(MergeResultMapper.ToPim(MergeResultMapper.ToPsm(conflicted, commits, identities)).Conflict, Is.EqualTo(conflicted.Conflict));
+                Assert.That(MergeResultMapper.ToPim(MergeResultMapper.ToPsm(conflicted, commits, identities)).MergeCommit, Is.Null);
             }
         }
     }

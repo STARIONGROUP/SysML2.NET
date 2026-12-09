@@ -10,6 +10,7 @@
 namespace SysML2.NET.Tests.PSM.DTO
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
     using System.Runtime.CompilerServices;
 
@@ -40,6 +41,29 @@ namespace SysML2.NET.Tests.PSM.DTO
                 Assert.That(mapped.Id, Is.EqualTo(record.Id));
                 Assert.That(PimMapper.MapAll<Project, PIM.DTO.Project>([record, record]), Has.Count.EqualTo(2));
                 Assert.That(PimMapper.MapAll<Project, PIM.DTO.Project>([]), Has.Count.EqualTo(0));
+            }
+        }
+
+        [Test]
+        public void VerifyMapReferenced()
+        {
+            var record = new PIM.DTO.Project { Id = Guid.NewGuid(), Name = "the project" };
+            PIM.DTO.Project[] projects = [new PIM.DTO.Project { Id = Guid.NewGuid() }, record];
+            var records = projects.ToDictionary(project => project.Id);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => PimMapper.MapReferenced<Project, PIM.DTO.Project>(record.Id, null), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => PimMapper.MapReferenced<Project, PIM.DTO.Project>(record.Id, new Dictionary<Guid, PIM.DTO.Project>()), Throws.TypeOf<ArgumentException>());
+                Assert.That(() => PimMapper.MapReferenced<Project, PIM.DTO.Project>(Guid.NewGuid(), records), Throws.TypeOf<ArgumentException>());
+            }
+
+            var mapped = PimMapper.MapReferenced<Project, PIM.DTO.Project>(record.Id, records);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(mapped.Id, Is.EqualTo(record.Id));
+                Assert.That(mapped.Name, Is.EqualTo(record.Name));
             }
         }
 
@@ -329,23 +353,46 @@ namespace SysML2.NET.Tests.PSM.DTO
         [Test]
         public void VerifyDataDifferenceRoundTrip()
         {
-            Assert.That(() => new DataDifference().FromPim(null), Throws.TypeOf<ArgumentNullException>());
-
-            var record = new PIM.DTO.DataDifference();
+            var baseVersion = new PIM.DTO.DataVersion { Id = Guid.NewGuid(), Identity = new PIM.DTO.DataIdentity { Id = Guid.NewGuid() } };
+            var compareVersion = new PIM.DTO.DataVersion { Id = Guid.NewGuid(), Name = "the compared version", Identity = new PIM.DTO.DataIdentity { Id = Guid.NewGuid() } };
+            PIM.DTO.DataVersion[] versions = [baseVersion, compareVersion];
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(RoundTrip<DataDifference, PIM.DTO.DataDifference>(record).BaseData, Is.Null);
-                Assert.That(RoundTrip<DataDifference, PIM.DTO.DataDifference>(record).CompareData, Is.Null);
+                Assert.That(() => new DataDifference().FromPim(null, versions), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => new DataDifference().FromPim(new PIM.DTO.DataDifference(), null), Throws.TypeOf<ArgumentNullException>());
             }
 
-            record.BaseData = Guid.NewGuid();
-            record.CompareData = Guid.NewGuid();
-
-            var result = RoundTrip<DataDifference, PIM.DTO.DataDifference>(record);
+            var record = new PIM.DTO.DataDifference();
+            var model = new DataDifference();
+            model.FromPim(record, []);
 
             using (Assert.EnterMultipleScope())
             {
+                Assert.That(model.BaseData, Is.Null);
+                Assert.That(model.CompareData, Is.Null);
+                Assert.That(model.ToPim().BaseData, Is.Null);
+                Assert.That(model.ToPim().CompareData, Is.Null);
+            }
+
+            record.CompareData = compareVersion.Id;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => new DataDifference().FromPim(record, [baseVersion]), Throws.TypeOf<ArgumentException>());
+                Assert.That(() => new DataDifference().FromPim(record, [compareVersion, compareVersion]), Throws.TypeOf<ArgumentException>());
+            }
+
+            record.BaseData = baseVersion.Id;
+            model.FromPim(record, versions);
+            var result = model.ToPim();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(model.BaseData.Id, Is.EqualTo(baseVersion.Id));
+                Assert.That(model.BaseData.Identity.Id, Is.EqualTo(baseVersion.Identity.Id));
+                Assert.That(model.CompareData.Name, Is.EqualTo(compareVersion.Name));
+                Assert.That(model.CompareData.Identity.Id, Is.EqualTo(compareVersion.Identity.Id));
                 Assert.That(result.BaseData, Is.EqualTo(record.BaseData));
                 Assert.That(result.CompareData, Is.EqualTo(record.CompareData));
             }
@@ -588,8 +635,8 @@ namespace SysML2.NET.Tests.PSM.DTO
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(mappable, Has.Count.EqualTo(25));
-                Assert.That(unmapped, Is.EquivalentTo(["Error", "MergeOutcome"]));
+                Assert.That(mappable, Has.Count.EqualTo(24));
+                Assert.That(unmapped, Is.EquivalentTo(["DataDifference", "Error", "MergeOutcome"]));
                 Assert.That(mappable, Does.Contain("PrimitiveConstraint"));
             }
         }
