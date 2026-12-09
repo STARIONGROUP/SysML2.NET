@@ -31,6 +31,11 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
         private const string SourceName = "dto";
 
         /// <summary>
+        /// The indentation of a property initializer in the clone extensions template, which the code formatter leaves unchanged inside a lambda
+        /// </summary>
+        private const int PropertyInitializerIndentation = 20;
+
+        /// <summary>
         /// The names of the union alternatives that stand for a SysML v2 element, cloned by the Core DTO clone extensions
         /// </summary>
         private static readonly HashSet<string> ElementSchemaNames = new(["Element", "ElementRequest"], StringComparer.Ordinal);
@@ -66,7 +71,19 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
                         .ToList();
             });
 
-            handlebars.RegisterHelper("Cloner.WriteInstanceName", (writer, _, arguments) =>
+            handlebars.RegisterHelper("Cloner.HasUnionProperty", (_, arguments) =>
+            {
+                if (arguments.Length != 1)
+                {
+                    throw new HandlebarsException("{{#Cloner.HasUnionProperty}} helper must have exactly one argument");
+                }
+
+                var schema = arguments[0] as IOpenApiSchema ?? throw new ArgumentException("supposed to be IOpenApiSchema");
+
+                return schema.Properties is not null && schema.Properties.Values.Any(propertySchema => propertySchema.QueryIsPolymorphicReference());
+            });
+
+            handlebars.RegisterHelper("Cloner.WriteInstanceName",(writer, _, arguments) =>
                 writer.WriteSafeString(HandleBarArguments.QueryInstanceName(arguments.QuerySchemaName(0))));
 
             handlebars.RegisterHelper("Cloner.WriteFamilyInterfaceName", (writer, _, arguments) =>
@@ -128,20 +145,34 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
         }
 
         /// <summary>
-        /// Queries the expression that clones a value whose declared type is a union, through the clone of its family interface
+        /// Queries the switch expression that clones a value whose declared type is a union, through the clone of its runtime family
         /// </summary>
         /// <param name="union">The reference to the union schema.</param>
         /// <param name="source">The expression that reads the value.</param>
-        /// <returns>The clone expression.</returns>
+        /// <returns>The clone expression, throwing <see cref="NotSupportedException"/> for a runtime type with no generated clone.</returns>
         private static string QueryUnionCloneExpression(OpenApiSchemaReference union, string source)
         {
             var unionName = union.Reference.Id;
             var interfaceName = OpenApiDtoGenerator.QueryUnionInterfaceName(unionName);
-            var familyClone = $"({interfaceName})(({QueryFamilyInterfaceName(unionName)}){source})?.Clone()";
+            var familyInterfaceName = QueryFamilyInterfaceName(unionName);
+            var familyInstanceName = HandleBarArguments.QueryInstanceName(familyInterfaceName[1..]);
 
-            return union.QueryUnionAlternativeNames().Any(ElementSchemaNames.Contains)
-                ? $"{source} is SysML2.NET.Core.DTO.Root.Elements.IElement element ? element.Clone() : {familyClone}"
-                : familyClone;
+            List<string> arms = ["null => null"];
+
+            if (union.QueryUnionAlternativeNames().Any(ElementSchemaNames.Contains))
+            {
+                arms.Add("SysML2.NET.Core.DTO.Root.Elements.IElement element => element.Clone()");
+            }
+
+            arms.Add($"{familyInterfaceName} {familyInstanceName} => ({interfaceName}){familyInstanceName}.Clone()");
+            arms.Add($"_ => throw new NotSupportedException($\"No clone generated for {interfaceName} type '{{{source}.GetType().FullName}}'.\")");
+
+            var braceIndentation = new string(' ', PropertyInitializerIndentation);
+            var armIndentation = new string(' ', PropertyInitializerIndentation + 4);
+
+            return $"{source} switch{Environment.NewLine}{braceIndentation}{{{Environment.NewLine}"
+                   + string.Join($",{Environment.NewLine}", arms.Select(arm => armIndentation + arm))
+                   + $"{Environment.NewLine}{braceIndentation}}}";
         }
 
         /// <summary>

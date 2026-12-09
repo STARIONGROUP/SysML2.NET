@@ -35,6 +35,7 @@ namespace SysML2.NET.Extensions.PSM.DTO
             /// </summary>
             /// <returns>A new <see cref="DataVersion"/> carrying the same values, with references by identifier copied as-is</returns>
             /// <exception cref="ArgumentNullException">Thrown when the DTO is <c>null</c></exception>
+            /// <exception cref="NotSupportedException">Thrown when the runtime type of a union-typed value has no generated clone</exception>
             public DataVersion Clone()
             {
                 if (dto == null)
@@ -49,7 +50,13 @@ namespace SysML2.NET.Extensions.PSM.DTO
                     Description = dto.Description,
                     Identity = dto.Identity?.Clone(),
                     Name = dto.Name,
-                    Payload = dto.Payload is SysML2.NET.Core.DTO.Root.Elements.IElement element ? element.Clone() : (SysML2.NET.Common.IData)((IResponse)dto.Payload)?.Clone(),
+                    Payload = dto.Payload switch
+                    {
+                        null => null,
+                        SysML2.NET.Core.DTO.Root.Elements.IElement element => element.Clone(),
+                        IResponse response => (SysML2.NET.Common.IData)response.Clone(),
+                        _ => throw new NotSupportedException($"No clone generated for SysML2.NET.Common.IData type '{dto.Payload.GetType().FullName}'.")
+                    },
                 };
 
                 clone.Original = dto.Original ?? dto;

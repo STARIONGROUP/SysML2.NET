@@ -35,6 +35,9 @@ namespace SysML2.NET.Extensions.PSM.DTO
             /// </summary>
             /// <returns>A new <see cref="{{this.Key}}"/> carrying the same values, with references by identifier copied as-is</returns>
             /// <exception cref="ArgumentNullException">Thrown when the DTO is <c>null</c></exception>
+            {{#if (Cloner.HasUnionProperty this.Value)}}
+            /// <exception cref="NotSupportedException">Thrown when the runtime type of a union-typed value has no generated clone</exception>
+            {{/if}}
             public {{this.Key}} Clone()
             {
                 if (dto == null)

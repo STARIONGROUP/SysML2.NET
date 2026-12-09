@@ -35,6 +35,7 @@ namespace SysML2.NET.Extensions.PSM.DTO
             /// </summary>
             /// <returns>A new <see cref="QueryRequest"/> carrying the same values, with references by identifier copied as-is</returns>
             /// <exception cref="ArgumentNullException">Thrown when the DTO is <c>null</c></exception>
+            /// <exception cref="NotSupportedException">Thrown when the runtime type of a union-typed value has no generated clone</exception>
             public QueryRequest Clone()
             {
                 if (dto == null)
@@ -48,7 +49,12 @@ namespace SysML2.NET.Extensions.PSM.DTO
                     Description = dto.Description,
                     Name = dto.Name,
                     Select = dto.Select?.ToList(),
-                    Where = (IConstraintRequest)((IRequest)dto.Where)?.Clone(),
+                    Where = dto.Where switch
+                    {
+                        null => null,
+                        IRequest request => (IConstraintRequest)request.Clone(),
+                        _ => throw new NotSupportedException($"No clone generated for IConstraintRequest type '{dto.Where.GetType().FullName}'.")
+                    },
                 };
 
                 clone.Original = dto.Original ?? dto;

@@ -89,26 +89,6 @@ namespace SysML2.NET.CodeGenerator.Tests.Generators.OpenApiHandleBarsGenerators
                 Assert.That(requestCloneExtensions, Does.Contain("BranchRequest typedDto => typedDto.Clone()"));
                 Assert.That(requestCloneExtensions, Does.Not.Contain(" Branch typedDto"));
             }
-
-            var dataVersionCloneExtensions = await this.openApiDtoCloneExtensionsGenerator.GenerateCloneExtensionsAsync(this.openApiDocument, this.outputDirectory, "DataVersion");
-            var dataVersionRequestCloneExtensions = await this.openApiDtoCloneExtensionsGenerator.GenerateCloneExtensionsAsync(this.openApiDocument, this.outputDirectory, "DataVersionRequest");
-            var compositeConstraintCloneExtensions = await this.openApiDtoCloneExtensionsGenerator.GenerateCloneExtensionsAsync(this.openApiDocument, this.outputDirectory, "CompositeConstraint");
-            var branchCloneExtensions = await this.openApiDtoCloneExtensionsGenerator.GenerateCloneExtensionsAsync(this.openApiDocument, this.outputDirectory, "Branch");
-
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(dataVersionCloneExtensions, Does.Contain("extension(DataVersion dto)"));
-                Assert.That(dataVersionCloneExtensions, Does.Contain("Alias = dto.Alias?.ToList()"));
-                Assert.That(dataVersionCloneExtensions, Does.Contain("Identity = dto.Identity?.Clone()"));
-                Assert.That(dataVersionCloneExtensions, Does.Contain("Payload = dto.Payload is SysML2.NET.Core.DTO.Root.Elements.IElement element ? element.Clone() : (SysML2.NET.Common.IData)((IResponse)dto.Payload)?.Clone()"));
-                Assert.That(dataVersionCloneExtensions, Does.Contain("Id = dto.Id"));
-                Assert.That(dataVersionCloneExtensions, Does.Contain("clone.Original = dto.Original ?? dto"));
-                Assert.That(dataVersionCloneExtensions, Does.Not.Contain("Type ="));
-                Assert.That(dataVersionRequestCloneExtensions, Does.Contain("(SysML2.NET.Common.IDataRequest)((IRequest)dto.Payload)?.Clone()"));
-                Assert.That(compositeConstraintCloneExtensions, Does.Contain("Constraint = dto.Constraint?.Select(item => (IConstraint)((IResponse)item)?.Clone()).ToList()"));
-                Assert.That(branchCloneExtensions, Does.Contain("Head = dto.Head,"));
-                Assert.That(branchCloneExtensions, Does.Contain("ReferencedCommit = dto.ReferencedCommit,"));
-            }
         }
 
         [Test]

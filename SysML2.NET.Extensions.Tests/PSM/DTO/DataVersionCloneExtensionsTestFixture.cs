@@ -81,6 +81,10 @@ namespace SysML2.NET.Extensions.Tests.PSM.DTO
                 Assert.That(((ExternalData)clone.Payload).ResourceIdentifier, Is.SameAs(externalData.ResourceIdentifier));
                 Assert.That(((ExternalData)clone.Payload).Original, Is.SameAs(externalData));
             }
+
+            dataVersion.Payload = new SysML2.NET.PIM.DTO.ExternalData { Id = Guid.NewGuid() };
+
+            Assert.That(dataVersion.Clone, Throws.TypeOf<NotSupportedException>().With.Message.Contains(typeof(SysML2.NET.PIM.DTO.ExternalData).FullName));
         }
     }
 }

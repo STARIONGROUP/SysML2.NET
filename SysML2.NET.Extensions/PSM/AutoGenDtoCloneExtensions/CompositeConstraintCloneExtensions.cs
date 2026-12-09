@@ -35,6 +35,7 @@ namespace SysML2.NET.Extensions.PSM.DTO
             /// </summary>
             /// <returns>A new <see cref="CompositeConstraint"/> carrying the same values, with references by identifier copied as-is</returns>
             /// <exception cref="ArgumentNullException">Thrown when the DTO is <c>null</c></exception>
+            /// <exception cref="NotSupportedException">Thrown when the runtime type of a union-typed value has no generated clone</exception>
             public CompositeConstraint Clone()
             {
                 if (dto == null)
@@ -44,7 +45,12 @@ namespace SysML2.NET.Extensions.PSM.DTO
 
                 var clone = new CompositeConstraint
                 {
-                    Constraint = dto.Constraint?.Select(item => (IConstraint)((IResponse)item)?.Clone()).ToList(),
+                    Constraint = dto.Constraint?.Select(item => item switch
+                    {
+                        null => null,
+                        IResponse response => (IConstraint)response.Clone(),
+                        _ => throw new NotSupportedException($"No clone generated for IConstraint type '{item.GetType().FullName}'.")
+                    }).ToList(),
                     Operator = dto.Operator,
                 };
 
