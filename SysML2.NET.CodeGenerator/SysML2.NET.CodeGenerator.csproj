@@ -268,6 +268,9 @@
     <None Update="Templates\Uml\core-model-level-evaluable-functions-template.hbs">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Update="Templates\Uml\core-metaclass-catalog-uml-template.hbs">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
     <None Update="Templates\Uml\core-sql-schema.hbs">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
