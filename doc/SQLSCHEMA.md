@@ -34,7 +34,7 @@ The pipeline artifacts:
 | `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql` | The expected generator output; `SQLSchemaGeneratorTestFixture` compares the live output with it byte for byte. Never hand-edit. |
 | `SysML2.NET.Dal/AutoGenSql/0001_initial.sql` | The shipped copy of the generated schema, embedded in the `SysML2.NET.Dal` package and listed by `SqlSchemaScripts.GetAll()` (guide §17.1). |
 | `SysML2.NET.CodeGenerator.Tests/Sql/schema.golden.sql` | Hand-written, annotated reference design. Carries the rationale comments; its `[GENERATED]` sections are representative excerpts. |
-| `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | Functional test. 80 `PASS` assertions; raises on any wrong answer. Run by `SqlSchemaSmokeTestFixture` against the freshly generated schema. |
+| `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | Functional test. 81 `PASS` assertions; raises on any wrong answer. Run by `SqlSchemaSmokeTestFixture` against the freshly generated schema. |
 | `SysML2.NET.CodeGenerator.Tests/Sql/schema.concurrency.{setup,hot,spread,read,verify}.sql` | Multi-user suite: pgbench scenarios racing the §18.2 CAS protocol (hot branch / spread / reads-under-write-storm) + invariant verifier C1–C5 (linear chains, losers write nothing, overlay coherence). |
 | `SysML2.NET.CodeGenerator.Tests/Sql/SQL.md` | Inventory of the SQL test assets and the fixtures that consume them, with the regeneration command. |
 
@@ -406,7 +406,7 @@ cp SysML2.NET.CodeGenerator.Tests/bin/Debug/net10.0/UML/_SysML2.NET.Sql/schema.s
 cp SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql \
    SysML2.NET.Dal/AutoGenSql/0001_initial.sql   # see guide §17.1 on released scripts
 
-# install + functional smoke (80 assertions) against a real PostgreSQL 18
+# install + functional smoke (81 assertions) against a real PostgreSQL 18
 docker run -d --name sysml2pg -e POSTGRES_PASSWORD=pg postgres:18 -c max_locks_per_transaction=4096
 docker cp SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql sysml2pg:/tmp/schema.sql
 docker cp SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql sysml2pg:/tmp/smoke.sql
@@ -429,7 +429,7 @@ dotnet test SysML2.NET.CodeGenerator.Tests/SysML2.NET.CodeGenerator.Tests.csproj
 ```
 
 Note: the smoke file is written to run unchanged against the generated schema and the golden
-(every object it touches exists in both) — except PASS 30a–30d, which need
+(every object it touches exists in both) — except PASS 30a–30e, which need
 `resolve_commit_state_range`, absent from the golden; the NUnit fixture runs it against the
 generated one.
 It seeds `model_version` and `class_kind` itself, idempotently (`ON CONFLICT (id) DO NOTHING`)
@@ -484,6 +484,8 @@ supply it, a subtype row cannot claim another metaclass than its version row, an
 accepted with exactly the values it stores (PASS 29a–29g). Last, the range resolver: at every
 commit of the history — deletions, the merge, the sibling tie, and the commits walking down to the
 checkpoint — the concatenated ranges of `resolve_commit_state_range` equal `resolve_commit_state`
-ordered by identity, ascending, descending and restricted by kind, for page sizes 1 to 100, and a
-zero limit, an empty kind set, an unknown commit or an exhausted bound return nothing (PASS
-30a–30d).
+ordered by identity, ascending, descending and restricted by kind — every registered kind
+included — for page sizes 1 to 100; a zero limit, an empty kind set, an unknown commit or an
+exhausted bound return nothing; and, over a scratch project of 100,000 analysed identities, each
+kind probe of a step seeks `ix_data_identity_project_kind_id`, in a custom and a generic plan
+(PASS 30a–30e).

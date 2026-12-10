@@ -1933,17 +1933,19 @@ AS $$
                        AND ev.identity_id IS DISTINCT FROM w.identity_id
                      ORDER BY ev.identity_id
                      LIMIT 1)
+                -- Row bounds and a full-key order leave ix_data_identity_project_kind_id the only index serving
+                -- a probe; an equality on project_id or class_kind lets data_identity_pkey supply ORDER BY id.
                 WHEN p_descending THEN
                     (SELECT of_kind.id
                      FROM unnest(p_class_kinds) AS kind (class_kind)
                      CROSS JOIN LATERAL (
                          SELECT di.id
                          FROM sysml2.data_identity di
-                         WHERE di.project_id = p_project_id
-                           AND di.class_kind = kind.class_kind
-                           AND di.id <= COALESCE(w.identity_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff')
+                         WHERE (di.project_id, di.class_kind, di.id)
+                               <= (p_project_id, kind.class_kind, COALESCE(w.identity_id, 'ffffffff-ffff-ffff-ffff-ffffffffffff'))
+                           AND (di.project_id, di.class_kind) >= (p_project_id, kind.class_kind)
                            AND di.id IS DISTINCT FROM w.identity_id
-                         ORDER BY di.id DESC
+                         ORDER BY di.project_id DESC, di.class_kind DESC, di.id DESC
                          LIMIT 1) of_kind
                      ORDER BY of_kind.id DESC
                      LIMIT 1)
@@ -1953,11 +1955,11 @@ AS $$
                      CROSS JOIN LATERAL (
                          SELECT di.id
                          FROM sysml2.data_identity di
-                         WHERE di.project_id = p_project_id
-                           AND di.class_kind = kind.class_kind
-                           AND di.id >= COALESCE(w.identity_id, '00000000-0000-0000-0000-000000000000')
+                         WHERE (di.project_id, di.class_kind, di.id)
+                               >= (p_project_id, kind.class_kind, COALESCE(w.identity_id, '00000000-0000-0000-0000-000000000000'))
+                           AND (di.project_id, di.class_kind) <= (p_project_id, kind.class_kind)
                            AND di.id IS DISTINCT FROM w.identity_id
-                         ORDER BY di.id
+                         ORDER BY di.project_id, di.class_kind, di.id
                          LIMIT 1) of_kind
                      ORDER BY of_kind.id
                      LIMIT 1)

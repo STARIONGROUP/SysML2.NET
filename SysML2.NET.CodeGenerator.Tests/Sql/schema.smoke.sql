@@ -1863,7 +1863,9 @@ $$;
 -- RANGE SCENARIO — resolve_commit_state_range pages through a commit's state: at every commit
 -- of the history above (deletions, the merge, the sibling-timestamp tie, the checkpoint at c2
 -- and the commits walking down to it), the concatenated ranges equal resolve_commit_state
--- ordered by identity, for every page size, both directions and kind restrictions.
+-- ordered by identity, for every page size, both directions and kind restrictions — including
+-- every registered kind, most absent from the project — and, over a scratch project large
+-- enough for the planner to have a choice, each kind probe seeks its index.
 ----------------------------------------------------------------------------------------------
 
 DO $$
@@ -1881,17 +1883,19 @@ DECLARE
     mismatches  int[] := ARRAY[0, 0, 0];
     category    int;
     first_row   uuid;
+    every_kind  smallint[] := ARRAY(SELECT ck.id FROM sysml2.class_kind ck);
 BEGIN
     FOR commit_row IN SELECT c.id FROM sysml2.commit c WHERE c.project_id = proj LOOP
         FOREACH page_size IN ARRAY ARRAY[1, 2, 3, 100] LOOP
             FOREACH descending IN ARRAY ARRAY[false, true] LOOP
-                FOR kind_index IN 0 .. 2 LOOP
+                FOR kind_index IN 0 .. 3 LOOP
                     kinds := CASE kind_index
                                  WHEN 0 THEN NULL
                                  WHEN 1 THEN ARRAY(SELECT ck.id FROM sysml2.class_kind ck
                                                    WHERE ck.name IN ('Package', 'OwningMembership'))
-                                 ELSE ARRAY(SELECT ck.id FROM sysml2.class_kind ck
-                                            WHERE ck.name IN ('PartUsage', 'ProjectUsage', 'ExternalRelationship'))
+                                 WHEN 2 THEN ARRAY(SELECT ck.id FROM sysml2.class_kind ck
+                                                   WHERE ck.name IN ('PartUsage', 'ProjectUsage', 'ExternalRelationship'))
+                                 ELSE every_kind
                              END;
 
                     SELECT COALESCE(array_agg(r.identity_id || '/' || r.version_id || '/' || COALESCE(r.derived_id::text, '-')
@@ -1944,7 +1948,7 @@ BEGIN
     IF mismatches[3] <> 0 THEN
         RAISE EXCEPTION 'FAIL 30c: % kind-restricted range reads differ from resolve_commit_state', mismatches[3];
     END IF;
-    RAISE NOTICE 'PASS 30c: kind-restricted ranges return exactly the resolved identities of those kinds';
+    RAISE NOTICE 'PASS 30c: kind-restricted ranges, every registered kind included, return exactly the resolved identities of those kinds';
 
     SELECT r.identity_id INTO first_row
     FROM sysml2.resolve_commit_state(proj, 'c2222222-0000-0000-0000-000000000000') r
@@ -1960,5 +1964,64 @@ BEGIN
         RAISE EXCEPTION 'FAIL 30d: a zero limit, an empty kind set, an unknown commit or a bound before the first identity returned rows';
     END IF;
     RAISE NOTICE 'PASS 30d: zero limit, empty kind set, unknown commit and exhausted bound return no rows';
+END;
+$$;
+
+DO $$
+DECLARE
+    scratch       constant uuid := '30e00000-0000-0000-0000-000000000000';
+    every_kind    smallint[] := ARRAY(SELECT ck.id FROM sysml2.class_kind ck);
+    present_kinds smallint[] := ARRAY(SELECT ck.id FROM sysml2.class_kind ck WHERE NOT ck.is_abstract ORDER BY ck.id LIMIT 4);
+    previous_mode text := current_setting('plan_cache_mode');
+    cursor_id     uuid;
+    plan_mode     text;
+    descending    boolean;
+    plan_line     text;
+    plan_lines    text[];
+BEGIN
+    INSERT INTO sysml2.project (id, name) VALUES (scratch, 'range plan scratch');
+    INSERT INTO sysml2.data_identity (id, project_id, class_kind)
+    SELECT gen_random_uuid(), scratch, present_kinds[1 + n % cardinality(present_kinds)]
+    FROM generate_series(1, 100000) n;
+    ANALYZE sysml2.data_identity;
+
+    SELECT di.id INTO cursor_id
+    FROM sysml2.data_identity di
+    WHERE di.project_id = scratch
+    ORDER BY di.id
+    OFFSET 50000
+    LIMIT 1;
+
+    EXECUTE 'PREPARE range_step (uuid, uuid, uuid, int, smallint[], boolean) AS '
+         || 'SELECT * FROM sysml2.resolve_commit_state_range($1, $2, $3, $4, $5, $6)';
+
+    FOREACH plan_mode IN ARRAY ARRAY['force_custom_plan', 'force_generic_plan'] LOOP
+        PERFORM set_config('plan_cache_mode', plan_mode, true);
+
+        FOREACH descending IN ARRAY ARRAY[false, true] LOOP
+            plan_lines := '{}';
+
+            FOR plan_line IN EXECUTE format('EXPLAIN (COSTS OFF) EXECUTE range_step(%L, %L, %L, 1000, %L, %L)',
+                                            scratch, gen_random_uuid(), cursor_id, every_kind, descending) LOOP
+                plan_lines := plan_lines || plan_line;
+            END LOOP;
+
+            IF NOT EXISTS (SELECT 1 FROM unnest(plan_lines) l
+                           WHERE l LIKE '%using ix_data_identity_project_kind_id on data_identity %')
+               OR EXISTS (SELECT 1 FROM unnest(plan_lines) l
+                          WHERE l LIKE '% on data_identity %'
+                            AND l NOT LIKE '%using ix_data_identity_project_kind_id on data_identity %') THEN
+                RAISE EXCEPTION 'FAIL 30e: a kind probe (%, descending = %) reads data_identity other than through ix_data_identity_project_kind_id: %',
+                    plan_mode, descending, array_to_string(plan_lines, chr(10));
+            END IF;
+        END LOOP;
+    END LOOP;
+
+    EXECUTE 'DEALLOCATE range_step';
+    PERFORM set_config('plan_cache_mode', previous_mode, true);
+    DELETE FROM sysml2.data_identity WHERE project_id = scratch;
+    DELETE FROM sysml2.project WHERE id = scratch;
+    ANALYZE sysml2.data_identity;
+    RAISE NOTICE 'PASS 30e: over 100,000 identities, each kind probe seeks ix_data_identity_project_kind_id, in a custom and a generic plan';
 END;
 $$;
