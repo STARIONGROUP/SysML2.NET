@@ -8,7 +8,7 @@ the "what is everything for, and when do I use it" companion to:
 - `doc/SQLSCHEMA.md` — the compact design reference (tables, numbers, audit, open defects)
 - `doc/SQLSCHEMA-GUIDE.md` — the long-form architectural guide (the *why* in depth)
 - `doc/IMPACT-RADIUS.md` — the derived-property engine design sketch
-- `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` — the executable proof of every flow below (80 `PASS` assertions)
+- `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` — the executable proof of every flow below (81 `PASS` assertions)
 
 Every flow cites the smoke-test assertions that prove it (`PASS 9a–9f`, etc.) and the guide
 section that explains it in depth (`guide §10.2`, etc.). If you want to *see* a flow run, open
@@ -267,7 +267,7 @@ Set reads are O(model), so the API must paginate (guide §16.5). Two rules and o
    scan. At a historical commit, a page is
    `resolve_commit_state_range(project, commit, :last, n, kinds)` joined to `element_version` /
    `derived_version` for the payload — O(n × walked ancestry), not O(state) (guide §10.4).
-   PASS 30a–30d.
+   PASS 30a–30e.
 3. **The inlining guard.** `get_elements_at_branch_head` is a single-`SELECT` `LANGUAGE sql
    STABLE` function so PostgreSQL inlines it and the keyset predicate reaches the index scans.
    If the plan ever shows `Function Scan on get_elements_at_branch_head`, paging has silently
@@ -695,7 +695,7 @@ plus catastrophic — is the schema's general FK philosophy.
 | 3 | Run `SQLSchemaGeneratorTestFixture` | Drives `SQLSchemaGenerator.cs` → renders `SysML2.NET.CodeGenerator/Templates/Uml/core-sql-schema.hbs`: hand-written sections verbatim (PIM, API data records, resolvers, read path), `[GENERATED]` sections via the seven helpers in `SqlSchemaHelpers.cs` (enums, registry seeds, link + subtype tables, views, validators, partition list) using the census in `SqlSchemaExtensions.cs`. Output: `bin/…/UML/_SysML2.NET.Sql/schema.sql`, compared with `Expected/UML/AutoGenSql/schema.generated.sql`. |
 | 4 | Copy the reviewed output over the expected file and `SysML2.NET.Dal/AutoGenSql/` | The expected file is the generator test's oracle; the Dal script is what ships (guide §17.1 on released scripts). |
 | 5 | Run `ClassKindEnumGeneratorTestFixture` and `SqlSchemaScriptsTestFixture` | Regenerates `ClassKind.cs` from the same registry; checks the shipped scripts seed every compiled member. |
-| 6 | Run the `Integration` fixtures (`SqlSchemaSmokeTestFixture`, `SqlSchemaConcurrencyTestFixture`) | Installs the generated schema on a PostgreSQL 18 Testcontainer and runs the 80-assertion smoke + the concurrency suite. |
+| 6 | Run the `Integration` fixtures (`SqlSchemaSmokeTestFixture`, `SqlSchemaConcurrencyTestFixture`) | Installs the generated schema on a PostgreSQL 18 Testcontainer and runs the 81-assertion smoke + the concurrency suite. |
 | 7 | Update the documents under `doc/` | `doc/SQLSCHEMA.md`, `doc/SQLSCHEMA-GUIDE.md`, this file, `doc/IMPACT-RADIUS.md` and the review's finding status must follow the schema (CLAUDE.md). |
 
 Census rules the generator encodes (and that are easy to get wrong by hand, guide §3): declared
@@ -719,7 +719,7 @@ All under `SysML2.NET.CodeGenerator.Tests/Generators/UmlHandleBarsGenerators/` u
 | `SqlSchemaSmokeTestFixture` (`Integration`) | Docker | Generates the schema in-process, installs it, runs `schema.smoke.sql`; the expected PASS count is read from the script itself. **Every flow in this document, end to end.** |
 | `SqlSchemaConcurrencyTestFixture` (`Integration`) | Docker | Flows 9 and 9b under real concurrency: hot-branch race, spread branches, reads under write storm; invariants C1–C5 (one winner per head, linear chains, losers write nothing, overlay coherence). |
 | `SqlSchemaBenchmarkTestFixture` (`Benchmark`) | Docker | Flows 4, 5, 7, 7b, 8, 13, 14 at scale with authentic serializer payloads: load throughput, commit latency, checkpoint builds, branch fleet, reads at every distance, keyset-page plan shape, both validation tiers, root-rename burst, UUIDv4 vs v7, bloat. Latencies are reported, invariants asserted. Knobs: `SYSML2_BENCH_ELEMENTS`, `SYSML2_BENCH_COMMITS`, `SYSML2_BENCH_BRANCHES`. |
-| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 80 assertions; written to run against the hand-written `schema.golden.sql` as well (every object it touches exists there), except PASS 30a–30d, which need `resolve_commit_state_range`. |
+| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 81 assertions; written to run against the hand-written `schema.golden.sql` as well (every object it touches exists there), except PASS 30a–30e, which need `resolve_commit_state_range`. |
 | `schema.concurrency.*.sql` via `pgbench` | PostgreSQL | The SQL-only route to the concurrency suite. |
 | `SysML2.NET.Serializer.Json.Tests` PIM fixtures | nothing | The .NET records round-trip (multi-parent `previousCommits`, `DataVersion` with null payload = tombstone, `Query.orderBy`, `ProjectUsage.usedProjectCommit`). |
 
@@ -743,7 +743,7 @@ Smoke assertion map, by flow:
 | 27a/27b | 12: branch soft delete, name reuse |
 | 28a–28e | 17b: external relationships as commits, reverse lookup, validation |
 | 29a–29g | 4, 20: derived-redefinition columns and their `ck_` CHECKs, subtype `class_kind` pinning |
-| 30a–30d | 7b: ranges of a commit's state equal the full fold, ascending, descending and by kind |
+| 30a–30e | 7b: ranges of a commit's state equal the full fold, ascending, descending and by kind; each kind probe seeks `ix_data_identity_project_kind_id` |
 
 ---
 

@@ -13,7 +13,7 @@
 > | `SysML2.NET.CodeGenerator.Tests/Sql/schema.golden.sql` | Hand-written, annotated reference design |
 > | `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql` | Actual generator output (the expected file of the generator test) |
 > | `SysML2.NET.Dal/AutoGenSql/0001_initial.sql` | The same schema, shipped in the `SysML2.NET.Dal` package (§17.1) |
-> | `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | 80-assertion functional test |
+> | `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | 81-assertion functional test |
 > | `SysML2.NET.CodeGenerator/Templates/Uml/core-sql-schema.hbs` | The Handlebars template that emits the schema |
 >
 > Section numbers like **§5** refer to the numbered banners inside the schema files themselves.
@@ -324,7 +324,7 @@ At the rename commit, the write is: **one** new `element_version` row (for P) an
 new `derived_version` rows (for P and every element whose derived values the rename affected —
 its "impact radius"). W's stored state is untouched; W's derived state has a new row.
 
-The 80-assertion smoke test (`SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql`) makes this exact
+The 81-assertion smoke test (`SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql`) makes this exact
 scenario its first and central assertion pair (PASS 2a/2b): after the rename, W's
 `qualifiedName` resolves to `"New::wheel"` *while W still resolves to its original version row*.
 If you ever refactor this schema, keep that test passing — it is the design's load-bearing wall.
@@ -1396,6 +1396,16 @@ Concatenated, the ranges return exactly the rows of `resolve_commit_state`; with
 checkpoints in reach (#409) the range takes the newest one where the full fold returns
 duplicates.
 
+Each kind probe pins its kind with two row bounds — `(project_id, class_kind, id)` from
+`(project, kind, cursor)` and `(project_id, class_kind)` up to `(project, kind)` — and orders by
+the full key, so only `ix_data_identity_project_kind_id` can serve it, as a seek to the cursor.
+Any equality on `project_id` or `class_kind` lets `data_identity_pkey` supply `ORDER BY id`: the
+planner then bets on an early match and, for a kind with nothing after the cursor, reads every
+later identity of the project — once per kind and step, the cursor being a runtime value (#487).
+Even seeking, a step costs one probe per kind in the set — measured on 100,000 elements, a range
+of 1,000 takes 100–140 ms with the 167 `Element` kinds against ~8 ms with none — so a wide set
+is better read with `class_kinds = NULL` and filtered by kind in the caller.
+
 And `build_commit_checkpoint(project, commit)` — `INSERT … SELECT FROM resolve_commit_state`
 plus the registry row, in one statement so both become visible atomically, `ON CONFLICT DO
 NOTHING` so it is idempotent and safe to re-run.
@@ -2045,7 +2055,7 @@ which compares its output byte for byte with
 
 Verification loop, end to end: run the fixture → `SqlSchemaSmokeTestFixture` generates the
 schema in-process, installs it on a PostgreSQL 18 Testcontainer
-(`max_locks_per_transaction=4096`) and runs `schema.smoke.sql` (80 assertions; the expected
+(`max_locks_per_transaction=4096`) and runs `schema.smoke.sql` (81 assertions; the expected
 count is read from the script) — or apply the expected file and the script by hand, as in
 `doc/SQLSCHEMA.md`, "Verification". `SysML2.NET.CodeGenerator.Tests/Sql/SQL.md` inventories every
 SQL test asset and its consumer.
