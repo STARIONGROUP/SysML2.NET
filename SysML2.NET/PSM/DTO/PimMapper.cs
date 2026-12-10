@@ -56,5 +56,29 @@ namespace SysML2.NET.PSM.DTO
                 ? throw new ArgumentNullException(nameof(records))
                 : [.. records.Select(Map<TPsm, TRecord>)];
         }
+
+        /// <summary>
+        /// Maps the Platform Independent Model record that an identifier references onto the REST/HTTP PSM model that declares it
+        /// </summary>
+        /// <typeparam name="TPsm">The PSM model to create.</typeparam>
+        /// <typeparam name="TRecord">The Platform Independent Model type that <typeparamref name="TPsm"/> declares.</typeparam>
+        /// <param name="identifier">The identifier of the referenced record.</param>
+        /// <param name="records">The records among which the referenced one is resolved, keyed by identifier.</param>
+        /// <returns>The model mapped from the record that carries the identifier.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when the records are <c>null</c>.</exception>
+        /// <exception cref="ArgumentException">Thrown when no record carries the identifier.</exception>
+        public static TPsm MapReferenced<TPsm, TRecord>(Guid identifier, IReadOnlyDictionary<Guid, TRecord> records)
+            where TPsm : class, IPimMappable<TRecord>, new()
+            where TRecord : class
+        {
+            if (records == null)
+            {
+                throw new ArgumentNullException(nameof(records));
+            }
+
+            return records.TryGetValue(identifier, out var record)
+                ? Map<TPsm, TRecord>(record)
+                : throw new ArgumentException($"The referenced {typeof(TRecord).Name} {identifier} is not among the supplied records.", nameof(records));
+        }
     }
 }
