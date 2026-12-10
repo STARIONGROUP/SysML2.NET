@@ -138,8 +138,10 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
                 await this.WriteCloneExtensionsAsync(schema, outputDirectory);
             }
 
-            await this.WriteFamilyCloneExtensionsAsync(schemas, false, outputDirectory);
-            await this.WriteFamilyCloneExtensionsAsync(schemas, true, outputDirectory);
+            foreach (var family in schemas.GroupBy(schema => OpenApiDtoGenerator.QueryFamilyInterfaceName(schema.Key), schema => schema.Key, StringComparer.Ordinal))
+            {
+                await this.WriteFamilyCloneExtensionsAsync(family.Key, family.ToList(), outputDirectory);
+            }
         }
 
         /// <summary>
@@ -206,11 +208,11 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
         /// <summary>
         /// Applies the family clone extensions template to the schemas of the request or response family and writes the result to disk
         /// </summary>
-        /// <param name="schemas">
-        /// The cloneable schemas
+        /// <param name="familyInterfaceName">
+        /// The family interface that the schemas implement
         /// </param>
-        /// <param name="isRequestFamily">
-        /// A value indicating whether the request family is generated, otherwise the response family
+        /// <param name="schemaNames">
+        /// The names of the cloneable schemas of the family
         /// </param>
         /// <param name="outputDirectory">
         /// The target <see cref="DirectoryInfo"/>
@@ -218,18 +220,15 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
         /// <returns>
         /// an awaitable <see cref="Task"/>
         /// </returns>
-        private async Task WriteFamilyCloneExtensionsAsync(IReadOnlyList<KeyValuePair<string, IOpenApiSchema>> schemas, bool isRequestFamily, DirectoryInfo outputDirectory)
+        private async Task WriteFamilyCloneExtensionsAsync(string familyInterfaceName, IReadOnlyList<string> schemaNames, DirectoryInfo outputDirectory)
         {
-            var family = isRequestFamily ? "Request" : "Response";
+            var family = familyInterfaceName[1..];
 
             var model = new Dictionary<string, object>
             {
                 ["Family"] = family,
-                ["Interface"] = $"I{family}",
-                ["Schemas"] = schemas
-                    .Select(schema => schema.Key)
-                    .Where(schemaName => schemaName.EndsWith(OpenApiDtoGenerator.RequestSchemaNameSuffix, StringComparison.Ordinal) == isRequestFamily)
-                    .ToList()
+                ["Interface"] = familyInterfaceName,
+                ["Schemas"] = schemaNames
             };
 
             var generatedCode = this.CodeCleanup(this.Templates[FamilyCloneExtensionsTemplateName](model));

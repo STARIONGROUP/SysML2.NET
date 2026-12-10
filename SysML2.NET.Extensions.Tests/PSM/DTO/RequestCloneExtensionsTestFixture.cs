@@ -13,6 +13,8 @@ namespace SysML2.NET.Extensions.Tests.PSM.DTO
     using System.Collections.Generic;
     using System.Linq;
 
+    using Moq;
+
     using NUnit.Framework;
 
     using SysML2.NET.Extensions.PSM.DTO;
@@ -27,12 +29,19 @@ namespace SysML2.NET.Extensions.Tests.PSM.DTO
                 .OrderBy(type => type.Name);
 
         [Test]
+        public void Clone_WithNullOrUnsupportedRequest_Throws()
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => ((IRequest)null).Clone(), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => new Mock<IRequest>().Object.Clone(), Throws.TypeOf<NotSupportedException>());
+            }
+        }
+
+        [Test]
         [TestCaseSource(nameof(ConcreteRequestTypes))]
         public void VerifyClone(Type requestType)
         {
-            Assert.That(() => ((IRequest)null).Clone(), Throws.TypeOf<ArgumentNullException>());
-            Assert.That(() => new UnsupportedRequest().Clone(), Throws.TypeOf<NotSupportedException>());
-
             var original = (IRequest)Activator.CreateInstance(requestType);
 
             var clone = original.Clone();
@@ -44,10 +53,6 @@ namespace SysML2.NET.Extensions.Tests.PSM.DTO
                 Assert.That(clone.Original, Is.SameAs(original));
                 Assert.That(clone.Clone().Original, Is.SameAs(original));
             }
-        }
-
-        private sealed class UnsupportedRequest : IRequest
-        {
         }
     }
 }

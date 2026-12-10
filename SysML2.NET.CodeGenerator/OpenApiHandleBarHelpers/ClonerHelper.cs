@@ -87,7 +87,7 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
                 writer.WriteSafeString(HandleBarArguments.QueryInstanceName(arguments.QuerySchemaName(0))));
 
             handlebars.RegisterHelper("Cloner.WriteFamilyInterfaceName", (writer, _, arguments) =>
-                writer.WriteSafeString(QueryFamilyInterfaceName(arguments.QuerySchemaName(0))));
+                writer.WriteSafeString(OpenApiDtoGenerator.QueryFamilyInterfaceName(arguments.QuerySchemaName(0))));
 
             handlebars.RegisterHelper("Property.WriteName", (writer, _, arguments) =>
                 writer.WriteSafeString(OpenApiSchemaExtensions.QueryPropertyName(arguments.QuerySchemaName(0))));
@@ -101,16 +101,6 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
                     ? QueryCollectionCloneExpression(propertySchema, source, queryIsCloneable)
                     : QueryValueCloneExpression(propertySchema, source, queryIsCloneable));
             });
-        }
-
-        /// <summary>
-        /// Queries the family interface that the data transfer object generated for a schema implements
-        /// </summary>
-        /// <param name="schemaName">The name of the schema.</param>
-        /// <returns><c>IRequest</c> for a request schema, otherwise <c>IResponse</c>.</returns>
-        private static string QueryFamilyInterfaceName(string schemaName)
-        {
-            return schemaName.EndsWith(OpenApiDtoGenerator.RequestSchemaNameSuffix, StringComparison.Ordinal) ? "IRequest" : "IResponse";
         }
 
         /// <summary>
@@ -138,7 +128,7 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
         {
             if (propertySchema.QueryIsPolymorphicReference())
             {
-                return QueryUnionCloneExpression(propertySchema.QueryTerminalReference(), source);
+                return QueryUnionCloneExpression(propertySchema.QueryTerminalReference(), source, queryIsCloneable);
             }
 
             return IsCloneableComposite(propertySchema, queryIsCloneable) ? $"{source}?.Clone()" : source;
@@ -149,17 +139,28 @@ namespace SysML2.NET.CodeGenerator.OpenApiHandleBarHelpers
         /// </summary>
         /// <param name="union">The reference to the union schema.</param>
         /// <param name="source">The expression that reads the value.</param>
+        /// <param name="queryIsCloneable">A function that returns whether a clone extension is generated for a schema.</param>
         /// <returns>The clone expression, throwing <see cref="NotSupportedException"/> for a runtime type with no generated clone.</returns>
-        private static string QueryUnionCloneExpression(OpenApiSchemaReference union, string source)
+        /// <exception cref="InvalidOperationException">An alternative of the union is neither an element nor a cloneable schema of the union's family.</exception>
+        private static string QueryUnionCloneExpression(OpenApiSchemaReference union, string source, Func<string, bool> queryIsCloneable)
         {
             var unionName = union.Reference.Id;
             var interfaceName = OpenApiDtoGenerator.QueryUnionInterfaceName(unionName);
-            var familyInterfaceName = QueryFamilyInterfaceName(unionName);
+            var familyInterfaceName = OpenApiDtoGenerator.QueryFamilyInterfaceName(unionName);
             var familyInstanceName = HandleBarArguments.QueryInstanceName(familyInterfaceName[1..]);
+            var alternativeNames = union.QueryUnionAlternativeNames();
+
+            var uncloneableAlternativeName = alternativeNames.FirstOrDefault(alternativeName => !ElementSchemaNames.Contains(alternativeName)
+                && !(queryIsCloneable(alternativeName) && OpenApiDtoGenerator.QueryFamilyInterfaceName(alternativeName) == familyInterfaceName));
+
+            if (uncloneableAlternativeName is not null)
+            {
+                throw new InvalidOperationException($"The alternative {uncloneableAlternativeName} of the union {unionName} is neither an element nor a cloneable {familyInterfaceName} schema");
+            }
 
             List<string> arms = ["null => null"];
 
-            if (union.QueryUnionAlternativeNames().Any(ElementSchemaNames.Contains))
+            if (alternativeNames.Any(ElementSchemaNames.Contains))
             {
                 arms.Add("SysML2.NET.Core.DTO.Root.Elements.IElement element => element.Clone()");
             }

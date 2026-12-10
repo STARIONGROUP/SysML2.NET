@@ -234,6 +234,20 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
         }
 
         /// <summary>
+        /// Queries the request or response family interface that the class generated for a schema implements
+        /// </summary>
+        /// <param name="schemaName">
+        /// The name of the schema
+        /// </param>
+        /// <returns>
+        /// <c>IRequest</c> for a request schema, otherwise <c>IResponse</c>
+        /// </returns>
+        internal static string QueryFamilyInterfaceName(string schemaName)
+        {
+            return schemaName.EndsWith(RequestSchemaNameSuffix, StringComparison.Ordinal) ? "IRequest" : "IResponse";
+        }
+
+        /// <summary>
         /// Queries the family interfaces that the class generated for a schema implements
         /// </summary>
         /// <param name="schemaName">
@@ -247,7 +261,7 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
         /// </returns>
         private static IEnumerable<string> QueryFamilyInterfaces(string schemaName, IOpenApiSchema schema)
         {
-            yield return schemaName.EndsWith(RequestSchemaNameSuffix, StringComparison.Ordinal) ? "IRequest" : "IResponse";
+            yield return QueryFamilyInterfaceName(schemaName);
 
             if (schema.QueryHasRequiredIdentifier())
             {

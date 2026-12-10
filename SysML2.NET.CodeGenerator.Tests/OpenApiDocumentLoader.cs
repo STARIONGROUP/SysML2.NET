@@ -24,7 +24,7 @@ namespace SysML2.NET.CodeGenerator.Tests
 
         public static Task<OpenApiDocument> LoadAsync() => LazyDocument.Value;
 
-        private static async Task<OpenApiDocument> LoadDocumentAsync()
+        public static async Task<OpenApiDocument> LoadDocumentAsync()
         {
             var path = Path.Combine(TestContext.CurrentContext.TestDirectory, "datamodel", "ptc-25-02-30.json");
 

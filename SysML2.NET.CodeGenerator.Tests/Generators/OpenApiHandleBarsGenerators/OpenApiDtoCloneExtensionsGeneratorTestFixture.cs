@@ -89,6 +89,19 @@ namespace SysML2.NET.CodeGenerator.Tests.Generators.OpenApiHandleBarsGenerators
                 Assert.That(requestCloneExtensions, Does.Contain("BranchRequest typedDto => typedDto.Clone()"));
                 Assert.That(requestCloneExtensions, Does.Not.Contain(" Branch typedDto"));
             }
+
+            var editableDocument = await OpenApiDocumentLoader.LoadDocumentAsync();
+            var dataAlternatives = ((OpenApiSchema)editableDocument.Components.Schemas["Data"]).OneOf;
+
+            dataAlternatives.Add(new OpenApiSchemaReference("BranchRequest", editableDocument));
+
+            await Assert.ThatAsync(() => new OpenApiDtoCloneExtensionsGenerator().GenerateCloneExtensionsAsync(editableDocument, this.outputDirectory, "DataVersion"),
+                Throws.TypeOf<InvalidOperationException>().With.Message.Contains("The alternative BranchRequest of the union Data "));
+
+            dataAlternatives[^1] = new OpenApiSchemaReference("Constraint", editableDocument);
+
+            await Assert.ThatAsync(() => new OpenApiDtoCloneExtensionsGenerator().GenerateCloneExtensionsAsync(editableDocument, this.outputDirectory, "DataVersion"),
+                Throws.TypeOf<InvalidOperationException>().With.Message.Contains("The alternative Constraint of the union Data "));
         }
 
         [Test]
