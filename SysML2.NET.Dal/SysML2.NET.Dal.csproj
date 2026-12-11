@@ -3,7 +3,7 @@
    <PropertyGroup>
       <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
        <LangVersion>14.0</LangVersion>
-       <Version>0.29.0</Version>
+       <Version>0.29.1</Version>
       <Description>A .NET implementation of the OMG SysML v2 specification data-acces-layer.</Description>
       <PackageId>SysML2.NET.Dal</PackageId>
       <Company>Starion Group S.A.</Company>
@@ -14,7 +14,7 @@
       <Authors>Sam Gerené</Authors>
       <RequireLicenseAcceptance>true</RequireLicenseAcceptance>
       <PackageReleaseNotes>
-          [Add] The SQL schema's resolve_commit_state_range resolves an ordered, bounded slice of the state of a commit (the next identities after a given one, optionally limited to some class kinds, ascending or descending) without resolving the whole state (#468)
+          [Fix] The SQL schema's resolve_commit_state_range seeks ix_data_identity_project_kind_id for each class kind it is restricted to, where it scanned every later identity of the project through data_identity_pkey once per kind (#487)
       </PackageReleaseNotes>
        <GenerateDocumentationFile>true</GenerateDocumentationFile>
        <GenerateSBOM>true</GenerateSBOM>

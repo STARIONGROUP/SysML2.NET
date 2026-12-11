@@ -3,7 +3,7 @@
     <PropertyGroup>
         <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
         <LangVersion>14.0</LangVersion>
-        <Version>0.29.0</Version>
+        <Version>0.29.1</Version>
         <Description>A .NET implementation of the OMG SysML v2 specification Extension and Helper methods.</Description>
         <PackageId>SysML2.NET.Extensions</PackageId>
         <Company>Starion Group S.A.</Company>
@@ -14,12 +14,7 @@
         <Authors>Sam Gerené</Authors>
         <RequireLicenseAcceptance>true</RequireLicenseAcceptance>
         <PackageReleaseNotes>
-            [Add] Clone creates a copy of a core DTO that keeps its identifier and property values, shares no collection with it and turns a null collection into an empty one, typed for every concrete DTO and on IElement (#448)
-            [Add] Original returns the non-cloned DTO a clone originates from, also for a clone of a clone, and null for an element that is not a clone (#448)
-            [Add] GetOwner returns the identifier of the owner of a DTO: the owning related element of a relationship owned by an element, else the owning relationship (#472)
-            [Add] GetStoredReferences lists the references held by the non-derived, non-composite properties of a DTO, owner pointers excluded, each with its property name, target and whether the property is a relationship end (#472)
-            [Add] GetDerivedRelationshipEnds lists the ends of a relationship that no property of it stores, with the derivation path that reaches them and the stored properties that hold their values (#472)
-            [Add] WithoutReferencesTo returns a copy of a DTO whose element-valued properties, composite lists and owner pointers included, no longer hold any of the given identifiers (#472)
+            [Add] MetaclassCatalog.ConcreteKindsOf returns the names of the concrete metaclasses that are the named metaclass or specialize it, directly or indirectly, and an empty set for a name that is no metaclass (#489)
         </PackageReleaseNotes>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <GenerateSBOM>true</GenerateSBOM>
