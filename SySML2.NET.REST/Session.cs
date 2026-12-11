@@ -279,25 +279,11 @@ namespace SySML2.NET.REST
         /// <exception cref="InvalidOperationException">
         /// Thrown when the server links a page whose cursor it already returned
         /// </exception>
-        private static async Task<List<IElement>> ReadElementsAsync(IPsmApiClient client, Guid projectId, Guid commitId, CancellationToken cancellationToken)
+        private static async Task<IReadOnlyList<IElement>> ReadElementsAsync(IPsmApiClient client, Guid projectId, Guid commitId, CancellationToken cancellationToken)
         {
-            var elements = new List<IElement>();
-            var readCursors = new HashSet<string>(StringComparer.Ordinal);
             var page = await client.GetElementsByProjectCommitAsync(projectId, commitId, cancellationToken: cancellationToken);
-            elements.AddRange(page.Records);
-
-            while (page.Next is { } next)
-            {
-                if (!readCursors.Add(next.Token))
-                {
-                    throw new InvalidOperationException("The server linked a page of elements that it already returned");
-                }
-
-                page = await client.GetElementsByProjectCommitAsync(projectId, commitId, queryParameters: new QueryParameters { PageAfter = next }, cancellationToken: cancellationToken);
-                elements.AddRange(page.Records);
-            }
-
-            return elements;
+            return await page.ReadAllAsync((parameters, token) => client.GetElementsByProjectCommitAsync(projectId, commitId, queryParameters: parameters, cancellationToken: token),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
         /// <summary>
