@@ -31,6 +31,7 @@
     </ItemGroup>
 
     <ItemGroup>
+      <None Include="Integration\Data\seed.sysml" CopyToOutputDirectory="PreserveNewest" />
       <None Include="..\SysML2.NET.Serializer.Json.Tests\Data\projects.000e9890-6935-43e6-a5d7-5d7cac601f4c.json" Link="Data\project.json" CopyToOutputDirectory="PreserveNewest" />
       <None Include="..\SysML2.NET.Serializer.Json.Tests\Data\projects.000e9890-6935-43e6-a5d7-5d7cac601f4c.branches.json" Link="Data\branches.json" CopyToOutputDirectory="PreserveNewest" />
       <None Include="..\SysML2.NET.Serializer.Json.Tests\Data\projects.000e9890-6935-43e6-a5d7-5d7cac601f4c.branches.c294a463-6c9c-47a8-b592-01252c5ab2a7.json" Link="Data\branch.json" CopyToOutputDirectory="PreserveNewest" />
