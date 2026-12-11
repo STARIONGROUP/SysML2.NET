@@ -36,9 +36,28 @@ namespace SySML2.NET.REST.Tests.Integration
                 Assert.That(SeedModel.Resolve(payloads), Is.Not.Null);
             }
 
+            var package = (Package)payloads[0];
+            var membership = (OwningMembership)payloads[1];
+            var partDefinition = (PartDefinition)payloads[2];
+            var seed = SeedModel.Default;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(package.owner, Is.Null);
+                Assert.That(package.ownedMember, Is.EqualTo([seed.PartDefinitionId]));
+                Assert.That(membership.membershipOwningNamespace, Is.EqualTo(seed.PackageId));
+                Assert.That(membership.ownedMemberElement, Is.EqualTo(seed.PartDefinitionId));
+                Assert.That(membership.relatedElement, Is.EqualTo([seed.PackageId, seed.PartDefinitionId]));
+                Assert.That(partDefinition.owner, Is.EqualTo(seed.PackageId));
+                Assert.That(partDefinition.owningNamespace, Is.EqualTo(seed.PackageId));
+                Assert.That(partDefinition.owningMembership, Is.EqualTo(seed.MembershipId));
+            }
+
             var renameRequest = SeedModel.Default.CreateRenameRequest("Truck");
 
-            Assert.That(renameRequest.Change.Select(change => change.Payload), Has.Exactly(1).TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo("Truck"));
+            Assert.That(renameRequest.Change.Select(change => change.Payload), Has.Exactly(1).TypeOf<PartDefinition>()
+                .With.Property(nameof(PartDefinition.DeclaredName)).EqualTo("Truck")
+                .And.Property(nameof(PartDefinition.owner)).EqualTo(seed.PackageId));
         }
 
         [Test]

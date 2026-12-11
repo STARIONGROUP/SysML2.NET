@@ -19,7 +19,13 @@ namespace SySML2.NET.REST.Tests.Integration
     using SysML2.NET.Core.DTO.Root.Namespaces;
     using SysML2.NET.Core.DTO.Systems.Parts;
     using SysML2.NET.Core.Root.Namespaces;
+    using SysML2.NET.Dal;
+    using SysML2.NET.Extensions;
     using SysML2.NET.PSM.DTO;
+
+    using OwningMembershipPoco = SysML2.NET.Core.POCO.Root.Namespaces.OwningMembership;
+    using PackagePoco = SysML2.NET.Core.POCO.Kernel.Packages.Package;
+    using PartDefinitionPoco = SysML2.NET.Core.POCO.Systems.Parts.PartDefinition;
 
     /// <summary>
     /// The model the live tests read: a root package owning one part definition, as written in <c>Integration/Data/seed.sysml</c>
@@ -115,35 +121,20 @@ namespace SySML2.NET.REST.Tests.Integration
         }
 
         /// <summary>
-        /// Creates the <see cref="CommitRequest"/> that adds the whole seed model
+        /// Creates the <see cref="CommitRequest"/> that adds the whole seed model, derived properties included
         /// </summary>
         /// <returns>
         /// The <see cref="CommitRequest"/> carrying one change per element
         /// </returns>
         public CommitRequest CreateCommitRequest()
         {
-            var package = new Package
-            {
-                Id = this.PackageId,
-                ElementId = this.PackageId.ToString(),
-                DeclaredName = PackageName,
-                OwnedRelationship = [this.MembershipId]
-            };
+            var (package, membership, partDefinition) = this.CreateModel(PartDefinitionName);
 
-            var membership = new OwningMembership
-            {
-                Id = this.MembershipId,
-                ElementId = this.MembershipId.ToString(),
-                Visibility = VisibilityKind.Public,
-                OwningRelatedElement = this.PackageId,
-                OwnedRelatedElement = [this.PartDefinitionId]
-            };
-
-            return CreateCommitRequest("Seed the default model", [package, membership, this.CreatePartDefinition(PartDefinitionName)]);
+            return CreateCommitRequest("Seed the default model", [package.ToDto(includeDerivedProperties: true), membership.ToDto(includeDerivedProperties: true), partDefinition.ToDto(includeDerivedProperties: true)]);
         }
 
         /// <summary>
-        /// Creates the <see cref="CommitRequest"/> that renames the <see cref="PartDefinition"/>
+        /// Creates the <see cref="CommitRequest"/> that renames the <see cref="PartDefinition"/>, derived properties included
         /// </summary>
         /// <param name="name">
         /// The new declared name
@@ -153,7 +144,9 @@ namespace SySML2.NET.REST.Tests.Integration
         /// </returns>
         public CommitRequest CreateRenameRequest(string name)
         {
-            return CreateCommitRequest(string.Create(CultureInfo.InvariantCulture, $"Rename the part definition to {name}"), [this.CreatePartDefinition(name)]);
+            var (_, _, partDefinition) = this.CreateModel(name);
+
+            return CreateCommitRequest(string.Create(CultureInfo.InvariantCulture, $"Rename the part definition to {name}"), [partDefinition.ToDto(includeDerivedProperties: true)]);
         }
 
         /// <summary>
@@ -178,23 +171,23 @@ namespace SySML2.NET.REST.Tests.Integration
         }
 
         /// <summary>
-        /// Creates the <see cref="PartDefinition"/> owned by the seed membership
+        /// Builds the seed model as POCOs, so that their derived properties can be computed
         /// </summary>
-        /// <param name="name">
-        /// The declared name
+        /// <param name="partDefinitionName">
+        /// The declared name of the part definition
         /// </param>
         /// <returns>
-        /// The <see cref="PartDefinition"/>
+        /// The root package, its owning membership and the part definition
         /// </returns>
-        private PartDefinition CreatePartDefinition(string name)
+        private (PackagePoco Package, OwningMembershipPoco Membership, PartDefinitionPoco PartDefinition) CreateModel(string partDefinitionName)
         {
-            return new PartDefinition
-            {
-                Id = this.PartDefinitionId,
-                ElementId = this.PartDefinitionId.ToString(),
-                DeclaredName = name,
-                OwningRelationship = this.MembershipId
-            };
+            var package = new PackagePoco { Id = this.PackageId, ElementId = this.PackageId.ToString(), DeclaredName = PackageName };
+            var membership = new OwningMembershipPoco { Id = this.MembershipId, ElementId = this.MembershipId.ToString(), Visibility = VisibilityKind.Public };
+            var partDefinition = new PartDefinitionPoco { Id = this.PartDefinitionId, ElementId = this.PartDefinitionId.ToString(), DeclaredName = partDefinitionName };
+
+            package.AssignOwnership(membership, partDefinition);
+
+            return (package, membership, partDefinition);
         }
     }
 }
