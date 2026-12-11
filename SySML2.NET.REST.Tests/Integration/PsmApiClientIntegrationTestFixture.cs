@@ -22,6 +22,7 @@ namespace SySML2.NET.REST.Tests.Integration
     using NUnit.Framework.Constraints;
 
     using SysML2.NET.Core.DTO.Kernel.Packages;
+    using SysML2.NET.Core.DTO.Root.Elements;
     using SysML2.NET.Core.DTO.Root.Namespaces;
     using SysML2.NET.Core.DTO.Systems.Parts;
     using SysML2.NET.Dal;
@@ -39,7 +40,7 @@ namespace SySML2.NET.REST.Tests.Integration
 
         private const string BaseAddressVariable = "SYSML2_API_BASE_ADDRESS";
 
-        private const int DatatypePageSize = 100;
+        private const int ListPageSize = 100;
 
         private const string ProjectNamePrefix = "SysML2.NET-it-";
 
@@ -53,8 +54,6 @@ namespace SySML2.NET.REST.Tests.Integration
 
         private static readonly string[] SelectedProperties = ["@id", "@type"];
 
-        private static readonly Guid[] SeedElementIds = [DefaultSeedModel.PackageId, DefaultSeedModel.MembershipId, DefaultSeedModel.PartDefinitionId];
-
         private readonly List<Guid> createdProjectIds = [];
 
         private LiveServerTestHost host;
@@ -67,6 +66,8 @@ namespace SySML2.NET.REST.Tests.Integration
 
         private Guid seedCommitId;
 
+        private SeedModel seed;
+
         [OneTimeSetUp]
         public async Task OneTimeSetUp()
         {
@@ -76,11 +77,21 @@ namespace SySML2.NET.REST.Tests.Integration
 
             this.client = this.host.Client;
 
-            var project = await this.CreateProjectAsync();
+            if (this.host.SeedProjectId is { } seedProjectId)
+            {
+                await this.OpenSeedProjectAsync(seedProjectId);
+            }
+            else
+            {
+                this.host.Require(ConformancePoint.ProjectService, ConformancePoint.ProjectDataVersioningService);
 
-            this.projectId = project.Id;
-            this.defaultBranchId = project.DefaultBranch;
-            this.seedCommitId = (await this.client.PostCommitByProjectAsync(this.projectId, DefaultSeedModel.CreateCommitRequest(), this.defaultBranchId)).Id;
+                var project = await this.CreateProjectAsync();
+
+                this.seed = SeedModel.Default;
+                this.projectId = project.Id;
+                this.defaultBranchId = project.DefaultBranch;
+                this.seedCommitId = (await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateCommitRequest(), this.defaultBranchId)).Id;
+            }
 
             await TestContext.Out.WriteLineAsync($"Testing on project {this.projectId}, seed commit {this.seedCommitId}");
         }
@@ -111,6 +122,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyDeleteBranchByProjectAndIdAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningService);
+
             var branch = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "to-delete", Head = this.seedCommitId });
 
             await this.client.DeleteBranchByProjectAndIdAsync(this.projectId, branch.Id);
@@ -125,6 +138,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyDeleteProjectByIdAsync()
         {
+            this.host.Require(ConformancePoint.ProjectService);
+
             var project = await this.CreateProjectAsync();
 
             await this.client.DeleteProjectByIdAsync(project.Id);
@@ -146,6 +161,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyDeleteQueryByProjectAndIdAsync()
         {
+            this.host.Require(ConformancePoint.QueryService);
+
             var query = await this.client.PostQueryByProjectAsync(this.projectId, CreatePartDefinitionQuery());
 
             await this.client.DeleteQueryByProjectAndIdAsync(this.projectId, query.Id);
@@ -158,6 +175,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyDeleteTagByProjectAndIdAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningService);
+
             var tag = await this.client.PostTagByProjectAsync(this.projectId, new TagRequest { Name = "to-delete", TaggedCommit = this.seedCommitId });
 
             await this.client.DeleteTagByProjectAndIdAsync(this.projectId, tag.Id);
@@ -172,15 +191,17 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyDiffAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningService);
+
             var branch = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "diff", Head = this.seedCommitId });
-            var renameCommit = await this.client.PostCommitByProjectAsync(this.projectId, DefaultSeedModel.CreateRenameRequest("Truck"), branch.Id);
+            var renameCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Truck"), branch.Id);
 
             var differences = await SupportedAsync(() => this.client.DiffAsync(this.projectId, this.seedCommitId, renameCommit.Id));
             var noDifferences = await this.client.DiffAsync(this.projectId, this.seedCommitId, this.seedCommitId);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(differences.Records.Select(difference => difference.CompareData?.Identity?.Id), Is.EquivalentTo([DefaultSeedModel.PartDefinitionId]));
+                Assert.That(differences.Records.Select(difference => difference.CompareData?.Identity?.Id), Is.EquivalentTo([this.seed.PartDefinitionId]));
                 Assert.That(noDifferences.Records, Is.Empty);
             }
 
@@ -190,6 +211,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetBranchesByProjectAndIdAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningServiceRead);
+
             var branch = await this.client.GetBranchesByProjectAndIdAsync(this.projectId, this.defaultBranchId);
 
             using (Assert.EnterMultipleScope())
@@ -205,6 +228,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetBranchesByProjectAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningServiceRead);
+
             var branches = await this.client.GetBranchesByProjectAsync(this.projectId);
 
             using (Assert.EnterMultipleScope())
@@ -219,16 +244,18 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetChangeByProjectCommitIdAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningServiceRead);
+
             var changes = await this.client.GetChangesByProjectCommitAsync(this.projectId, this.seedCommitId);
-            var partDefinitionChange = changes.Records.Single(change => change.Identity?.Id == DefaultSeedModel.PartDefinitionId);
+            var partDefinitionChange = changes.Records.Single(change => change.Identity?.Id == this.seed.PartDefinitionId);
 
             var change = await this.client.GetChangeByProjectCommitIdAsync(this.projectId, this.seedCommitId, partDefinitionChange.Id);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(change.Id, Is.EqualTo(partDefinitionChange.Id));
-                Assert.That(change.Identity?.Id, Is.EqualTo(DefaultSeedModel.PartDefinitionId));
-                Assert.That(change.Payload, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo(DefaultSeedModel.PartDefinitionName));
+                Assert.That(change.Identity?.Id, Is.EqualTo(this.seed.PartDefinitionId));
+                Assert.That(change.Payload, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo(SeedModel.PartDefinitionName));
             }
 
             await Assert.ThatAsync(() => this.client.GetChangeByProjectCommitIdAsync(this.projectId, this.seedCommitId, UnknownId), ThrowsNotFound());
@@ -237,11 +264,13 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetChangesByProjectCommitAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningServiceRead);
+
             var changes = await this.client.GetChangesByProjectCommitAsync(this.projectId, this.seedCommitId);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(changes.Records.Select(change => change.Identity?.Id), Is.EquivalentTo([DefaultSeedModel.PackageId, DefaultSeedModel.MembershipId, DefaultSeedModel.PartDefinitionId]));
+                Assert.That(changes.Records.Select(change => change.Identity?.Id), Is.EquivalentTo([this.seed.PackageId, this.seed.MembershipId, this.seed.PartDefinitionId]));
                 Assert.That(changes.Records.Select(change => change.Payload?.GetType()), Is.EquivalentTo([typeof(Package), typeof(OwningMembership), typeof(PartDefinition)]));
             }
 
@@ -251,6 +280,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetCommitByProjectAndIdAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningServiceRead);
+
             var commit = await this.client.GetCommitByProjectAndIdAsync(this.projectId, this.seedCommitId);
 
             using (Assert.EnterMultipleScope())
@@ -266,6 +297,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetCommitsByProjectAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningServiceRead);
+
             var commits = await this.client.GetCommitsByProjectAsync(this.projectId);
 
             using (Assert.EnterMultipleScope())
@@ -280,6 +313,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetDatatypeByIdAsync()
         {
+            this.host.Require(ConformancePoint.Meta);
+
             using (var datatype = await this.client.GetDatatypeByIdAsync(PartUsageDatatypeId))
             {
                 Assert.That(datatype.RootElement.GetProperty("$id").GetString(), Is.EqualTo(PartUsageDatatypeId));
@@ -291,6 +326,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetDatatypesAsync()
         {
+            this.host.Require(ConformancePoint.Meta);
+
             var firstPage = await this.client.GetDatatypesAsync(new QueryParameters { PageSize = PageSize });
 
             try
@@ -317,9 +354,11 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetElementByProjectCommitIdAsync()
         {
-            var element = await this.client.GetElementByProjectCommitIdAsync(this.projectId, this.seedCommitId, DefaultSeedModel.PartDefinitionId);
+            this.host.Require(ConformancePoint.ElementNavigationService);
 
-            Assert.That(element, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo(DefaultSeedModel.PartDefinitionName));
+            var element = await this.client.GetElementByProjectCommitIdAsync(this.projectId, this.seedCommitId, this.seed.PartDefinitionId);
+
+            Assert.That(element, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo(SeedModel.PartDefinitionName));
 
             await Assert.ThatAsync(() => this.client.GetElementByProjectCommitIdAsync(this.projectId, this.seedCommitId, UnknownId), ThrowsNotFound());
         }
@@ -327,6 +366,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetElementsByProjectCommitAsync()
         {
+            this.host.Require(ConformancePoint.ElementNavigationService);
+
             var firstPage = await this.client.GetElementsByProjectCommitAsync(this.projectId, this.seedCommitId, queryParameters: new QueryParameters { PageSize = PageSize });
 
             using (Assert.EnterMultipleScope())
@@ -337,7 +378,7 @@ namespace SySML2.NET.REST.Tests.Integration
 
             var secondPage = await this.client.GetElementsByProjectCommitAsync(this.projectId, this.seedCommitId, queryParameters: new QueryParameters { PageSize = PageSize, PageAfter = firstPage.Next });
 
-            Assert.That(firstPage.Records.Concat(secondPage.Records).Select(element => element.Id), Is.EquivalentTo([DefaultSeedModel.PackageId, DefaultSeedModel.MembershipId, DefaultSeedModel.PartDefinitionId]));
+            Assert.That(firstPage.Records.Concat(secondPage.Records).Select(element => element.Id), Is.EquivalentTo([this.seed.PackageId, this.seed.MembershipId, this.seed.PartDefinitionId]));
 
             await Assert.ThatAsync(() => this.client.GetElementsByProjectCommitAsync(this.projectId, UnknownId), ThrowsNotFound());
         }
@@ -345,6 +386,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetProjectByIdAsync()
         {
+            this.host.Require(ConformancePoint.ProjectServiceRead);
+
             var project = await this.client.GetProjectByIdAsync(this.projectId);
 
             using (Assert.EnterMultipleScope())
@@ -359,6 +402,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetProjectsAsync()
         {
+            this.host.Require(ConformancePoint.ProjectService);
+
             for (var projectIndex = 0; projectIndex < PageSize; projectIndex++)
             {
                 await this.CreateProjectAsync();
@@ -389,12 +434,16 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetProjectUsageByProjectCommitElementAsync()
         {
+            this.host.Require(ConformancePoint.ProjectUsageServiceRead);
+
             await Assert.ThatAsync(() => this.client.GetProjectUsageByProjectCommitElementAsync(this.projectId, this.seedCommitId, UnknownId), ThrowsNotFound());
         }
 
         [Test]
         public async Task VerifyGetQueriesByProjectAsync()
         {
+            this.host.Require(ConformancePoint.QueryService);
+
             var query = await this.client.PostQueryByProjectAsync(this.projectId, CreatePartDefinitionQuery());
 
             var queries = await this.client.GetQueriesByProjectAsync(this.projectId);
@@ -411,6 +460,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetQueryByProjectAndIdAsync()
         {
+            this.host.Require(ConformancePoint.QueryService);
+
             var query = await this.client.PostQueryByProjectAsync(this.projectId, CreatePartDefinitionQuery());
 
             var readQuery = await this.client.GetQueryByProjectAndIdAsync(this.projectId, query.Id);
@@ -428,14 +479,16 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetQueryResultsByProjectIdQueryAsync()
         {
+            this.host.Require(ConformancePoint.QueryServiceRead);
+
             var partDefinitions = await SupportedAsync(() => this.client.GetQueryResultsByProjectIdQueryAsync(this.projectId, CreatePartDefinitionQuery(), this.seedCommitId));
-            var package = await this.client.GetQueryResultsByProjectIdQueryAsync(this.projectId, CreateIdentifierQuery(DefaultSeedModel.PackageId), this.seedCommitId);
+            var package = await this.client.GetQueryResultsByProjectIdQueryAsync(this.projectId, CreateIdentifierQuery(this.seed.PackageId), this.seedCommitId);
             var unknownElement = await this.client.GetQueryResultsByProjectIdQueryAsync(this.projectId, CreateIdentifierQuery(UnknownId), this.seedCommitId);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(partDefinitions.Records.Select(result => result.Id), Is.EquivalentTo([DefaultSeedModel.PartDefinitionId]));
-                Assert.That(package.Records.Select(result => result.Id), Is.EquivalentTo([DefaultSeedModel.PackageId]));
+                Assert.That(partDefinitions.Records.Select(result => result.Id), Is.EquivalentTo([this.seed.PartDefinitionId]));
+                Assert.That(package.Records.Select(result => result.Id), Is.EquivalentTo([this.seed.PackageId]));
                 Assert.That(unknownElement.Records, Is.Empty);
             }
 
@@ -445,11 +498,13 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetQueryResultsByProjectIdQueryIdAsync()
         {
+            this.host.Require(ConformancePoint.QueryService);
+
             var query = await this.client.PostQueryByProjectAsync(this.projectId, CreatePartDefinitionQuery());
 
             var results = await this.client.GetQueryResultsByProjectIdQueryIdAsync(this.projectId, query.Id, this.seedCommitId);
 
-            Assert.That(results.Records.Select(result => result.Id), Is.EquivalentTo([DefaultSeedModel.PartDefinitionId]));
+            Assert.That(results.Records.Select(result => result.Id), Is.EquivalentTo([this.seed.PartDefinitionId]));
 
             await Assert.ThatAsync(() => this.client.GetQueryResultsByProjectIdQueryIdAsync(this.projectId, UnknownId, this.seedCommitId), ThrowsNotFound());
         }
@@ -457,9 +512,11 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetQueryResultsByProjectIdQueryPostAsync()
         {
+            this.host.Require(ConformancePoint.QueryServiceRead);
+
             var results = await this.client.GetQueryResultsByProjectIdQueryPostAsync(this.projectId, CreatePartDefinitionQuery(), this.seedCommitId);
 
-            Assert.That(results.Records.Select(result => result.Id), Is.EquivalentTo([DefaultSeedModel.PartDefinitionId]));
+            Assert.That(results.Records.Select(result => result.Id), Is.EquivalentTo([this.seed.PartDefinitionId]));
 
             await Assert.ThatAsync(() => this.client.GetQueryResultsByProjectIdQueryPostAsync(UnknownId, CreatePartDefinitionQuery()), ThrowsNotFound());
         }
@@ -467,19 +524,21 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetRelationshipsByProjectCommitRelatedElementAsync()
         {
-            var packageOutgoing = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, DefaultSeedModel.PackageId, Direction.@out);
-            var packageIncoming = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, DefaultSeedModel.PackageId, Direction.@in);
-            var packageBoth = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, DefaultSeedModel.PackageId, Direction.both);
-            var partDefinitionOutgoing = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, DefaultSeedModel.PartDefinitionId, Direction.@out);
-            var partDefinitionIncoming = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, DefaultSeedModel.PartDefinitionId, Direction.@in);
+            this.host.Require(ConformancePoint.ElementNavigationService);
+
+            var packageOutgoing = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, this.seed.PackageId, Direction.@out);
+            var packageIncoming = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, this.seed.PackageId, Direction.@in);
+            var packageBoth = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, this.seed.PackageId, Direction.both);
+            var partDefinitionOutgoing = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, this.seed.PartDefinitionId, Direction.@out);
+            var partDefinitionIncoming = await this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, this.seed.PartDefinitionId, Direction.@in);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(packageOutgoing.Records.Select(relationship => relationship.Id), Is.EquivalentTo([DefaultSeedModel.MembershipId]));
+                Assert.That(packageOutgoing.Records.Select(relationship => relationship.Id), Is.EquivalentTo([this.seed.MembershipId]));
                 Assert.That(packageIncoming.Records, Is.Empty);
-                Assert.That(packageBoth.Records.Select(relationship => relationship.Id), Is.EquivalentTo([DefaultSeedModel.MembershipId]));
+                Assert.That(packageBoth.Records.Select(relationship => relationship.Id), Is.EquivalentTo([this.seed.MembershipId]));
                 Assert.That(partDefinitionOutgoing.Records, Is.Empty);
-                Assert.That(partDefinitionIncoming.Records.Select(relationship => relationship.Id), Is.EquivalentTo([DefaultSeedModel.MembershipId]));
+                Assert.That(partDefinitionIncoming.Records.Select(relationship => relationship.Id), Is.EquivalentTo([this.seed.MembershipId]));
             }
 
             await Assert.ThatAsync(() => this.client.GetRelationshipsByProjectCommitRelatedElementAsync(this.projectId, this.seedCommitId, UnknownId), ThrowsNotFound());
@@ -488,9 +547,11 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetRootsByProjectCommitAsync()
         {
+            this.host.Require(ConformancePoint.ElementNavigationService);
+
             var roots = await this.client.GetRootsByProjectCommitAsync(this.projectId, this.seedCommitId);
 
-            Assert.That(roots.Records.Select(root => root.Id), Is.EquivalentTo([DefaultSeedModel.PackageId]));
+            Assert.That(roots.Records.Select(root => root.Id), Is.EquivalentTo([this.seed.PackageId]));
 
             await Assert.ThatAsync(() => this.client.GetRootsByProjectCommitAsync(this.projectId, UnknownId), ThrowsNotFound());
         }
@@ -498,6 +559,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetTagByProjectAndIdAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningService);
+
             var tag = await this.client.PostTagByProjectAsync(this.projectId, new TagRequest { Name = "read", TaggedCommit = this.seedCommitId });
 
             var readTag = await this.client.GetTagByProjectAndIdAsync(this.projectId, tag.Id);
@@ -515,6 +578,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyGetTagsByProjectAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningService);
+
             var tag = await this.client.PostTagByProjectAsync(this.projectId, new TagRequest { Name = "listed", TaggedCommit = this.seedCommitId });
 
             var tags = await this.client.GetTagsByProjectAsync(this.projectId);
@@ -531,18 +596,20 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyLoadBranchHead()
         {
+            this.host.Require(ConformancePoint.ProjectServiceRead, ConformancePoint.ProjectDataVersioningServiceRead, ConformancePoint.ElementNavigationService);
+
             await using var services = CreateSessionServices();
             await using var scope = services.CreateAsyncScope();
             var session = await OpenSessionAsync(scope.ServiceProvider);
 
             await session.LoadBranchHead(this.projectId, this.defaultBranchId, CancellationToken.None);
 
-            Assert.That(session.Assembler.Cache.Keys, Is.EquivalentTo(SeedElementIds));
+            Assert.That(session.Assembler.Cache.Keys, Is.EquivalentTo(this.seed.ElementIds));
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(session.CurrentCommit, Is.EqualTo((this.projectId, this.seedCommitId)));
-                Assert.That(session.Assembler.Cache[DefaultSeedModel.PartDefinitionId].Value.DeclaredName, Is.EqualTo(DefaultSeedModel.PartDefinitionName));
+                Assert.That(session.Assembler.Cache[this.seed.PartDefinitionId].Value.DeclaredName, Is.EqualTo(SeedModel.PartDefinitionName));
                 await Assert.ThatAsync(() => session.LoadBranchHead(this.projectId, UnknownId, CancellationToken.None), ThrowsNotFound());
                 Assert.That(session.CurrentCommit, Is.EqualTo((this.projectId, this.seedCommitId)));
             }
@@ -551,55 +618,59 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyLoadCommit()
         {
+            this.host.Require(ConformancePoint.ProjectServiceRead, ConformancePoint.ProjectDataVersioningService, ConformancePoint.ElementNavigationService);
+
             await using var services = CreateSessionServices();
             await using var scope = services.CreateAsyncScope();
             var session = await OpenSessionAsync(scope.ServiceProvider);
 
             await session.LoadCommit(this.projectId, this.seedCommitId, CancellationToken.None);
 
-            Assert.That(session.Assembler.Cache.Keys, Is.EquivalentTo(SeedElementIds));
+            Assert.That(session.Assembler.Cache.Keys, Is.EquivalentTo(this.seed.ElementIds));
 
-            var package = session.Assembler.Cache[DefaultSeedModel.PackageId].Value;
-            var membership = (SysML2.NET.Core.POCO.Root.Elements.IRelationship)session.Assembler.Cache[DefaultSeedModel.MembershipId].Value;
-            var partDefinition = session.Assembler.Cache[DefaultSeedModel.PartDefinitionId].Value;
+            var package = session.Assembler.Cache[this.seed.PackageId].Value;
+            var membership = (SysML2.NET.Core.POCO.Root.Elements.IRelationship)session.Assembler.Cache[this.seed.MembershipId].Value;
+            var partDefinition = session.Assembler.Cache[this.seed.PartDefinitionId].Value;
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(session.CurrentCommit, Is.EqualTo((this.projectId, this.seedCommitId)));
                 Assert.That(package.OwnedRelationship, Is.EquivalentTo([membership]));
                 Assert.That(membership.OwnedRelatedElement, Is.EquivalentTo([partDefinition]));
-                Assert.That(partDefinition.DeclaredName, Is.EqualTo(DefaultSeedModel.PartDefinitionName));
+                Assert.That(partDefinition.DeclaredName, Is.EqualTo(SeedModel.PartDefinitionName));
             }
 
             var branch = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "load-commit", Head = this.seedCommitId });
-            var renameCommit = await this.client.PostCommitByProjectAsync(this.projectId, DefaultSeedModel.CreateRenameRequest("Truck"), branch.Id);
+            var renameCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Truck"), branch.Id);
 
             await session.LoadCommit(this.projectId, renameCommit.Id, CancellationToken.None);
 
-            Assert.That(session.Assembler.Cache.Keys, Is.EquivalentTo(SeedElementIds));
+            Assert.That(session.Assembler.Cache.Keys, Is.EquivalentTo(this.seed.ElementIds));
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(session.CurrentCommit, Is.EqualTo((this.projectId, renameCommit.Id)));
-                Assert.That(session.Assembler.Cache[DefaultSeedModel.PartDefinitionId].Value, Is.SameAs(partDefinition));
+                Assert.That(session.Assembler.Cache[this.seed.PartDefinitionId].Value, Is.SameAs(partDefinition));
                 Assert.That(partDefinition.DeclaredName, Is.EqualTo("Truck"));
                 await Assert.ThatAsync(() => session.LoadCommit(this.projectId, UnknownId, CancellationToken.None), ThrowsNotFound());
                 Assert.That(session.CurrentCommit, Is.EqualTo((this.projectId, renameCommit.Id)));
-                Assert.That(session.Assembler.Cache.Keys, Is.EquivalentTo(SeedElementIds));
+                Assert.That(session.Assembler.Cache.Keys, Is.EquivalentTo(this.seed.ElementIds));
             }
         }
 
         [Test]
         public async Task VerifyMergeAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningService);
+
             var source = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "merge-source", Head = this.seedCommitId });
             var target = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "merge-target", Head = this.seedCommitId });
-            var sourceCommit = await this.client.PostCommitByProjectAsync(this.projectId, DefaultSeedModel.CreateRenameRequest("Bicycle"), source.Id);
+            var sourceCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Bicycle"), source.Id);
 
             var merge = await SupportedAsync(() => this.client.MergeAsync(this.projectId, [sourceCommit.Id], target.Id, description: "merge"));
 
             var mergedTarget = await this.client.GetBranchesByProjectAndIdAsync(this.projectId, target.Id);
-            var mergedPartDefinition = await this.client.GetElementByProjectCommitIdAsync(this.projectId, merge.Id, DefaultSeedModel.PartDefinitionId);
+            var mergedPartDefinition = await this.client.GetElementByProjectCommitIdAsync(this.projectId, merge.Id, this.seed.PartDefinitionId);
 
             using (Assert.EnterMultipleScope())
             {
@@ -608,8 +679,8 @@ namespace SySML2.NET.REST.Tests.Integration
                 Assert.That(mergedPartDefinition, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo("Bicycle"));
             }
 
-            await this.client.PostCommitByProjectAsync(this.projectId, DefaultSeedModel.CreateRenameRequest("Boat"), source.Id);
-            var conflictingCommit = await this.client.PostCommitByProjectAsync(this.projectId, DefaultSeedModel.CreateRenameRequest("Plane"), target.Id);
+            await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Boat"), source.Id);
+            var conflictingCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Plane"), target.Id);
 
             MergeConflictException conflict = null;
 
@@ -629,12 +700,14 @@ namespace SySML2.NET.REST.Tests.Integration
                 Assert.Inconclusive("The server answered the merge conflict without listing the conflicting data");
             }
 
-            Assert.That(conflict.Conflicts.Select(identity => identity.Id), Does.Contain(DefaultSeedModel.PartDefinitionId));
+            Assert.That(conflict.Conflicts.Select(identity => identity.Id), Does.Contain(this.seed.PartDefinitionId));
         }
 
         [Test]
         public async Task VerifyPostBranchByProjectAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningService);
+
             var branch = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "feature", Head = this.seedCommitId });
 
             var branches = await this.client.GetBranchesByProjectAsync(this.projectId);
@@ -652,13 +725,15 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyPostCommitByProjectAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningService);
+
             var branch = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "rename", Head = this.seedCommitId });
 
-            var commit = await this.client.PostCommitByProjectAsync(this.projectId, DefaultSeedModel.CreateRenameRequest("Car"), branch.Id);
+            var commit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Car"), branch.Id);
 
             var committedBranch = await this.client.GetBranchesByProjectAndIdAsync(this.projectId, branch.Id);
-            var renamed = await this.client.GetElementByProjectCommitIdAsync(this.projectId, commit.Id, DefaultSeedModel.PartDefinitionId);
-            var original = await this.client.GetElementByProjectCommitIdAsync(this.projectId, this.seedCommitId, DefaultSeedModel.PartDefinitionId);
+            var renamed = await this.client.GetElementByProjectCommitIdAsync(this.projectId, commit.Id, this.seed.PartDefinitionId);
+            var original = await this.client.GetElementByProjectCommitIdAsync(this.projectId, this.seedCommitId, this.seed.PartDefinitionId);
 
             using (Assert.EnterMultipleScope())
             {
@@ -666,15 +741,17 @@ namespace SySML2.NET.REST.Tests.Integration
                 Assert.That(commit.PreviousCommit, Is.EquivalentTo([this.seedCommitId]));
                 Assert.That(committedBranch.Head, Is.EqualTo(commit.Id));
                 Assert.That(renamed, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo("Car"));
-                Assert.That(original, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo(DefaultSeedModel.PartDefinitionName));
+                Assert.That(original, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo(SeedModel.PartDefinitionName));
             }
 
-            await Assert.ThatAsync(() => this.client.PostCommitByProjectAsync(UnknownId, DefaultSeedModel.CreateRenameRequest("Car")), ThrowsClientError());
+            await Assert.ThatAsync(() => this.client.PostCommitByProjectAsync(UnknownId, this.seed.CreateRenameRequest("Car")), ThrowsClientError());
         }
 
         [Test]
         public async Task VerifyPostProjectAsync()
         {
+            this.host.Require(ConformancePoint.ProjectService);
+
             var project = await this.CreateProjectAsync();
 
             var readProject = await this.client.GetProjectByIdAsync(project.Id);
@@ -691,6 +768,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyPostQueryByProjectAsync()
         {
+            this.host.Require(ConformancePoint.QueryService);
+
             var query = await this.client.PostQueryByProjectAsync(this.projectId, CreatePartDefinitionQuery());
 
             using (Assert.EnterMultipleScope())
@@ -706,6 +785,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyPostTagByProjectAsync()
         {
+            this.host.Require(ConformancePoint.ProjectDataVersioningService);
+
             var tag = await this.client.PostTagByProjectAsync(this.projectId, new TagRequest { Name = "seed", TaggedCommit = this.seedCommitId });
 
             using (Assert.EnterMultipleScope())
@@ -720,15 +801,18 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyPutProjectByIdAsync()
         {
+            this.host.Require(ConformancePoint.ProjectService);
+
+            var createdProject = await this.CreateProjectAsync();
             var name = $"{ProjectNamePrefix}{Guid.NewGuid()}";
 
-            var project = await this.client.PutProjectByIdAsync(this.projectId, new ProjectRequest { Name = name, DefaultBranch = this.defaultBranchId });
+            var project = await this.client.PutProjectByIdAsync(createdProject.Id, new ProjectRequest { Name = name, DefaultBranch = createdProject.DefaultBranch });
 
-            var readProject = await this.client.GetProjectByIdAsync(this.projectId);
+            var readProject = await this.client.GetProjectByIdAsync(createdProject.Id);
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(project.Id, Is.EqualTo(this.projectId));
+                Assert.That(project.Id, Is.EqualTo(createdProject.Id));
                 Assert.That(project.Name, Is.EqualTo(name));
                 Assert.That(readProject.Name, Is.EqualTo(name));
             }
@@ -739,6 +823,8 @@ namespace SySML2.NET.REST.Tests.Integration
         [Test]
         public async Task VerifyPutQueryByProjectAndIdAsync()
         {
+            this.host.Require(ConformancePoint.QueryService);
+
             var query = await this.client.PostQueryByProjectAsync(this.projectId, CreatePartDefinitionQuery());
             var request = CreatePartDefinitionQuery();
             request.Name = "renamed";
@@ -848,6 +934,31 @@ namespace SySML2.NET.REST.Tests.Integration
             return project;
         }
 
+        private async Task OpenSeedProjectAsync(Guid seedProjectId)
+        {
+            this.host.Require(ConformancePoint.ProjectServiceRead, ConformancePoint.ProjectDataVersioningServiceRead, ConformancePoint.ElementNavigationService);
+
+            var project = await this.client.GetProjectByIdAsync(seedProjectId);
+            var defaultBranch = await this.client.GetBranchesByProjectAndIdAsync(seedProjectId, project.DefaultBranch);
+
+            this.projectId = seedProjectId;
+            this.defaultBranchId = defaultBranch.Id;
+            this.seedCommitId = defaultBranch.Head ?? throw new InvalidOperationException($"The default branch of the seed project {seedProjectId} has no head commit");
+
+            var elements = new List<IElement>();
+            Page? pageAfter = null;
+
+            do
+            {
+                var page = await this.client.GetElementsByProjectCommitAsync(this.projectId, this.seedCommitId, queryParameters: new QueryParameters { PageSize = ListPageSize, PageAfter = pageAfter });
+                elements.AddRange(page.Records);
+                pageAfter = page.Next;
+            }
+            while (pageAfter.HasValue);
+
+            this.seed = SeedModel.Resolve(elements) ?? throw new InvalidOperationException($"The head of the default branch of the seed project {seedProjectId} holds no seed model as written in Integration/Data/seed.sysml");
+        }
+
         private async Task<List<string>> ReadDatatypeIdsAsync()
         {
             var datatypeIds = new List<string>();
@@ -855,7 +966,7 @@ namespace SySML2.NET.REST.Tests.Integration
 
             do
             {
-                var page = await this.client.GetDatatypesAsync(new QueryParameters { PageSize = DatatypePageSize, PageAfter = pageAfter });
+                var page = await this.client.GetDatatypesAsync(new QueryParameters { PageSize = ListPageSize, PageAfter = pageAfter });
 
                 foreach (var datatypes in page.Records)
                 {
