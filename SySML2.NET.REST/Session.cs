@@ -103,6 +103,11 @@ namespace SySML2.NET.REST
         public IPsmApiClient Client { get; private set; }
 
         /// <summary>
+        /// Gets the loaded project and branch, including a branch without a head, or null after detached loading or closing.
+        /// </summary>
+        public (Guid ProjectId, Guid BranchId)? CurrentBranch { get; private set; }
+
+        /// <summary>
         /// Gets the project and commit whose element model the session holds, or <c>null</c> when it holds none
         /// </summary>
         public (Guid ProjectId, Guid CommitId)? CurrentCommit => this.loadedCommit is { CommitId: { } commitId } loaded ? (loaded.ProjectId, commitId) : null;
@@ -114,6 +119,7 @@ namespace SySML2.NET.REST
         {
             this.generation++;
             this.loadedCommit = null;
+            this.CurrentBranch = null;
             this.Assembler.Synchronize([], this.Assembler.Cache.Keys.ToList());
             this.Client = null;
         }
@@ -136,6 +142,7 @@ namespace SySML2.NET.REST
         /// <exception cref="InvalidOperationException">
         /// Thrown when the session is closed, or when the server links a page of elements that it already returned
         /// </exception>
+        /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         public async Task LoadBranchHead(Guid projectId, Guid branchId, CancellationToken cancellationToken)
         {
             var client = this.QueryOpenClient();
@@ -143,13 +150,26 @@ namespace SySML2.NET.REST
 
             var branch = await client.GetBranchesByProjectAndIdAsync(projectId, branchId, cancellationToken);
 
-            if (branch.Head is { } headId)
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (readGeneration != this.generation)
             {
-                await this.LoadCommit(projectId, headId, cancellationToken);
                 return;
             }
 
-            this.Load((projectId, null), [], readGeneration);
+            if (branch.Head is { } headId)
+            {
+                await this.LoadCommit(projectId, headId, cancellationToken);
+            }
+            else
+            {
+                this.Load((projectId, null), [], readGeneration);
+            }
+
+            if (readGeneration == this.generation)
+            {
+                this.CurrentBranch = (projectId, branchId);
+            }
         }
 
         /// <summary>
@@ -170,19 +190,28 @@ namespace SySML2.NET.REST
         /// <exception cref="InvalidOperationException">
         /// Thrown when the session is closed, or when the server links a page of elements that it already returned
         /// </exception>
+        /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         public async Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken)
         {
             var client = this.QueryOpenClient();
+            cancellationToken.ThrowIfCancellationRequested();
 
             if (this.CurrentCommit == (projectId, commitId))
             {
+                this.CurrentBranch = null;
                 return;
             }
 
             var readGeneration = this.generation;
             var elements = await ReadElementsAsync(client, projectId, commitId, cancellationToken);
 
+            cancellationToken.ThrowIfCancellationRequested();
             this.Load((projectId, commitId), elements, readGeneration);
+
+            if (readGeneration == this.generation)
+            {
+                this.CurrentBranch = null;
+            }
         }
 
         /// <summary>
