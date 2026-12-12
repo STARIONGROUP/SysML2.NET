@@ -31,6 +31,14 @@ namespace SySML2.NET.REST
         IPsmApiClient Client { get; }
 
         /// <summary>
+        /// Gets the project and branch whose model is loaded, or null for a detached commit or an unloaded context.
+        /// </summary>
+        /// <remarks>
+        /// Contexts that do not track branch selection retain the default null result.
+        /// </remarks>
+        (Guid ProjectId, Guid BranchId)? CurrentBranch => null;
+
+        /// <summary>
         /// Gets the project and commit whose element model the session holds, or <c>null</c> when it holds none
         /// </summary>
         (Guid ProjectId, Guid CommitId)? CurrentCommit { get; }
@@ -53,6 +61,7 @@ namespace SySML2.NET.REST
         /// <exception cref="InvalidOperationException">
         /// Thrown when the session is closed, or when the server links a page of elements that it already returned
         /// </exception>
+        /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         Task LoadBranchHead(Guid projectId, Guid branchId, CancellationToken cancellationToken);
 
         /// <summary>
@@ -73,6 +82,7 @@ namespace SySML2.NET.REST
         /// <exception cref="InvalidOperationException">
         /// Thrown when the session is closed, or when the server links a page of elements that it already returned
         /// </exception>
+        /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken);
     }
 }
