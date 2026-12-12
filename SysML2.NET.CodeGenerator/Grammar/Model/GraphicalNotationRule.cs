@@ -29,6 +29,11 @@ namespace SysML2.NET.CodeGenerator.Grammar.Model
         public bool IsPartial { get; set; }
 
         /// <summary>
+        /// Gets or sets the number of the SysML 2.0 clause whose section of the grammar declares the production, such as <c>8.2.3.11</c>
+        /// </summary>
+        public string Clause { get; set; }
+
+        /// <summary>
         /// Gets the <see cref="GraphicalAlternatives" /> defined by the production
         /// </summary>
         public List<GraphicalAlternatives> Alternatives { get; } = [];

@@ -368,6 +368,10 @@
       <Link>datamodel\SysML-graphical-bnf.kgbnf</Link>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\Resources\SysML-graphical-shape-mappings.json">
+      <Link>datamodel\SysML-graphical-shape-mappings.json</Link>
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </Content>
     <Content Include="..\Resources\SysML-textual-bnf.kebnf">
       <Link>datamodel\SysML-textual-bnf.kebnf</Link>
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
