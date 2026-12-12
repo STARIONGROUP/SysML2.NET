@@ -19,6 +19,22 @@ SYSML2_API_BASE_ADDRESS=<base address> \
   dotnet test SySML2.NET.REST.Tests --filter "FullyQualifiedName~PsmApiClientIntegrationTestFixture"
 ```
 
+## OpenMBEE Flexo
+
+Flexo stores projects under an organisation that must exist before the first project is created; without it, `POST /projects` answers `404` and every test fails in `OneTimeSetUp`. The quad store keeps its data in memory, so repeat this step after every restart.
+
+1. Start the services with the `docker-compose.yml` of `Open-MBEE/flexo-mms-sysmlv2`.
+2. Create the organisation named by `FLEXO_SYSMLV2_ORG` (default `sysmlv2`) on the Flexo MMS layer 1 service, with the bearer token from `FLEXO_AUTH`:
+
+```bash
+curl -X PUT "<layer 1 address>/orgs/sysmlv2" \
+  -H "Authorization: <FLEXO_AUTH>" \
+  -H "Content-Type: text/turtle" \
+  --data-binary '<> <http://purl.org/dc/terms/title> "sysmlv2"@en .'
+```
+
+3. Run the scenario as for a server with full read/write conformance, with the base address of the `flexo-sysmlv2` service.
+
 ## A read-only server, for example Eclipse SysON
 
 1. Start the server: `docker compose up` with the `docker-compose.yml` of the SysON release.
