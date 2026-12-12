@@ -39,7 +39,7 @@ namespace SySML2.NET.REST.Tests
 
             var builder = new QueryStringBuilder(new QueryParameters { PageSize = 2, PageAfter = page, PageBefore = page });
 
-            Assert.That(builder.ToString(), Is.EqualTo($"?page[size]=2&page[after]={Uri.EscapeDataString(page.ToString())}&page[before]={Uri.EscapeDataString(page.ToString())}"));
+            Assert.That(builder.ToString(), Is.EqualTo($"?page%5Bsize%5D=2&page%5Bafter%5D={Uri.EscapeDataString(page.ToString())}&page%5Bbefore%5D={Uri.EscapeDataString(page.ToString())}"));
         }
 
         [Test]

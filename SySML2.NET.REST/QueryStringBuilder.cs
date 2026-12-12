@@ -71,7 +71,7 @@ namespace SySML2.NET.REST
 
             if (text is not null)
             {
-                this.parameters.Add($"{name}={text}");
+                this.parameters.Add($"{Uri.EscapeDataString(name)}={text}");
             }
         }
 
