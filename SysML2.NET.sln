@@ -84,6 +84,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SysML2.NET.Identifiers", "S
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SysML2.NET.Identifiers.Tests", "SysML2.NET.Identifiers.Tests\SysML2.NET.Identifiers.Tests.csproj", "{D4E4904B-EF81-4615-B151-00DEFF5D59BB}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "SySML2.NET.REST.Conformance.Tests", "SySML2.NET.REST.Conformance.Tests\SySML2.NET.REST.Conformance.Tests.csproj", "{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -406,6 +408,18 @@ Global
 		{D4E4904B-EF81-4615-B151-00DEFF5D59BB}.Release|x64.Build.0 = Release|Any CPU
 		{D4E4904B-EF81-4615-B151-00DEFF5D59BB}.Release|x86.ActiveCfg = Release|Any CPU
 		{D4E4904B-EF81-4615-B151-00DEFF5D59BB}.Release|x86.Build.0 = Release|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Debug|x64.Build.0 = Debug|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Debug|x86.Build.0 = Debug|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Release|x64.ActiveCfg = Release|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Release|x64.Build.0 = Release|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Release|x86.ActiveCfg = Release|Any CPU
+		{344D46D7-BDC4-46E0-9FDF-B0EA5E3363F9}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
