@@ -182,6 +182,16 @@ namespace SysML2.NET.Serializer.Json.Tests
                 Assert.That(json.GetProperty("alias").EnumerateArray().Select(item => item.GetString()), Is.EqualTo(expectedAlias));
                 Assert.That(json.GetProperty("deleted").GetDateTime(), Is.EqualTo(this.branch.Deleted.Value));
             }
+
+            var headlessBranch = new Branch { Id = Guid.NewGuid(), Name = "headless", OwningProject = this.project.Id };
+
+            json = this.SerializeToJsonElement(headlessBranch);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(json.GetProperty("head").ValueKind, Is.EqualTo(JsonValueKind.Null));
+                Assert.That(json.GetProperty("referencedCommit").ValueKind, Is.EqualTo(JsonValueKind.Null));
+            }
         }
 
         [Test]

@@ -29,7 +29,7 @@ namespace SysML2.NET.PSM.DTO
             {
                 Alias = [.. this.Alias ?? []],
                 Description = this.Description,
-                Head = this.Head ?? Guid.Empty,
+                Head = this.Head,
                 Name = this.Name
             };
         }

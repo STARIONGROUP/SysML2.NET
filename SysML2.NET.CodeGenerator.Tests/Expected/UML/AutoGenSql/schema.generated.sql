@@ -462,13 +462,13 @@ CREATE TRIGGER trg_commit_parent_version
     EXECUTE FUNCTION sysml2.assert_commit_version_compatible();
 
 -- Branch and Tag are both CommitReference. Branch is mutable + destructible; Tag is immutable +
--- destructible (Clause 7.1.2 mutability table).
+-- destructible (Clause 7.1.2 mutability table). Branch.head is [0..1]: NULL until the first commit.
 CREATE TABLE sysml2.branch (
     id              uuid        NOT NULL,
     project_id      uuid        NOT NULL REFERENCES sysml2.project (id) ON DELETE CASCADE,
     name            text        NULL,
     description     text        NULL,
-    head_commit_id  uuid        NOT NULL REFERENCES sysml2.commit (id),
+    head_commit_id  uuid        NULL REFERENCES sysml2.commit (id),
 
     -- The base of the branch_head OVERLAY (see §9): a commit for which a commit_checkpoint has
     -- been materialized (service-enforced invariant). branch_head then stores ONLY the

@@ -178,6 +178,17 @@ namespace SysML2.NET.Tests.PSM.DTO
                 Assert.That(result.OwningProject, Is.EqualTo(record.OwningProject));
                 Assert.That(RoundTrip<BranchRequest, PIM.DTO.Branch>(record).Head, Is.EqualTo(record.Head));
             }
+
+            record.Head = null;
+            model.FromPim(record);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(model.Head, Is.Null);
+                Assert.That(model.ReferencedCommit, Is.Null);
+                Assert.That(model.ToPim().Head, Is.Null);
+                Assert.That(RoundTrip<BranchRequest, PIM.DTO.Branch>(record).Head, Is.Null);
+            }
         }
 
         [Test]

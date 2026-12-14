@@ -109,9 +109,16 @@ namespace SysML2.NET.Serializer.Json.PSM
             writer.WriteString("@id"u8, branch.OwningProject);
             writer.WriteEndObject();
 
-            writer.WriteStartObject("referencedCommit"u8);
-            writer.WriteString("@id"u8, branch.ReferencedCommit);
-            writer.WriteEndObject();
+            if (branch.ReferencedCommit.HasValue)
+            {
+                writer.WriteStartObject("referencedCommit"u8);
+                writer.WriteString("@id"u8, branch.ReferencedCommit.Value);
+                writer.WriteEndObject();
+            }
+            else
+            {
+                writer.WriteNull("referencedCommit"u8);
+            }
 
             writer.WriteEndObject();
         }

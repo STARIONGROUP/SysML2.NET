@@ -8,7 +8,7 @@ the "what is everything for, and when do I use it" companion to:
 - `doc/SQLSCHEMA.md` — the compact design reference (tables, numbers, audit, open defects)
 - `doc/SQLSCHEMA-GUIDE.md` — the long-form architectural guide (the *why* in depth)
 - `doc/IMPACT-RADIUS.md` — the derived-property engine design sketch
-- `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` — the executable proof of every flow below (81 `PASS` assertions)
+- `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` — the executable proof of every flow below (82 `PASS` assertions)
 
 Every flow cites the smoke-test assertions that prove it (`PASS 9a–9f`, etc.) and the guide
 section that explains it in depth (`guide §10.2`, etc.). If you want to *see* a flow run, open
@@ -139,7 +139,7 @@ model so registry drift is caught at the same time.
 | Step | Part | Why |
 |---|---|---|
 | 1 | `INSERT project (id, name, created)` | The container. `target_model_version_id` stays NULL (= unrestricted release policy) unless the operator sets one. |
-| 2 | Create the first commit (flow 4) and the default branch pointing at it | A project without a branch has no readable head. |
+| 2 | `INSERT branch (id, project_id, name)` — the default branch, `head_commit_id` NULL | `Branch.head` is `[0..1]`: the branch has no head until the first commit (flow 4) moves it from NULL (PASS 20b). |
 | 3 | `UPDATE project SET default_branch_id = …` | The FK `project → branch → project` is circular, so it is `DEFERRABLE INITIALLY DEFERRED`; create both in one transaction. |
 
 PASS 19a/19b cover list, read and rename (`project` is mutable per Clause 7.1.2). The smoke
@@ -163,11 +163,11 @@ variation of it.
 | 1 | Read the branch's `head_commit_id` (the expected parent) | The parent the client built against — needed for the CAS in step 8. |
 | 2 | `INSERT data_identity (id, project_id, class_kind)` — one per **new** element | Mints the stable `@id`, typed with the metaclass that will never change. Existing elements already have theirs. |
 | 3 | `INSERT commit (…, created = clock_timestamp(), model_version_id)` | `clock_timestamp()`, not `now()`: a transaction that began before the current head committed would otherwise stamp *earlier* than its parent and trip the monotonicity trigger (guide §18.2). |
-| 4 | `INSERT commit_parent (commit, parent, ordinal 0)` | `trg_commit_parent_monotonic` validates child newer than parent (PASS 6); `trg_commit_parent_version` validates the release (PASS 11c). |
+| 4 | `INSERT commit_parent (commit, parent, ordinal 0)` — none when the branch has no head yet | `trg_commit_parent_monotonic` validates child newer than parent (PASS 6); `trg_commit_parent_version` validates the release (PASS 11c). |
 | 5 | `INSERT element_version` — one row per element in the change set, with `class_kind`, Element's own columns, and `stored_json` | The system-of-record row plus the pre-serialized read model. The composite FK `(identity_id, class_kind)` makes a version that contradicts its identity's metaclass impossible (PASS 12a). `ux_element_version_identity_commit` enforces one version per element per commit. |
 | 6 | `INSERT <subtype>_version` rows for each storage-declaring ancestor (a `PartUsage` → `type_version`, `feature_version`, `usage_version`, `occurrence_usage_version`) + link-table rows (`element_owned_relationship`, …) | Normalized columns carry the FKs, NOT NULLs, DEFAULTs and reverse-lookup indexes. Which tables a metaclass participates in comes from the generated descriptors (guide §12.2). |
 | 7 | `INSERT derived_version` — for the change set **and** every element whose derived values changed (the impact radius), with the promoted six columns extracted | Axiom 2. Computed by `SysML2.NET/Extend/*.Compute*` against the parent snapshot + change set; the engine design is `doc/IMPACT-RADIUS.md`. For the first commit the radius is just the new elements. |
-| 8 | `UPDATE branch SET head_commit_id = :new WHERE id = :b AND head_commit_id = :expected` — rowcount 0 → ROLLBACK, 409 | The **compare-and-swap** (guide §18.2, normative). Without it two concurrent committers silently lose one commit. |
+| 8 | `UPDATE branch SET head_commit_id = :new WHERE id = :b AND head_commit_id IS NOT DISTINCT FROM :expected` — rowcount 0 → ROLLBACK, 409 | The **compare-and-swap** (guide §18.2, normative). Without it two concurrent committers silently lose one commit. `IS NOT DISTINCT FROM` lets the first commit match a NULL head (PASS 20b). |
 | 9 | `INSERT branch_head … ON CONFLICT (project_id, branch_id, identity_id) DO UPDATE` — one upsert per change-set element | Keeps the overlay = divergence from base, O(changeset). |
 | 10 | `COMMIT` | One transaction: pure inserts + one branch-row update. |
 | 11 | *(after commit, synchronous)* `validate_references_in_commit(project, commit)` | O(change set); gates acceptance (flow 14). |
@@ -311,7 +311,7 @@ its own overlay rows. Measured: 16 writers on 16 branches, 2,200–3,500 commits
 (`SpreadBranches_OneWriterPerBranch_NoConflicts`).
 
 **Same branch: exactly one winner per head value.** The CAS `UPDATE branch … WHERE
-head_commit_id = :expected` lets exactly one of N racing transactions through; losers see
+head_commit_id IS NOT DISTINCT FROM :expected` lets exactly one of N racing transactions through; losers see
 rowcount 0, roll back, return 409, and the client rebases. Measured: 16 writers hammering one
 branch with zero think time, ~1,000 attempts/s, 83% conflict rate (the deliberate worst case),
 0 errors, 0 deadlocks, heads strictly linear, losers wrote nothing
@@ -460,7 +460,7 @@ straight off the checkpoint PK (flow 13).
 
 `Branch.Head` and `Tag.TaggedCommit` both redefine `CommitReference.ReferencedCommit` on the
 .NET side (`SysML2.NET/PIM/DTO/CommitReference.cs`); the tables mirror that with the same
-column shape.
+column shape, except that `branch.head_commit_id` is nullable (`Branch.Head` is `[0..1]`).
 
 ---
 
@@ -695,7 +695,7 @@ plus catastrophic — is the schema's general FK philosophy.
 | 3 | Run `SQLSchemaGeneratorTestFixture` | Drives `SQLSchemaGenerator.cs` → renders `SysML2.NET.CodeGenerator/Templates/Uml/core-sql-schema.hbs`: hand-written sections verbatim (PIM, API data records, resolvers, read path), `[GENERATED]` sections via the seven helpers in `SqlSchemaHelpers.cs` (enums, registry seeds, link + subtype tables, views, validators, partition list) using the census in `SqlSchemaExtensions.cs`. Output: `bin/…/UML/_SysML2.NET.Sql/schema.sql`, compared with `Expected/UML/AutoGenSql/schema.generated.sql`. |
 | 4 | Copy the reviewed output over the expected file and `SysML2.NET.Dal/AutoGenSql/` | The expected file is the generator test's oracle; the Dal script is what ships (guide §17.1 on released scripts). |
 | 5 | Run `ClassKindEnumGeneratorTestFixture` and `SqlSchemaScriptsTestFixture` | Regenerates `ClassKind.cs` from the same registry; checks the shipped scripts seed every compiled member. |
-| 6 | Run the `Integration` fixtures (`SqlSchemaSmokeTestFixture`, `SqlSchemaConcurrencyTestFixture`) | Installs the generated schema on a PostgreSQL 18 Testcontainer and runs the 81-assertion smoke + the concurrency suite. |
+| 6 | Run the `Integration` fixtures (`SqlSchemaSmokeTestFixture`, `SqlSchemaConcurrencyTestFixture`) | Installs the generated schema on a PostgreSQL 18 Testcontainer and runs the 82-assertion smoke + the concurrency suite. |
 | 7 | Update the documents under `doc/` | `doc/SQLSCHEMA.md`, `doc/SQLSCHEMA-GUIDE.md`, this file, `doc/IMPACT-RADIUS.md` and the review's finding status must follow the schema (CLAUDE.md). |
 
 Census rules the generator encodes (and that are easy to get wrong by hand, guide §3): declared
@@ -719,7 +719,7 @@ All under `SysML2.NET.CodeGenerator.Tests/Generators/UmlHandleBarsGenerators/` u
 | `SqlSchemaSmokeTestFixture` (`Integration`) | Docker | Generates the schema in-process, installs it, runs `schema.smoke.sql`; the expected PASS count is read from the script itself. **Every flow in this document, end to end.** |
 | `SqlSchemaConcurrencyTestFixture` (`Integration`) | Docker | Flows 9 and 9b under real concurrency: hot-branch race, spread branches, reads under write storm; invariants C1–C5 (one winner per head, linear chains, losers write nothing, overlay coherence). |
 | `SqlSchemaBenchmarkTestFixture` (`Benchmark`) | Docker | Flows 4, 5, 7, 7b, 8, 13, 14 at scale with authentic serializer payloads: load throughput, commit latency, checkpoint builds, branch fleet, reads at every distance, keyset-page plan shape, both validation tiers, root-rename burst, UUIDv4 vs v7, bloat. Latencies are reported, invariants asserted. Knobs: `SYSML2_BENCH_ELEMENTS`, `SYSML2_BENCH_COMMITS`, `SYSML2_BENCH_BRANCHES`. |
-| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 81 assertions; written to run against the hand-written `schema.golden.sql` as well (every object it touches exists there), except PASS 30a–30e, which need `resolve_commit_state_range`. |
+| `schema.smoke.sql` directly via `psql` | PostgreSQL | Same 82 assertions; written to run against the hand-written `schema.golden.sql` as well (every object it touches exists there), except PASS 30a–30e, which need `resolve_commit_state_range`. |
 | `schema.concurrency.*.sql` via `pgbench` | PostgreSQL | The SQL-only route to the concurrency suite. |
 | `SysML2.NET.Serializer.Json.Tests` PIM fixtures | nothing | The .NET records round-trip (multi-parent `previousCommits`, `DataVersion` with null payload = tombstone, `Query.orderBy`, `ProjectUsage.usedProjectCommit`). |
 

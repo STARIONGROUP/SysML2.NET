@@ -76,7 +76,7 @@ namespace SysML2.NET.Serializer.Json.PIM.DTO
                     dtoInstance.Alias.Add(item.GetString());
                 }
             }
-            else 
+            else
             {
                 if (logger.IsEnabled(LogLevel.Debug))
                 {
@@ -121,22 +121,13 @@ namespace SysML2.NET.Serializer.Json.PIM.DTO
             if (jsonElement.TryGetProperty("head"u8, out JsonElement headProperty)
                 || jsonElement.TryGetProperty("referencedCommit"u8, out headProperty))
             {
-                if (headProperty.ValueKind == JsonValueKind.Null)
+                if (headProperty.ValueKind != JsonValueKind.Null && headProperty.TryGetProperty("@id"u8, out JsonElement headIdProperty))
                 {
-                    if (logger.IsEnabled(LogLevel.Warning))
+                    var propertyValue = headIdProperty.GetString();
+
+                    if (propertyValue != null)
                     {
-                        logger.LogWarning("the head Json property was null which should not be allowed: Branch {Identifier}", dtoInstance.Id);
-                    }
-                }
-                else
-                {
-                    if (headProperty.TryGetProperty("@id"u8, out JsonElement headIdProperty))
-                    {
-                        var propertyValue = headIdProperty.GetString();
-                        if (propertyValue != null)
-                        {
-                            dtoInstance.Head = Guid.Parse(propertyValue);
-                        }
+                        dtoInstance.Head = Guid.Parse(propertyValue);
                     }
                 }
             }

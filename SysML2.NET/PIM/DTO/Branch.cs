@@ -23,10 +23,10 @@ namespace SysML2.NET.PIM.DTO
         /// <summary>
         /// Gets or sets the commit to which the branch is currently pointing. It represents the latest state of the
         /// <see cref="Project"/> on the given branch. Redefines <see cref="CommitReference.ReferencedCommit"/> —
-        /// both properties expose the same underlying value.
+        /// both properties expose the same underlying value, which is null while the branch has no commit.
         /// </summary>
-        [Property(xmiId: "_19_0_4_58901f1_1614695877725_676676_515", aggregation: AggregationKind.None, lowerValue: 1, upperValue: 1, isOrdered: false, isReadOnly: false, isDerived: false, isDerivedUnion: false, isUnique: true, defaultValue: null)]
-        public Guid Head
+        [Property(xmiId: "_19_0_4_58901f1_1614695877725_676676_515", aggregation: AggregationKind.None, lowerValue: 0, upperValue: 1, isOrdered: false, isReadOnly: false, isDerived: false, isDerivedUnion: false, isUnique: true, defaultValue: null)]
+        public Guid? Head
         {
             get => this.ReferencedCommit;
             set => this.ReferencedCommit = value;
