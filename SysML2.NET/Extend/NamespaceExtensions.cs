@@ -64,7 +64,7 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
         [DerivedProperty(nameof(INamespace.member))]
         internal static List<IElement> ComputeMember(this INamespace namespaceSubject)
         {
-            return namespaceSubject == null ? throw new ArgumentNullException(nameof(namespaceSubject)) : [..namespaceSubject.membership.Select(x => x.MemberElement)];
+            return namespaceSubject == null ? throw new ArgumentNullException(nameof(namespaceSubject)) : [..namespaceSubject.membership.Select(x => x.MemberElement).Where(element => element != null)];
         }
 
         /// <summary>
@@ -136,7 +136,7 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
         {
             return namespaceSubject == null
                 ? throw new ArgumentNullException(nameof(namespaceSubject))
-                : [..namespaceSubject.ownedMembership.OfType<IOwningMembership>().Select(x => x.ownedMemberElement)];
+                : [..namespaceSubject.ownedMembership.OfType<IOwningMembership>().Select(x => x.ownedMemberElement).Where(element => element != null)];
         }
 
         /// <summary>

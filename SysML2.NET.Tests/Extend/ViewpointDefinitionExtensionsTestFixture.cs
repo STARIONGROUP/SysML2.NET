@@ -13,6 +13,7 @@ namespace SysML2.NET.Tests.Extend
 
     using NUnit.Framework;
 
+    using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Systems.Constraints;
     using SysML2.NET.Core.POCO.Systems.Requirements;
     using SysML2.NET.Core.POCO.Systems.Views;
@@ -37,6 +38,10 @@ namespace SysML2.NET.Tests.Extend
             var framedMembership = new FramedConcernMembership();
             var concernUsage = new ConcernUsage();
             viewpointDefinition.AssignOwnership(framedMembership, concernUsage);
+
+            Assert.That(viewpointDefinition.ComputeViewpointStakeholder(), Is.Empty);
+
+            ((IContainedElement)concernUsage).OwnedRelationship.Add(new StakeholderMembership());
 
             Assert.That(viewpointDefinition.ComputeViewpointStakeholder(), Is.Empty);
         }

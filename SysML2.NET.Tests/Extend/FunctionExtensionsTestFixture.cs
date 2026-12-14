@@ -17,6 +17,7 @@ namespace SysML2.NET.Tests.Extend
     using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Kernel.Functions;
     using SysML2.NET.Core.POCO.Kernel.Packages;
+    using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Extensions;
 
@@ -140,6 +141,13 @@ namespace SysML2.NET.Tests.Extend
             var secondReturnParameterMembership = new ReturnParameterMembership();
             subject.AssignOwnership(secondReturnParameterMembership, secondResultFeature);
             Assert.That(subject.ComputeResult(), Is.SameAs(resultFeature));
+
+            var unresolvedFirstSubject = new Function();
+            ((IContainedElement)unresolvedFirstSubject).OwnedRelationship.Add(new ReturnParameterMembership());
+            var resolvedFeature = new Feature();
+            unresolvedFirstSubject.AssignOwnership(new ReturnParameterMembership(), resolvedFeature);
+
+            Assert.That(unresolvedFirstSubject.ComputeResult(), Is.SameAs(resolvedFeature));
         }
     }
 }

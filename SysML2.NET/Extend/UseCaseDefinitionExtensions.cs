@@ -77,7 +77,8 @@ namespace SysML2.NET.Core.POCO.Systems.UseCases
                 ? throw new ArgumentNullException(nameof(useCaseDefinitionSubject))
                 : [.. useCaseDefinitionSubject.ownedUseCase
                     .OfType<IIncludeUseCaseUsage>()
-                    .Select(includeUseCaseUsage => includeUseCaseUsage.useCaseIncluded)];
+                    .Select(includeUseCaseUsage => includeUseCaseUsage.useCaseIncluded)
+                    .Where(useCase => useCase != null)];
         }
 
     }

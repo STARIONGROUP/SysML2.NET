@@ -15,6 +15,7 @@ namespace SysML2.NET.Tests.Extend
 
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Kernel.Behaviors;
+    using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Systems.Calculations;
     using SysML2.NET.Core.POCO.Systems.Cases;
     using SysML2.NET.Core.POCO.Systems.Parts;
@@ -45,6 +46,10 @@ namespace SysML2.NET.Tests.Extend
             var actorMembership = new ActorMembership();
             var actorPartUsage = new PartUsage();
             caseUsage.AssignOwnership(actorMembership, actorPartUsage);
+
+            Assert.That(caseUsage.ComputeActorParameter(), Is.EqualTo([actorPartUsage]));
+
+            ((IContainedElement)caseUsage).OwnedRelationship.Add(new ActorMembership());
 
             Assert.That(caseUsage.ComputeActorParameter(), Is.EqualTo([actorPartUsage]));
         }

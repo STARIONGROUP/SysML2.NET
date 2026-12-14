@@ -51,6 +51,12 @@ namespace SysML2.NET.Tests.Extend
             subject.AssignOwnership(new FeatureMembership(), referencingInclude);
 
             Assert.That(subject.ComputeIncludedUseCase(), Is.EqualTo(new IUseCaseUsage[] { selfInclude, referencedTarget }));
+
+            var nonUseCaseInclude = new IncludeUseCaseUsage();
+            nonUseCaseInclude.AssignOwnership(new ReferenceSubsetting { ReferencedFeature = new Feature() });
+            subject.AssignOwnership(new FeatureMembership(), nonUseCaseInclude);
+
+            Assert.That(subject.ComputeIncludedUseCase(), Is.EqualTo(new IUseCaseUsage[] { selfInclude, referencedTarget }));
         }
 
         [Test]

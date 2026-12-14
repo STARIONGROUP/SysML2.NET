@@ -49,9 +49,12 @@ namespace SysML2.NET.Core.POCO.Root.Annotations
 
             var annotations = annotatingElementSubject.annotation;
 
-            return annotations.Count == 0
-                ? [annotatingElementSubject.owningNamespace]
-                : [..annotations.Select(annotation => annotation.AnnotatedElement)];
+            if (annotations.Count != 0)
+            {
+                return [..annotations.Select(annotation => annotation.AnnotatedElement).Where(element => element != null)];
+            }
+
+            return annotatingElementSubject.owningNamespace == null ? [] : [annotatingElementSubject.owningNamespace];
         }
 
         /// <summary>
