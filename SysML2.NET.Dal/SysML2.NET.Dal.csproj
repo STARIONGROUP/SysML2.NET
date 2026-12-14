@@ -3,7 +3,7 @@
    <PropertyGroup>
       <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
        <LangVersion>14.0</LangVersion>
-       <Version>0.29.1</Version>
+       <Version>0.30.0</Version>
       <Description>A .NET implementation of the OMG SysML v2 specification data-acces-layer.</Description>
       <PackageId>SysML2.NET.Dal</PackageId>
       <Company>Starion Group S.A.</Company>
@@ -14,7 +14,8 @@
       <Authors>Sam Gerené</Authors>
       <RequireLicenseAcceptance>true</RequireLicenseAcceptance>
       <PackageReleaseNotes>
-          [Fix] The SQL schema's resolve_commit_state_range seeks ix_data_identity_project_kind_id for each class kind it is restricted to, where it scanned every later identity of the project through data_identity_pkey once per kind (#487)
+          [Add] IAssembler.Synchronize accepts PIM data versions, updating the elements their payloads carry and deleting the identities whose payload is null, after checking that every identity is present, unique and matches its payload (#491)
+          [Update] The SQL schema's branch.head_commit_id is nullable, so a branch without a commit can be stored (#506)
       </PackageReleaseNotes>
        <GenerateDocumentationFile>true</GenerateDocumentationFile>
        <GenerateSBOM>true</GenerateSBOM>
