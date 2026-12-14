@@ -214,9 +214,9 @@ namespace SysML2.NET.Serializer.Json.PSM
                     {
                         branch.ReferencedCommit = referencedCommitValue;
                     }
-                    else if (logger.IsEnabled(LogLevel.Debug))
+                    else
                     {
-                        logger.LogDebug("the Branch.referencedCommit reference is null, the value is left at Guid.Empty");
+                        branch.ReferencedCommit = null;
                     }
 
                     continue;

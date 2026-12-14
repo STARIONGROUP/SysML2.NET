@@ -70,16 +70,12 @@ namespace SysML2.NET.Serializer.Json.PIM.DTO
                     }
 
                     writer.WriteString("description"u8, branch.Description);
-                    writer.WriteStartObject("head"u8);
-                    writer.WriteString("@id"u8, branch.Head);
-                    writer.WriteEndObject();
+                    WriteCommitReference(writer, "head"u8, branch.Head);
                     writer.WriteString("name"u8, branch.Name);
                     writer.WriteStartObject("owningProject"u8);
                     writer.WriteString("@id"u8, branch.OwningProject);
                     writer.WriteEndObject();
-                    writer.WriteStartObject("referencedCommit"u8);
-                    writer.WriteString("@id"u8, branch.ReferencedCommit);
-                    writer.WriteEndObject();
+                    WriteCommitReference(writer, "referencedCommit"u8, branch.ReferencedCommit);
                     writer.WriteString("resourceIdentifier"u8, branch.ResourceIdentifier);
                     writer.WriteEndObject();
 
@@ -87,6 +83,26 @@ namespace SysML2.NET.Serializer.Json.PIM.DTO
                 case SerializationModeKind.JSONLD:
 
                     throw new NotImplementedException();
+            }
+        }
+
+        /// <summary>
+        /// Writes a reference to a <see cref="Commit"/>, or <c>null</c> when there is none
+        /// </summary>
+        /// <param name="writer">The target <see cref="Utf8JsonWriter"/>.</param>
+        /// <param name="propertyName">The UTF-8 encoded name of the JSON property.</param>
+        /// <param name="commitId">The identifier of the referenced <see cref="Commit"/>, or <c>null</c>.</param>
+        private static void WriteCommitReference(Utf8JsonWriter writer, ReadOnlySpan<byte> propertyName, Guid? commitId)
+        {
+            if (commitId.HasValue)
+            {
+                writer.WriteStartObject(propertyName);
+                writer.WriteString("@id"u8, commitId.Value);
+                writer.WriteEndObject();
+            }
+            else
+            {
+                writer.WriteNull(propertyName);
             }
         }
     }

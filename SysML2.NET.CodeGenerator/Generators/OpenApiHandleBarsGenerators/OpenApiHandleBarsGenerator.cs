@@ -17,6 +17,8 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
 
     using Microsoft.OpenApi;
 
+    using SysML2.NET.CodeGenerator.Extensions;
+
     /// <summary>
     /// Abstract super class from which all openapi based <see cref="HandlebarsDotNet"/> generators
     /// need to derive
@@ -49,7 +51,7 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
         /// the <see cref="OpenApiDocument"/> that contains the OpenAPI model to generate from
         /// </param>
         /// <returns>
-        /// The in-scope schemas, ordered by name
+        /// The in-scope schemas, ordered by name, with the <see cref="OpenApiErrata"/> corrections applied
         /// </returns>
         public static IReadOnlyList<KeyValuePair<string, IOpenApiSchema>> QuerySchemas(OpenApiDocument openApiDocument)
         {
@@ -60,6 +62,7 @@ namespace SysML2.NET.CodeGenerator.Generators.OpenApiHandleBarsGenerators
                 : openApiDocument.Components.Schemas
                     .Where(schema => schema.Value.Id?.StartsWith(SystemsModelingApiSchemaIdPrefix, StringComparison.Ordinal) == true)
                     .OrderBy(schema => schema.Key, StringComparer.Ordinal)
+                    .Select(schema => new KeyValuePair<string, IOpenApiSchema>(schema.Key, OpenApiErrata.Apply(schema.Key, schema.Value)))
                     .ToList();
         }
 

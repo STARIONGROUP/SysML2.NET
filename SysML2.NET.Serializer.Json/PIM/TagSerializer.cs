@@ -75,7 +75,7 @@ namespace SysML2.NET.Serializer.Json.PIM.DTO
                     writer.WriteString("@id"u8, tag.OwningProject);
                     writer.WriteEndObject();
                     writer.WriteStartObject("referencedCommit"u8);
-                    writer.WriteString("@id"u8, tag.ReferencedCommit);
+                    writer.WriteString("@id"u8, tag.TaggedCommit);
                     writer.WriteEndObject();
                     writer.WriteStartObject("taggedCommit"u8);
                     writer.WriteString("@id"u8, tag.TaggedCommit);

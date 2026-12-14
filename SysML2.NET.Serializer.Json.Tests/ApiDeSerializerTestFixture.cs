@@ -103,7 +103,8 @@ namespace SysML2.NET.Serializer.Json.Tests
             {
                 Assert.That(branch.Deleted, Is.Null);
                 Assert.That(branch.Description, Is.Null);
-                Assert.That(branch.Head, Is.EqualTo(Guid.Empty));
+                Assert.That(branch.Head, Is.Null);
+                Assert.That(branch.ReferencedCommit, Is.Null);
                 Assert.That(branch.Name, Is.Null);
                 Assert.That(branch.OwningProject, Is.EqualTo(Guid.Empty));
             }
@@ -116,7 +117,7 @@ namespace SysML2.NET.Serializer.Json.Tests
                 Assert.That(branch.Alias, Is.Empty);
                 Assert.That(branch.Created, Is.EqualTo(default(DateTime)));
                 Assert.That(branch.Deleted, Is.Null);
-                Assert.That(branch.Head, Is.EqualTo(Guid.Empty));
+                Assert.That(branch.Head, Is.Null);
                 Assert.That(branch.OwningProject, Is.EqualTo(Guid.Empty));
                 Assert.That(branch.ResourceIdentifier, Is.Null);
             }

@@ -1127,6 +1127,7 @@ DECLARE
     proj      constant uuid := '11111111-0000-0000-0000-000000000000';
     proj2     constant uuid := '22222222-0000-0000-0000-000000000000';
     b1        constant uuid := 'b1111111-0000-0000-0000-000000000000';
+    b_new     constant uuid := 'b4444444-0000-0000-0000-000000000000';
     c2        constant uuid := 'c2222222-0000-0000-0000-000000000000';
     v_e1_c2   constant uuid := 'a3333333-0000-0000-0000-000000000000';
     e1        constant uuid := 'e1111111-0000-0000-0000-000000000000';
@@ -1164,6 +1165,23 @@ BEGIN
         RAISE EXCEPTION 'FAIL 20a: branch record wrong (name %, head %)', txt, head_at;
     END IF;
     RAISE NOTICE 'PASS 20a: branch record reads back name and head commit';
+
+    -- 20b. A branch without a commit has no head (Branch.head [0..1]); the first commit's
+    --      compare-and-swap moves it from NULL.
+    INSERT INTO sysml2.branch (id, project_id, name) VALUES (b_new, proj, 'headless');
+
+    UPDATE sysml2.branch SET head_commit_id = c2
+    WHERE id = b_new AND head_commit_id IS NOT DISTINCT FROM NULL;
+    GET DIAGNOSTICS n = ROW_COUNT;
+
+    SELECT b.head_commit_id INTO head_at FROM sysml2.branch b WHERE b.id = b_new;
+
+    IF n <> 1 OR head_at IS DISTINCT FROM c2 THEN
+        RAISE EXCEPTION 'FAIL 20b: headless branch CAS wrong (% rows, head %)', n, head_at;
+    END IF;
+
+    DELETE FROM sysml2.branch WHERE id = b_new;
+    RAISE NOTICE 'PASS 20b: a branch is created without head and its first CAS moves it from NULL';
 
     -- 21a. GET /commits/{c}: the commit record itself.
     SELECT c.description, c.created INTO txt, ts FROM sysml2.commit c WHERE c.id = c2;

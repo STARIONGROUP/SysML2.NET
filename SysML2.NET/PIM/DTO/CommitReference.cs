@@ -35,10 +35,10 @@ namespace SysML2.NET.PIM.DTO
         public DateTime? Deleted { get; set; }
 
         /// <summary>
-        /// Gets or sets the <see cref="Commit"/> that the <see cref="CommitReference"/> references.
-        /// <see cref="Branch.Head"/> and <see cref="Tag.TaggedCommit"/> redefine this property.
+        /// Gets or sets the <see cref="Commit"/> that the <see cref="CommitReference"/> references, or null for a
+        /// <see cref="Branch"/> that has no head. <see cref="Branch.Head"/> and <see cref="Tag.TaggedCommit"/> redefine this property.
         /// </summary>
-        public Guid ReferencedCommit { get; set; }
+        public Guid? ReferencedCommit { get; set; }
 
         /// <summary>
         /// Gets or sets the Project that owns the given <see cref="CommitReference"/>

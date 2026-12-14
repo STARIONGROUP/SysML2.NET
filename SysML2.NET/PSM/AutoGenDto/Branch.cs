@@ -74,7 +74,7 @@ namespace SysML2.NET.PSM.DTO
         /// <summary>
         /// Gets or sets the unique identifier of the referenced Commit
         /// </summary>
-        public Guid ReferencedCommit { get; set; }
+        public Guid? ReferencedCommit { get; set; }
     }
 }
 

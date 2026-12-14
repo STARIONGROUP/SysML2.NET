@@ -13,7 +13,7 @@
 > | `SysML2.NET.CodeGenerator.Tests/Sql/schema.golden.sql` | Hand-written, annotated reference design |
 > | `SysML2.NET.CodeGenerator.Tests/Expected/UML/AutoGenSql/schema.generated.sql` | Actual generator output (the expected file of the generator test) |
 > | `SysML2.NET.Dal/AutoGenSql/0001_initial.sql` | The same schema, shipped in the `SysML2.NET.Dal` package (§17.1) |
-> | `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | 81-assertion functional test |
+> | `SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql` | 82-assertion functional test |
 > | `SysML2.NET.CodeGenerator/Templates/Uml/core-sql-schema.hbs` | The Handlebars template that emits the schema |
 >
 > Section numbers like **§5** refer to the numbered banners inside the schema files themselves.
@@ -324,7 +324,7 @@ At the rename commit, the write is: **one** new `element_version` row (for P) an
 new `derived_version` rows (for P and every element whose derived values the rename affected —
 its "impact radius"). W's stored state is untouched; W's derived state has a new row.
 
-The 81-assertion smoke test (`SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql`) makes this exact
+The 82-assertion smoke test (`SysML2.NET.CodeGenerator.Tests/Sql/schema.smoke.sql`) makes this exact
 scenario its first and central assertion pair (PASS 2a/2b): after the rename, W's
 `qualifiedName` resolves to `"New::wheel"` *while W still resolves to its original version row*.
 If you ever refactor this schema, keep that test passing — it is the design's load-bearing wall.
@@ -578,7 +578,7 @@ CREATE TABLE sysml2.branch (
     project_id      uuid        NOT NULL REFERENCES sysml2.project (id) ON DELETE CASCADE,
     name            text        NULL,
     description     text        NULL,
-    head_commit_id  uuid        NOT NULL REFERENCES sysml2.commit (id),
+    head_commit_id  uuid        NULL REFERENCES sysml2.commit (id),
     base_commit_id  uuid        NULL REFERENCES sysml2.commit (id),   -- see section 10.2
     created         timestamptz NOT NULL DEFAULT now(),
     deleted         timestamptz NULL,
@@ -590,7 +590,8 @@ CREATE UNIQUE INDEX ux_branch_project_name_live
 ```
 
 Per the spec's mutability table: branches are mutable and destructible (the *only* mutable
-thing in the versioning core — `head_commit_id` moves on every commit); tags are immutable but
+thing in the versioning core — `head_commit_id` moves on every commit, starting from NULL: a
+branch has no head before its first commit, `Branch.head` being `[0..1]`); tags are immutable but
 destructible; commits are neither. `deleted` is a nullable timestamp rather than a hard delete
 because the spec models CommitReference deletion as a recorded event — `Branch.deleted` and
 `Tag.deleted` are properties of the spec's own records.
@@ -2055,7 +2056,7 @@ which compares its output byte for byte with
 
 Verification loop, end to end: run the fixture → `SqlSchemaSmokeTestFixture` generates the
 schema in-process, installs it on a PostgreSQL 18 Testcontainer
-(`max_locks_per_transaction=4096`) and runs `schema.smoke.sql` (81 assertions; the expected
+(`max_locks_per_transaction=4096`) and runs `schema.smoke.sql` (82 assertions; the expected
 count is read from the script) — or apply the expected file and the script by hand, as in
 `doc/SQLSCHEMA.md`, "Verification". `SysML2.NET.CodeGenerator.Tests/Sql/SQL.md` inventories every
 SQL test asset and its consumer.
@@ -2137,7 +2138,8 @@ BEGIN;
 -- Option A (optimistic, recommended): CAS on the head
 UPDATE sysml2.branch
    SET head_commit_id = :new_commit
- WHERE id = :branch AND head_commit_id = :expected_parent;
+ WHERE id = :branch AND head_commit_id IS NOT DISTINCT FROM :expected_parent;
+-- IS NOT DISTINCT FROM, not =: the first commit of a branch expects a NULL head
 -- rowcount 0  =>  someone committed first: ROLLBACK, return 409, client rebases
 
 -- Option B (pessimistic): SELECT ... FOR UPDATE on the branch row at transaction

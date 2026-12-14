@@ -95,7 +95,14 @@ namespace SysML2.NET.Serializer.MessagePack.PSM
 
             WriteGuidBin16(ref writer, branch.OwningProject);
 
-            WriteGuidBin16(ref writer, branch.ReferencedCommit);
+            if (branch.ReferencedCommit.HasValue)
+            {
+                WriteGuidBin16(ref writer, branch.ReferencedCommit.Value);
+            }
+            else
+            {
+                writer.WriteNil();
+            }
 
             writer.Flush();
         }
@@ -185,7 +192,15 @@ namespace SysML2.NET.Serializer.MessagePack.PSM
                         break;
 
                     case 8:
-                        branch.ReferencedCommit = ReadGuidBin16(ref reader);
+                        if (reader.TryReadNil())
+                        {
+                            branch.ReferencedCommit = null;
+                        }
+                        else
+                        {
+                            branch.ReferencedCommit = ReadGuidBin16(ref reader);
+                        }
+
                         break;
 
                     default:
