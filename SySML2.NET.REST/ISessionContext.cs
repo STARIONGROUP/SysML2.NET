@@ -33,10 +33,7 @@ namespace SySML2.NET.REST
         /// <summary>
         /// Gets the project and branch whose model is loaded, or null for a detached commit or an unloaded context.
         /// </summary>
-        /// <remarks>
-        /// Contexts that do not track branch selection retain the default null result.
-        /// </remarks>
-        (Guid ProjectId, Guid BranchId)? CurrentBranch => null;
+        (Guid ProjectId, Guid BranchId)? CurrentBranch { get; }
 
         /// <summary>
         /// Gets the project and commit whose element model the session holds, or <c>null</c> when it holds none

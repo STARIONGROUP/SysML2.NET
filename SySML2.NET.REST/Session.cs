@@ -53,9 +53,9 @@ namespace SySML2.NET.REST
         private readonly ILoggerFactory loggerFactory;
 
         /// <summary>
-        /// The project and commit loaded in the <see cref="Assembler"/>, with a <c>null</c> commit for a branch without commit, or <c>null</c> when none is loaded
+        /// The project, commit and optional branch loaded in the <see cref="Assembler"/>, or <c>null</c> when no model is loaded.
         /// </summary>
-        private (Guid ProjectId, Guid? CommitId)? loadedCommit;
+        private (Guid ProjectId, Guid? CommitId, Guid? BranchId)? loadedCommit;
 
         /// <summary>
         /// The number of times the session was closed, so that a model read before a close is not loaded after it
@@ -105,7 +105,7 @@ namespace SySML2.NET.REST
         /// <summary>
         /// Gets the loaded project and branch, including a branch without a head, or null after detached loading or closing.
         /// </summary>
-        public (Guid ProjectId, Guid BranchId)? CurrentBranch { get; private set; }
+        public (Guid ProjectId, Guid BranchId)? CurrentBranch => this.loadedCommit is { BranchId: { } branchId } loaded ? (loaded.ProjectId, branchId) : null;
 
         /// <summary>
         /// Gets the project and commit whose element model the session holds, or <c>null</c> when it holds none
@@ -119,7 +119,6 @@ namespace SySML2.NET.REST
         {
             this.generation++;
             this.loadedCommit = null;
-            this.CurrentBranch = null;
             this.Assembler.Synchronize([], this.Assembler.Cache.Keys.ToList());
             this.Client = null;
         }
@@ -152,23 +151,13 @@ namespace SySML2.NET.REST
 
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (readGeneration != this.generation)
-            {
-                return;
-            }
-
             if (branch.Head is { } headId)
             {
-                await this.LoadCommit(projectId, headId, cancellationToken);
+                await this.LoadCommitAsync(client, projectId, headId, branchId, readGeneration, cancellationToken);
             }
             else
             {
-                this.Load((projectId, null), [], readGeneration);
-            }
-
-            if (readGeneration == this.generation)
-            {
-                this.CurrentBranch = (projectId, branchId);
+                this.Load((projectId, null, branchId), [], readGeneration);
             }
         }
 
@@ -193,25 +182,38 @@ namespace SySML2.NET.REST
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         public async Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken)
         {
-            var client = this.QueryOpenClient();
+            await this.LoadCommitAsync(this.QueryOpenClient(), projectId, commitId, null, this.generation, cancellationToken);
+        }
+
+        /// <summary>
+        /// Loads a commit and publishes its optional branch alongside it.
+        /// </summary>
+        /// <param name="client">The connection that started the load.</param>
+        /// <param name="projectId">The project identifier.</param>
+        /// <param name="commitId">The commit identifier.</param>
+        /// <param name="branchId">The branch identifier, or null for a detached commit.</param>
+        /// <param name="readGeneration">The connection generation at the start of the load.</param>
+        /// <param name="cancellationToken">The token that cancels the load.</param>
+        /// <returns>The completion of the load.</returns>
+        private async Task LoadCommitAsync(IPsmApiClient client, Guid projectId, Guid commitId, Guid? branchId, int readGeneration, CancellationToken cancellationToken)
+        {
             cancellationToken.ThrowIfCancellationRequested();
 
-            if (this.CurrentCommit == (projectId, commitId))
+            if (readGeneration != this.generation)
             {
-                this.CurrentBranch = null;
                 return;
             }
 
-            var readGeneration = this.generation;
+            if (this.CurrentCommit == (projectId, commitId))
+            {
+                this.loadedCommit = this.loadedCommit.Value with { BranchId = branchId };
+                return;
+            }
+
             var elements = await ReadElementsAsync(client, projectId, commitId, cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
-            this.Load((projectId, commitId), elements, readGeneration);
-
-            if (readGeneration == this.generation)
-            {
-                this.CurrentBranch = null;
-            }
+            this.Load((projectId, commitId, branchId), elements, readGeneration);
         }
 
         /// <summary>
@@ -333,7 +335,7 @@ namespace SySML2.NET.REST
         /// Replaces the content of the <see cref="Assembler"/> with the elements of a commit, unless the session was closed while they were read
         /// </summary>
         /// <param name="commit">
-        /// The project and commit of the <paramref name="elements"/>, with a <c>null</c> commit for a branch without commit
+        /// The project, commit and optional branch of the <paramref name="elements"/>, with a <c>null</c> commit for an empty branch.
         /// </param>
         /// <param name="elements">
         /// The elements of the commit
@@ -341,7 +343,7 @@ namespace SySML2.NET.REST
         /// <param name="readGeneration">
         /// The <see cref="generation"/> when the read started
         /// </param>
-        private void Load((Guid ProjectId, Guid? CommitId) commit, IReadOnlyCollection<IElement> elements, int readGeneration)
+        private void Load((Guid ProjectId, Guid? CommitId, Guid? BranchId) commit, IReadOnlyCollection<IElement> elements, int readGeneration)
         {
             if (this.generation != readGeneration)
             {
