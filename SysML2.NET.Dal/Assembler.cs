@@ -178,10 +178,7 @@ namespace SysML2.NET.Dal
         /// <exception cref="NotSupportedException">A payload is not a core element DTO.</exception>
         public void Synchronize(IEnumerable<PIM.DTO.DataVersion> versions)
         {
-            if (versions == null)
-            {
-                throw new ArgumentNullException(nameof(versions));
-            }
+            versions = versions ?? throw new ArgumentNullException(nameof(versions));
 
             var changes = versions as IReadOnlyList<PIM.DTO.DataVersion> ?? versions.ToList();
             var identities = new HashSet<Guid>();
