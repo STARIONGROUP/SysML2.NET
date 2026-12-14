@@ -287,11 +287,109 @@ namespace SySML2.NET.REST.Tests
 
             using (Assert.EnterMultipleScope())
             {
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, EmptyBranchId)));
                 Assert.That(this.assembler.Cache, Is.Empty);
                 Assert.That(this.session.CurrentCommit, Is.Null);
             }
 
             this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithCachedBranchHead_DetachesWithoutReloading()
+        {
+            Assert.That(this.session.CurrentBranch, Is.Null);
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(JsonMediaType, "[]");
+            await this.session.Open(new Uri("http://localhost/api/"), CancellationToken.None);
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{BranchId}")
+                .Respond(JsonMediaType, ReadPayload("branch.json"));
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, ReadPayload("roots.json"));
+            await this.session.LoadBranchHead(ProjectId, BranchId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+            }
+
+            var canonical = this.assembler.Cache[RootNamespaceId].Value;
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentBranch, Is.Null);
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value, Is.SameAs(canonical));
+            }
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithCancellation_PreservesBranch()
+        {
+            await this.OpenLoadedBranchAsync();
+            using var cancelled = new CancellationTokenSource();
+            await cancelled.CancelAsync();
+            await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, CommitId, cancelled.Token), Throws.InstanceOf<OperationCanceledException>());
+            Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadBranchHead_WithFailedRequest_PreservesBranch()
+        {
+            await this.OpenLoadedBranchAsync();
+            var missingBranch = Guid.NewGuid();
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{missingBranch}")
+                .Respond(HttpStatusCode.ServiceUnavailable);
+            await Assert.ThatAsync(() => this.session.LoadBranchHead(ProjectId, missingBranch, CancellationToken.None), Throws.TypeOf<PsmApiException>());
+            Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task Open_WhenReopeningFails_ClearsBranch()
+        {
+            await this.OpenLoadedBranchAsync();
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(HttpStatusCode.ServiceUnavailable);
+            await Assert.ThatAsync(() => this.session.Open(new Uri("http://localhost/api/"), CancellationToken.None), Throws.TypeOf<PsmApiException>());
+            Assert.That(this.session.CurrentBranch, Is.Null);
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadBranchHead_WithRetiredResponse_DoesNotLoadModel()
+        {
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(JsonMediaType, "[]");
+            await this.session.Open(new Uri("http://localhost/api/"), CancellationToken.None);
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{BranchId}")
+                .Respond(async _ =>
+                {
+                    this.session.Close();
+                    await this.session.Open(new Uri("http://localhost/api/"), CancellationToken.None);
+                    return JsonResponse(ReadPayload("branch.json"));
+                });
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(JsonMediaType, "[]");
+            await this.session.LoadBranchHead(ProjectId, BranchId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.Client, Is.Not.Null);
+                Assert.That(this.session.CurrentBranch, Is.Null);
+                Assert.That(this.session.CurrentCommit, Is.Null);
+                Assert.That(this.assembler.Cache, Is.Empty);
+            }
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        private async Task OpenLoadedBranchAsync()
+        {
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(JsonMediaType, "[]");
+            await this.session.Open(new Uri("http://localhost/api/"), CancellationToken.None);
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{BranchId}")
+                .Respond(JsonMediaType, ReadPayload("branch.json"));
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, ReadPayload("roots.json"));
+            await this.session.LoadBranchHead(ProjectId, BranchId, CancellationToken.None);
         }
 
         private static HttpResponseMessage JsonResponse(string content)
