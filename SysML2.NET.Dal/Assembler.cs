@@ -170,6 +170,50 @@ namespace SysML2.NET.Dal
         }
 
         /// <summary>
+        /// Synchronizes PIM data versions after validating the complete sequence.
+        /// </summary>
+        /// <param name="versions">The data versions whose null payloads identify deletions.</param>
+        /// <exception cref="ArgumentNullException">The version sequence is null.</exception>
+        /// <exception cref="ArgumentException">A version has a missing, empty, duplicate or mismatched identity.</exception>
+        /// <exception cref="NotSupportedException">A payload is not a core element DTO.</exception>
+        public void Synchronize(IEnumerable<PIM.DTO.DataVersion> versions)
+        {
+            if (versions == null)
+            {
+                throw new ArgumentNullException(nameof(versions));
+            }
+
+            var changes = versions as IReadOnlyList<PIM.DTO.DataVersion> ?? versions.ToList();
+            var identities = new HashSet<Guid>();
+
+            foreach (var version in changes)
+            {
+                if (version?.Identity == null || version.Identity.Id == Guid.Empty || !identities.Add(version.Identity.Id))
+                {
+                    throw new ArgumentException("Every version must have a nonempty, unique data identity.", nameof(versions));
+                }
+
+                if (version.Payload == null)
+                {
+                    continue;
+                }
+
+                if (version.Payload is not Core.DTO.Root.Elements.IElement element)
+                {
+                    throw new NotSupportedException("The assembler accepts only core element DTO payloads.");
+                }
+
+                if (element.Id != version.Identity.Id)
+                {
+                    throw new ArgumentException("An element payload must match its data identity.", nameof(versions));
+                }
+            }
+
+            this.Synchronize(changes.Select(version => version.Payload).OfType<Core.DTO.Root.Elements.IElement>(),
+                changes.Where(version => version.Payload == null).Select(version => version.Identity.Id));
+        }
+
+        /// <summary>
         /// Removes the elements identified by <paramref name="deletedIdentifiers"/> from the Cache and from their owners.
         /// </summary>
         /// <param name="deletedIdentifiers">The identifiers of the deleted elements</param>

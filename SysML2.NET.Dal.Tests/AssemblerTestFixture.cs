@@ -38,9 +38,9 @@ namespace SysML2.NET.Dal.Tests
         [Test]
         public void VerifySynchronize()
         {
-            Assert.That(() => this.assembler.Synchronize(null), Throws.TypeOf<ArgumentNullException>());
+            Assert.That(() => this.assembler.Synchronize((IEnumerable<Core.DTO.Root.Elements.IElement>)null), Throws.TypeOf<ArgumentNullException>());
 
-            Assert.That(() => this.assembler.Synchronize([]), Throws.Nothing);
+            Assert.That(() => this.assembler.Synchronize(Array.Empty<Core.DTO.Root.Elements.IElement>()), Throws.Nothing);
 
             Assert.That(this.assembler.Cache, Has.Count.EqualTo(0));
 
@@ -154,6 +154,73 @@ namespace SysML2.NET.Dal.Tests
                 Assert.That(this.assembler.Cache, Has.Count.EqualTo(1));
                 Assert.That(packagePoco.DeclaredName, Is.EqualTo("the first package"));
             }
+        }
+
+        [Test]
+        public void Synchronize_WithMissingOrEmptyVersions_ValidatesTheInput()
+        {
+            Assert.That(() => this.assembler.Synchronize((IEnumerable<PIM.DTO.DataVersion>)null), Throws.TypeOf<ArgumentNullException>());
+            this.assembler.Synchronize(Array.Empty<PIM.DTO.DataVersion>());
+            Assert.That(this.assembler.Cache, Is.Empty);
+        }
+
+        [Test]
+        public void Synchronize_WithVersionedPayloads_UpdatesAndDeletesElements()
+        {
+            var id = Guid.NewGuid();
+            var version = new PIM.DTO.DataVersion { Identity = new PIM.DTO.DataIdentity { Id = id } };
+            version.Payload = new Core.DTO.Kernel.Packages.Package { Id = id, ElementId = id.ToString(), DeclaredName = "initial" };
+            this.assembler.Synchronize([version]);
+            var original = (Core.POCO.Kernel.Packages.Package)this.assembler.Cache[id].Value;
+            Assert.That(original.DeclaredName, Is.EqualTo("initial"));
+
+            version.Payload = new Core.DTO.Kernel.Packages.Package { Id = id, ElementId = id.ToString(), DeclaredName = "updated" };
+            this.assembler.Synchronize([version]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.assembler.Cache[id].Value, Is.SameAs(original));
+                Assert.That(original.DeclaredName, Is.EqualTo("updated"));
+            }
+
+            version.Payload = null;
+            this.assembler.Synchronize([version]);
+            Assert.That(this.assembler.Cache, Is.Empty);
+        }
+
+        [Test]
+        public void Synchronize_WithInvalidVersions_RejectsTheBatchBeforeMutation()
+        {
+            var id = Guid.NewGuid();
+            var identity = new PIM.DTO.DataIdentity { Id = id };
+            var valid = new PIM.DTO.DataVersion
+            {
+                Identity = identity,
+                Payload = new Core.DTO.Kernel.Packages.Package { Id = id, ElementId = id.ToString() }
+            };
+            PIM.DTO.DataVersion[] invalidVersions =
+            [
+                null,
+                new(),
+                new() { Identity = new PIM.DTO.DataIdentity() },
+                new() { Identity = new PIM.DTO.DataIdentity { Id = Guid.NewGuid() }, Payload = valid.Payload },
+                new() { Identity = identity }
+            ];
+
+            foreach (var invalid in invalidVersions)
+            {
+                Assert.That(() => this.assembler.Synchronize([valid, invalid]), Throws.TypeOf<ArgumentException>());
+                Assert.That(this.assembler.Cache, Is.Empty);
+            }
+
+            var unsupportedId = Guid.NewGuid();
+            var unsupported = new PIM.DTO.DataVersion
+            {
+                Identity = new PIM.DTO.DataIdentity { Id = unsupportedId },
+                Payload = new PIM.DTO.ExternalData { Id = unsupportedId }
+            };
+            Assert.That(() => this.assembler.Synchronize([valid, unsupported]), Throws.TypeOf<NotSupportedException>());
+            Assert.That(this.assembler.Cache, Is.Empty);
         }
 
         [Test]

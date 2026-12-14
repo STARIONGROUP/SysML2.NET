@@ -42,5 +42,14 @@ namespace SysML2.NET.Dal
         /// the identifiers of the deleted elements; an element no longer listed as owned is detached, not deleted
         /// </param>
         void Synchronize(IEnumerable<Core.DTO.Root.Elements.IElement> dtos, IEnumerable<Guid> deletedIdentifiers);
+
+        /// <summary>
+        /// Synchronizes element versions, deleting the identities whose payloads are null.
+        /// </summary>
+        /// <param name="versions">The PIM data versions for one update.</param>
+        /// <exception cref="ArgumentNullException">The version sequence is null.</exception>
+        /// <exception cref="ArgumentException">A version has a missing, empty, duplicate or mismatched identity.</exception>
+        /// <exception cref="NotSupportedException">A payload is not a core element DTO.</exception>
+        void Synchronize(IEnumerable<PIM.DTO.DataVersion> versions);
     }
 }
