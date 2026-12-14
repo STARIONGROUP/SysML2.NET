@@ -35,10 +35,7 @@ namespace SySML2.NET.REST
         public static async Task<IReadOnlyList<T>> ReadAllAsync<T>(Func<QueryParameters, CancellationToken, Task<PagedResult<T>>> readPage,
             QueryParameters queryParameters = null, CancellationToken cancellationToken = default)
         {
-            if (readPage == null)
-            {
-                throw new ArgumentNullException(nameof(readPage));
-            }
+            readPage = readPage ?? throw new ArgumentNullException(nameof(readPage));
 
             var records = new List<T>();
             var readCursors = new HashSet<string>(StringComparer.Ordinal);
