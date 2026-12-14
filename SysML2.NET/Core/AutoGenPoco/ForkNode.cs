@@ -54,6 +54,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
     using SysML2.NET.Core.POCO.Systems.Views;
     using SysML2.NET.Collections;
     using SysML2.NET.Decorators;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// A ForkNode is a ControlNode that must be followed by successor Actions as given by all its outgoing
@@ -90,7 +91,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [RedefinedProperty(propertyName: "_18_5_3_b9102da_1536346315176_954314_17388")]
         [RedefinedProperty(propertyName: "_19_0_4_12e503d9_1618943843466_158863_236")]
         [Implements(implementation: "IActionUsage.ActionDefinition")]
-        public List<IBehavior> actionDefinition => this.ComputeActionDefinition();
+        public List<IBehavior> actionDefinition => this.ComputeActionDefinition().ExcludeNull();
 
         /// <summary>
         /// Various alternative identifiers for this Element. Generally, these will be set by tools.
@@ -118,7 +119,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         /// </summary>
         [Property(xmiId: "_19_0_4_b9102da_1619792219511_543311_445", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: false, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "IFeature.ChainingFeature")]
-        public List<IFeature> chainingFeature => this.ComputeChainingFeature();
+        public List<IFeature> chainingFeature => this.ComputeChainingFeature().ExcludeNull();
 
         /// <summary>
         /// The second chainingFeature of the crossedFeature of the ownedCrossSubsetting of this Feature, if it
@@ -169,7 +170,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         /// </summary>
         [Property(xmiId: "_19_0_4_b9102da_1661975883472_645501_1372", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "IType.DifferencingType")]
-        public List<IType> differencingType => this.ComputeDifferencingType();
+        public List<IType> differencingType => this.ComputeDifferencingType().ExcludeNull();
 
         /// <summary>
         /// The features of this Type that have a non-null direction.
@@ -187,7 +188,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_19_0_4_12e503d9_1623952188842_882068_37169")]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591217543254_26688_475")]
         [Implements(implementation: "IUsage.DirectedUsage")]
-        public List<IUsage> directedUsage => this.ComputeDirectedUsage();
+        public List<IUsage> directedUsage => this.ComputeDirectedUsage().ExcludeNull();
 
         /// <summary>
         /// Indicates how values of this Feature are determined or used (as specified for the
@@ -204,7 +205,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1594145755059_76214_87")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092869879_112608_17278")]
         [Implements(implementation: "IElement.Documentation")]
-        public List<IDocumentation> documentation => this.ComputeDocumentation();
+        public List<IDocumentation> documentation => this.ComputeDocumentation().ExcludeNull();
 
         /// <summary>
         /// The globally unique identifier for this Element. This is intended to be set by tooling, and it must
@@ -220,7 +221,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1562476168385_824569_22106", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674959_326391_43166")]
         [Implements(implementation: "IType.EndFeature")]
-        public List<IFeature> endFeature => this.ComputeEndFeature();
+        public List<IFeature> endFeature => this.ComputeEndFeature().ExcludeNull();
 
         /// <summary>
         /// The Type that is related to this Feature by an EndFeatureMembership in which the Feature is an
@@ -238,7 +239,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1533160674959_326391_43166", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674979_644335_43267")]
         [Implements(implementation: "IType.Feature")]
-        public List<IFeature> feature => this.ComputeFeature();
+        public List<IFeature> feature => this.ComputeFeature().ExcludeNull();
 
         /// <summary>
         /// The FeatureMemberships for features of this Type, which include all ownedFeatureMemberships and
@@ -247,7 +248,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         /// </summary>
         [Property(xmiId: "_19_0_4_12e503d9_1651076866512_962346_485", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "IType.FeatureMembership")]
-        public List<IFeatureMembership> featureMembership => this.ComputeFeatureMembership();
+        public List<IFeatureMembership> featureMembership => this.ComputeFeatureMembership().ExcludeNull();
 
         /// <summary>
         /// The last of the chainingFeatures of this Feature, if it has any. Otherwise, this Feature itself.
@@ -264,7 +265,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         /// </summary>
         [Property(xmiId: "_19_0_4_12e503d9_1603905619975_304385_743", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "IFeature.FeaturingType")]
-        public List<IType> featuringType => this.ComputeFeaturingType();
+        public List<IType> featuringType => this.ComputeFeaturingType().ExcludeNull();
 
         /// <summary>
         /// The Memberships in this Namespace that result from the ownedImports of this Namespace.
@@ -272,7 +273,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1533160674979_207869_43270", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674962_198288_43183")]
         [Implements(implementation: "INamespace.ImportedMembership")]
-        public List<IMembership> importedMembership => this.ComputeImportedMembership();
+        public List<IMembership> importedMembership => this.ComputeImportedMembership().ExcludeNull();
 
         /// <summary>
         /// The at most one occurrenceDefinition that has isIndividual = true.
@@ -288,7 +289,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1575499020770_15576_2334", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674959_326391_43166")]
         [Implements(implementation: "IType.InheritedFeature")]
-        public List<IFeature> inheritedFeature => this.ComputeInheritedFeature();
+        public List<IFeature> inheritedFeature => this.ComputeInheritedFeature().ExcludeNull();
 
         /// <summary>
         /// All Memberships inherited by this Type via Specialization or Conjugation. These are included in the
@@ -297,7 +298,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1551972927538_787976_19004", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674962_198288_43183")]
         [Implements(implementation: "IType.InheritedMembership")]
-        public List<IMembership> inheritedMembership => this.ComputeInheritedMembership();
+        public List<IMembership> inheritedMembership => this.ComputeInheritedMembership().ExcludeNull();
 
         /// <summary>
         /// All features related to this Type by FeatureMemberships that have direction in or inout.
@@ -305,7 +306,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1533160674960_37384_43169", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_4_12e503d9_1623952188842_882068_37169")]
         [Implements(implementation: "IType.Input")]
-        public List<IFeature> input => this.ComputeInput();
+        public List<IFeature> input => this.ComputeInput().ExcludeNull();
 
         /// <summary>
         /// The interpretations of a Type with intersectingTypes are asserted to be those in common among the
@@ -318,7 +319,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         /// </summary>
         [Property(xmiId: "_19_0_4_b9102da_1661973922199_584242_1045", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "IType.IntersectingType")]
-        public List<IType> intersectingType => this.ComputeIntersectingType();
+        public List<IType> intersectingType => this.ComputeIntersectingType().ExcludeNull();
 
         /// <summary>
         /// Indicates whether instances of this Type must also be instances of at least one of its specialized
@@ -480,7 +481,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         /// </summary>
         [Property(xmiId: "_18_5_3_12e503d9_1533160674979_644335_43267", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "INamespace.Member")]
-        public List<IElement> member => this.ComputeMember();
+        public List<IElement> member => this.ComputeMember().ExcludeNull();
 
         /// <summary>
         /// All Memberships in this Namespace, including (at least) the union of ownedMemberships and
@@ -488,7 +489,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         /// </summary>
         [Property(xmiId: "_18_5_3_12e503d9_1533160674962_198288_43183", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: true, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "INamespace.Membership")]
-        public List<IMembership> membership => this.ComputeMembership();
+        public List<IMembership> membership => this.ComputeMembership().ExcludeNull();
 
         /// <summary>
         /// An ownedMember of this Type that is a Multiplicity, which constraints the cardinality of the Type.
@@ -516,7 +517,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1565501745142_70952_31609", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_4_12e503d9_1618943853976_48759_278")]
         [Implements(implementation: "IUsage.NestedAction")]
-        public List<IActionUsage> nestedAction => this.ComputeNestedAction();
+        public List<IActionUsage> nestedAction => this.ComputeNestedAction().ExcludeNull();
 
         /// <summary>
         /// The AllocationUsages that are nestedUsages of this Usage.
@@ -524,7 +525,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_4_12e503d9_1611430983774_648557_1053", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591479754895_422988_1242")]
         [Implements(implementation: "IUsage.NestedAllocation")]
-        public List<IAllocationUsage> nestedAllocation => this.ComputeNestedAllocation();
+        public List<IAllocationUsage> nestedAllocation => this.ComputeNestedAllocation().ExcludeNull();
 
         /// <summary>
         /// The AnalysisCaseUsages that are nestedUsages of this Usage.
@@ -532,7 +533,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1591152666850_226358_3749", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591135021853_494751_737")]
         [Implements(implementation: "IUsage.NestedAnalysisCase")]
-        public List<IAnalysisCaseUsage> nestedAnalysisCase => this.ComputeNestedAnalysisCase();
+        public List<IAnalysisCaseUsage> nestedAnalysisCase => this.ComputeNestedAnalysisCase().ExcludeNull();
 
         /// <summary>
         /// The code>AttributeUsages that are nestedUsages of this Usage.
@@ -540,7 +541,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1591500785349_111324_4486", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1565472757327_162097_21259")]
         [Implements(implementation: "IUsage.NestedAttribute")]
-        public List<IAttributeUsage> nestedAttribute => this.ComputeNestedAttribute();
+        public List<IAttributeUsage> nestedAttribute => this.ComputeNestedAttribute().ExcludeNull();
 
         /// <summary>
         /// The CalculationUsage that are nestedUsages of this Usage.
@@ -548,7 +549,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1588215112283_215964_632", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1565501745142_70952_31609")]
         [Implements(implementation: "IUsage.NestedCalculation")]
-        public List<ICalculationUsage> nestedCalculation => this.ComputeNestedCalculation();
+        public List<ICalculationUsage> nestedCalculation => this.ComputeNestedCalculation().ExcludeNull();
 
         /// <summary>
         /// The CaseUsages that are nestedUsages of this Usage.
@@ -556,7 +557,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1591135021853_494751_737", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1588215112283_215964_632")]
         [Implements(implementation: "IUsage.NestedCase")]
-        public List<ICaseUsage> nestedCase => this.ComputeNestedCase();
+        public List<ICaseUsage> nestedCase => this.ComputeNestedCase().ExcludeNull();
 
         /// <summary>
         /// The ConcernUsages that are nestedUsages of this Usage.
@@ -564,7 +565,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_4_12e503d9_1617051711833_106553_1460", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: false, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1583000447195_878123_1244")]
         [Implements(implementation: "IUsage.NestedConcern")]
-        public List<IConcernUsage> nestedConcern => this.ComputeNestedConcern();
+        public List<IConcernUsage> nestedConcern => this.ComputeNestedConcern().ExcludeNull();
 
         /// <summary>
         /// The ConnectorAsUsages that are nestedUsages of this Usage. Note that this list includes
@@ -574,7 +575,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1591479754895_422988_1242", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1565472757327_162097_21259")]
         [Implements(implementation: "IUsage.NestedConnection")]
-        public List<IConnectorAsUsage> nestedConnection => this.ComputeNestedConnection();
+        public List<IConnectorAsUsage> nestedConnection => this.ComputeNestedConnection().ExcludeNull();
 
         /// <summary>
         /// The ConstraintUsages that are nestedUsages of this Usage.
@@ -582,7 +583,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1578067664051_434365_1774", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_4_12e503d9_1618943853976_48759_278")]
         [Implements(implementation: "IUsage.NestedConstraint")]
-        public List<IConstraintUsage> nestedConstraint => this.ComputeNestedConstraint();
+        public List<IConstraintUsage> nestedConstraint => this.ComputeNestedConstraint().ExcludeNull();
 
         /// <summary>
         /// The code>EnumerationUsages that are nestedUsages of this Usage.
@@ -590,7 +591,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_4_12e503d9_1606946589000_158124_239", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591500785349_111324_4486")]
         [Implements(implementation: "IUsage.NestedEnumeration")]
-        public List<IEnumerationUsage> nestedEnumeration => this.ComputeNestedEnumeration();
+        public List<IEnumerationUsage> nestedEnumeration => this.ComputeNestedEnumeration().ExcludeNull();
 
         /// <summary>
         /// The code>FlowUsages that are nestedUsages of this Usage.
@@ -598,7 +599,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_4_12e503d9_1624054938718_124518_1464", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: false, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591479754895_422988_1242")]
         [Implements(implementation: "IUsage.NestedFlow")]
-        public List<IFlowUsage> nestedFlow => this.ComputeNestedFlow();
+        public List<IFlowUsage> nestedFlow => this.ComputeNestedFlow().ExcludeNull();
 
         /// <summary>
         /// The InterfaceUsages that are nestedUsages of this Usage.
@@ -606,7 +607,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1591498454569_383419_3839", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591479754895_422988_1242")]
         [Implements(implementation: "IUsage.NestedInterface")]
-        public List<IInterfaceUsage> nestedInterface => this.ComputeNestedInterface();
+        public List<IInterfaceUsage> nestedInterface => this.ComputeNestedInterface().ExcludeNull();
 
         /// <summary>
         /// The ItemUsages that are nestedUsages of this Usage.
@@ -614,7 +615,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1591482421103_284620_2978", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_4_12e503d9_1618943853976_48759_278")]
         [Implements(implementation: "IUsage.NestedItem")]
-        public List<IItemUsage> nestedItem => this.ComputeNestedItem();
+        public List<IItemUsage> nestedItem => this.ComputeNestedItem().ExcludeNull();
 
         /// <summary>
         /// The MetadataUsages that are ownedMembers of this of this Usage.
@@ -622,7 +623,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_4_12e503d9_1661488589862_120785_2970", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591482421103_284620_2978")]
         [Implements(implementation: "IUsage.NestedMetadata")]
-        public List<IMetadataUsage> nestedMetadata => this.ComputeNestedMetadata();
+        public List<IMetadataUsage> nestedMetadata => this.ComputeNestedMetadata().ExcludeNull();
 
         /// <summary>
         /// The OccurrenceUsages that are nestedUsages of this Usage.
@@ -630,7 +631,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_4_12e503d9_1618943853976_48759_278", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1565472757327_162097_21259")]
         [Implements(implementation: "IUsage.NestedOccurrence")]
-        public List<IOccurrenceUsage> nestedOccurrence => this.ComputeNestedOccurrence();
+        public List<IOccurrenceUsage> nestedOccurrence => this.ComputeNestedOccurrence().ExcludeNull();
 
         /// <summary>
         /// The PartUsages that are nestedUsages of this Usage.
@@ -638,7 +639,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1591496406876_479979_3188", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591482421103_284620_2978")]
         [Implements(implementation: "IUsage.NestedPart")]
-        public List<IPartUsage> nestedPart => this.ComputeNestedPart();
+        public List<IPartUsage> nestedPart => this.ComputeNestedPart().ExcludeNull();
 
         /// <summary>
         /// The PortUsages that are nestedUsages of this Usage.
@@ -646,7 +647,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1565494459494_859367_26042", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1565472757327_162097_21259")]
         [Implements(implementation: "IUsage.NestedPort")]
-        public List<IPortUsage> nestedPort => this.ComputeNestedPort();
+        public List<IPortUsage> nestedPort => this.ComputeNestedPort().ExcludeNull();
 
         /// <summary>
         /// The ReferenceUsages that are nestedUsages of this Usage.
@@ -654,7 +655,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1591477541360_47573_933", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1565472757327_162097_21259")]
         [Implements(implementation: "IUsage.NestedReference")]
-        public List<IReferenceUsage> nestedReference => this.ComputeNestedReference();
+        public List<IReferenceUsage> nestedReference => this.ComputeNestedReference().ExcludeNull();
 
         /// <summary>
         /// The RenderingUsages that are nestedUsages of this Usage.
@@ -662,7 +663,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1596741501454_147708_6545", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591496406876_479979_3188")]
         [Implements(implementation: "IUsage.NestedRendering")]
-        public List<IRenderingUsage> nestedRendering => this.ComputeNestedRendering();
+        public List<IRenderingUsage> nestedRendering => this.ComputeNestedRendering().ExcludeNull();
 
         /// <summary>
         /// The RequirementUsages that are nestedUsages of this Usage.
@@ -670,7 +671,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1583000447195_878123_1244", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1578067664051_434365_1774")]
         [Implements(implementation: "IUsage.NestedRequirement")]
-        public List<IRequirementUsage> nestedRequirement => this.ComputeNestedRequirement();
+        public List<IRequirementUsage> nestedRequirement => this.ComputeNestedRequirement().ExcludeNull();
 
         /// <summary>
         /// The StateUsages that are nestedUsages of this Usage.
@@ -678,7 +679,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1575587743891_973819_756", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1565501745142_70952_31609")]
         [Implements(implementation: "IUsage.NestedState")]
-        public List<IStateUsage> nestedState => this.ComputeNestedState();
+        public List<IStateUsage> nestedState => this.ComputeNestedState().ExcludeNull();
 
         /// <summary>
         /// The TransitionUsages that are nestedUsages of this Usage.
@@ -686,7 +687,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1578597913303_768272_3894", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: false, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1565472757327_162097_21259")]
         [Implements(implementation: "IUsage.NestedTransition")]
-        public List<ITransitionUsage> nestedTransition => this.ComputeNestedTransition();
+        public List<ITransitionUsage> nestedTransition => this.ComputeNestedTransition().ExcludeNull();
 
         /// <summary>
         /// The Usages that are ownedFeatures of this Usage.
@@ -695,7 +696,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674959_226999_43167")]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591217543254_26688_475")]
         [Implements(implementation: "IUsage.NestedUsage")]
-        public List<IUsage> nestedUsage => this.ComputeNestedUsage();
+        public List<IUsage> nestedUsage => this.ComputeNestedUsage().ExcludeNull();
 
         /// <summary>
         /// The UseCaseUsages that are nestedUsages of this Usage.
@@ -703,7 +704,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_4_12e503d9_1621463992900_247262_1080", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591135021853_494751_737")]
         [Implements(implementation: "IUsage.NestedUseCase")]
-        public List<IUseCaseUsage> nestedUseCase => this.ComputeNestedUseCase();
+        public List<IUseCaseUsage> nestedUseCase => this.ComputeNestedUseCase().ExcludeNull();
 
         /// <summary>
         /// The VerificationCaseUsages that are nestedUsages of this Usage.
@@ -711,7 +712,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1596821592100_42801_10499", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591135021853_494751_737")]
         [Implements(implementation: "IUsage.NestedVerificationCase")]
-        public List<IVerificationCaseUsage> nestedVerificationCase => this.ComputeNestedVerificationCase();
+        public List<IVerificationCaseUsage> nestedVerificationCase => this.ComputeNestedVerificationCase().ExcludeNull();
 
         /// <summary>
         /// The ViewUsages that are nestedUsages of this Usage.
@@ -719,7 +720,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1596644669126_858176_809", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1591496406876_479979_3188")]
         [Implements(implementation: "IUsage.NestedView")]
-        public List<IViewUsage> nestedView => this.ComputeNestedView();
+        public List<IViewUsage> nestedView => this.ComputeNestedView().ExcludeNull();
 
         /// <summary>
         /// The ViewpointUsages that are nestedUsages of this Usage.
@@ -727,7 +728,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1596649930212_443356_3818", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1583000447195_878123_1244")]
         [Implements(implementation: "IUsage.NestedViewpoint")]
-        public List<IViewpointUsage> nestedViewpoint => this.ComputeNestedViewpoint();
+        public List<IViewpointUsage> nestedViewpoint => this.ComputeNestedViewpoint().ExcludeNull();
 
         /// <summary>
         /// The Classes that are the types of this OccurrenceUsage. Nominally, these are OccurrenceDefinitions,
@@ -746,7 +747,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1533160674960_365618_43170", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_19_0_4_12e503d9_1623952188842_882068_37169")]
         [Implements(implementation: "IType.Output")]
-        public List<IFeature> output => this.ComputeOutput();
+        public List<IFeature> output => this.ComputeOutput().ExcludeNull();
 
         /// <summary>
         /// The ownedRelationships of this Element that are Annotations, for which this Element is the
@@ -756,7 +757,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543094430277_599480_18543")]
         [Implements(implementation: "IElement.OwnedAnnotation")]
-        public List<IAnnotation> ownedAnnotation => this.ComputeOwnedAnnotation();
+        public List<IAnnotation> ownedAnnotation => this.ComputeOwnedAnnotation().ExcludeNull();
 
         /// <summary>
         /// A Conjugation owned by this Type for which the Type is the originalType.
@@ -784,7 +785,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674971_80547_43227")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [Implements(implementation: "IType.OwnedDifferencing")]
-        public List<IDifferencing> ownedDifferencing => this.ComputeOwnedDifferencing();
+        public List<IDifferencing> ownedDifferencing => this.ComputeOwnedDifferencing().ExcludeNull();
 
         /// <summary>
         /// The ownedRelationships of this Type that are Disjoinings, for which the Type is the typeDisjoined
@@ -794,7 +795,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [SubsettedProperty(propertyName: "_19_0_4_b9102da_1623183194914_502526_616")]
         [Implements(implementation: "IType.OwnedDisjoining")]
-        public List<IDisjoining> ownedDisjoining => this.ComputeOwnedDisjoining();
+        public List<IDisjoining> ownedDisjoining => this.ComputeOwnedDisjoining().ExcludeNull();
 
         /// <summary>
         /// The Elements owned by this Element, derived as the ownedRelatedElements of the ownedRelationships of
@@ -802,7 +803,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         /// </summary>
         [Property(xmiId: "_18_5_3_12e503d9_1543092869879_112608_17278", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "IElement.OwnedElement")]
-        public List<IElement> ownedElement => this.ComputeOwnedElement();
+        public List<IElement> ownedElement => this.ComputeOwnedElement().ExcludeNull();
 
         /// <summary>
         /// All endFeatures of this Type that are ownedFeatures.
@@ -811,7 +812,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1562476168385_824569_22106")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674959_226999_43167")]
         [Implements(implementation: "IType.OwnedEndFeature")]
-        public List<IFeature> ownedEndFeature => this.ComputeOwnedEndFeature();
+        public List<IFeature> ownedEndFeature => this.ComputeOwnedEndFeature().ExcludeNull();
 
         /// <summary>
         /// The ownedMemberFeatures of the ownedFeatureMemberships of this Type.
@@ -819,7 +820,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1533160674959_226999_43167", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674979_259543_43268")]
         [Implements(implementation: "IType.OwnedFeature")]
-        public List<IFeature> ownedFeature => this.ComputeOwnedFeature();
+        public List<IFeature> ownedFeature => this.ComputeOwnedFeature().ExcludeNull();
 
         /// <summary>
         /// The ownedRelationships of this Feature that are FeatureChainings, for which the Feature will be the
@@ -829,7 +830,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674971_80547_43227")]
         [Implements(implementation: "IFeature.OwnedFeatureChaining")]
-        public List<IFeatureChaining> ownedFeatureChaining => this.ComputeOwnedFeatureChaining();
+        public List<IFeatureChaining> ownedFeatureChaining => this.ComputeOwnedFeatureChaining().ExcludeNull();
 
         /// <summary>
         /// The ownedRelationships of this Feature that are FeatureInvertings and for which the Feature is the
@@ -839,7 +840,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_19_0_4_b9102da_1623178838861_768019_145")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [Implements(implementation: "IFeature.OwnedFeatureInverting")]
-        public List<IFeatureInverting> ownedFeatureInverting => this.ComputeOwnedFeatureInverting();
+        public List<IFeatureInverting> ownedFeatureInverting => this.ComputeOwnedFeatureInverting().ExcludeNull();
 
         /// <summary>
         /// The ownedMemberships of this Type that are FeatureMemberships, for which the Type is the owningType.
@@ -849,7 +850,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674979_190614_43269")]
         [SubsettedProperty(propertyName: "_19_0_4_12e503d9_1651076866512_962346_485")]
         [Implements(implementation: "IType.OwnedFeatureMembership")]
-        public List<IFeatureMembership> ownedFeatureMembership => this.ComputeOwnedFeatureMembership();
+        public List<IFeatureMembership> ownedFeatureMembership => this.ComputeOwnedFeatureMembership().ExcludeNull();
 
         /// <summary>
         /// The ownedRelationships of this Namespace that are Imports, for which the Namespace is the
@@ -859,7 +860,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674971_80547_43227")]
         [Implements(implementation: "INamespace.OwnedImport")]
-        public List<IImport> ownedImport => this.ComputeOwnedImport();
+        public List<IImport> ownedImport => this.ComputeOwnedImport().ExcludeNull();
 
         /// <summary>
         /// The ownedRelationships of this Type that are Intersectings, have the Type as their typeIntersected.
@@ -868,7 +869,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674971_80547_43227")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [Implements(implementation: "IType.OwnedIntersecting")]
-        public List<IIntersecting> ownedIntersecting => this.ComputeOwnedIntersecting();
+        public List<IIntersecting> ownedIntersecting => this.ComputeOwnedIntersecting().ExcludeNull();
 
         /// <summary>
         /// The owned members of this Namespace, which are the <cpde>ownedMemberElements of the ownedMemberships
@@ -877,7 +878,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1533160674979_259543_43268", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674979_644335_43267")]
         [Implements(implementation: "INamespace.OwnedMember")]
-        public List<IElement> ownedMember => this.ComputeOwnedMember();
+        public List<IElement> ownedMember => this.ComputeOwnedMember().ExcludeNull();
 
         /// <summary>
         /// The ownedRelationships of this Namespace that are Memberships, for which the Namespace is the
@@ -888,7 +889,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674971_80547_43227")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [Implements(implementation: "INamespace.OwnedMembership")]
-        public List<IMembership> ownedMembership => this.ComputeOwnedMembership();
+        public List<IMembership> ownedMembership => this.ComputeOwnedMembership().ExcludeNull();
 
         /// <summary>
         /// The ownedSubsettings of this Feature that are Redefinitions, for which the Feature is the
@@ -897,7 +898,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_18_5_3_12e503d9_1533160674970_161813_43220", aggregation: AggregationKind.Composite, lowerValue: 0, upperValue: int.MaxValue, isOrdered: false, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674970_472382_43221")]
         [Implements(implementation: "IFeature.OwnedRedefinition")]
-        public List<IRedefinition> ownedRedefinition => this.ComputeOwnedRedefinition();
+        public List<IRedefinition> ownedRedefinition => this.ComputeOwnedRedefinition().ExcludeNull();
 
         /// <summary>
         /// The one ownedSubsetting of this Feature, if any, that is a ReferenceSubsetting, for which the
@@ -927,7 +928,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674984_558067_43292")]
         [Implements(implementation: "IType.OwnedSpecialization")]
-        public List<ISpecialization> ownedSpecialization => this.ComputeOwnedSpecialization();
+        public List<ISpecialization> ownedSpecialization => this.ComputeOwnedSpecialization().ExcludeNull();
 
         /// <summary>
         /// The ownedSpecializations of this Feature that are Subsettings, for which the Feature is the
@@ -937,7 +938,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674959_579676_43168")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674966_718145_43205")]
         [Implements(implementation: "IFeature.OwnedSubsetting")]
-        public List<ISubsetting> ownedSubsetting => this.ComputeOwnedSubsetting();
+        public List<ISubsetting> ownedSubsetting => this.ComputeOwnedSubsetting().ExcludeNull();
 
         /// <summary>
         /// The ownedRelationships of this Feature that are TypeFeaturings and for which the Feature is the
@@ -947,7 +948,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_19_0_4_12e503d9_1603904928950_196800_580")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [Implements(implementation: "IFeature.OwnedTypeFeaturing")]
-        public List<ITypeFeaturing> ownedTypeFeaturing => this.ComputeOwnedTypeFeaturing();
+        public List<ITypeFeaturing> ownedTypeFeaturing => this.ComputeOwnedTypeFeaturing().ExcludeNull();
 
         /// <summary>
         /// The ownedSpecializations of this Feature that are FeatureTypings, for which the Feature is the
@@ -957,7 +958,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674959_579676_43168")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543180501615_804591_21100")]
         [Implements(implementation: "IFeature.OwnedTyping")]
-        public List<IFeatureTyping> ownedTyping => this.ComputeOwnedTyping();
+        public List<IFeatureTyping> ownedTyping => this.ComputeOwnedTyping().ExcludeNull();
 
         /// <summary>
         /// The ownedRelationships of this Type that are Unionings, having the Type as their typeUnioned.
@@ -966,7 +967,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674971_80547_43227")]
         [Implements(implementation: "IType.OwnedUnioning")]
-        public List<IUnioning> ownedUnioning => this.ComputeOwnedUnioning();
+        public List<IUnioning> ownedUnioning => this.ComputeOwnedUnioning().ExcludeNull();
 
         /// <summary>
         /// The owner of this Element, derived as the owningRelatedElement of the owningRelationship of this
@@ -1047,7 +1048,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1595189174990_213826_657", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [RedefinedProperty(propertyName: "_19_0_4_12e503d9_1623952188842_882068_37169")]
         [Implements(implementation: "IStep.Parameter")]
-        public List<IFeature> parameter => this.ComputeParameter();
+        public List<IFeature> parameter => this.ComputeParameter().ExcludeNull();
 
         /// <summary>
         /// The kind of temporal portion (time slice or snapshot) is represented by this OccurrenceUsage. If
@@ -1087,7 +1088,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1594145755059_76214_87")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092869879_112608_17278")]
         [Implements(implementation: "IElement.TextualRepresentation")]
-        public List<ITextualRepresentation> textualRepresentation => this.ComputeTextualRepresentation();
+        public List<ITextualRepresentation> textualRepresentation => this.ComputeTextualRepresentation().ExcludeNull();
 
         /// <summary>
         /// Types that restrict the values of this Feature, such that the values must be instances of all the
@@ -1109,7 +1110,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         /// </summary>
         [Property(xmiId: "_19_0_4_b9102da_1661974896766_783268_1231", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "IType.UnioningType")]
-        public List<IType> unioningType => this.ComputeUnioningType();
+        public List<IType> unioningType => this.ComputeUnioningType().ExcludeNull();
 
         /// <summary>
         /// The Usages that are features of this Usage (not necessarily owned).
@@ -1117,7 +1118,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1591217543254_26688_475", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674959_326391_43166")]
         [Implements(implementation: "IUsage.Usage")]
-        public List<IUsage> usage => this.ComputeUsage();
+        public List<IUsage> usage => this.ComputeUsage().ExcludeNull();
 
         /// <summary>
         /// The Usages which represent the variants of this Usage as a variation point Usage, if isVariation =
@@ -1126,7 +1127,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1590979649160_380466_999", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: false, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674979_259543_43268")]
         [Implements(implementation: "IUsage.Variant")]
-        public List<IUsage> variant => this.ComputeVariant();
+        public List<IUsage> variant => this.ComputeVariant().ExcludeNull();
 
         /// <summary>
         /// The ownedMemberships of this Usage that are VariantMemberships. If isVariation = true, then this
@@ -1135,7 +1136,7 @@ namespace SysML2.NET.Core.POCO.Systems.Actions
         [Property(xmiId: "_19_0_2_12e503d9_1590979136735_982171_914", aggregation: AggregationKind.Composite, lowerValue: 0, upperValue: int.MaxValue, isOrdered: false, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1533160674979_190614_43269")]
         [Implements(implementation: "IUsage.VariantMembership")]
-        public List<IVariantMembership> variantMembership => this.ComputeVariantMembership();
+        public List<IVariantMembership> variantMembership => this.ComputeVariantMembership().ExcludeNull();
 
 
         /// <summary>

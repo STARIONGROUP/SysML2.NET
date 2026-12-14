@@ -25,6 +25,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Collections;
     using SysML2.NET.Decorators;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// Redefinition is a kind of Subsetting that requires the redefinedFeature and the redefiningFeature to
@@ -97,7 +98,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1594145755059_76214_87")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092869879_112608_17278")]
         [Implements(implementation: "IElement.Documentation")]
-        public List<IDocumentation> documentation => this.ComputeDocumentation();
+        public List<IDocumentation> documentation => this.ComputeDocumentation().ExcludeNull();
 
         /// <summary>
         /// The globally unique identifier for this Element. This is intended to be set by tooling, and it must
@@ -170,7 +171,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092026091_217766_16748")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543094430277_599480_18543")]
         [Implements(implementation: "IElement.OwnedAnnotation")]
-        public List<IAnnotation> ownedAnnotation => this.ComputeOwnedAnnotation();
+        public List<IAnnotation> ownedAnnotation => this.ComputeOwnedAnnotation().ExcludeNull();
 
         /// <summary>
         /// The Elements owned by this Element, derived as the ownedRelatedElements of the ownedRelationships of
@@ -178,7 +179,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
         /// </summary>
         [Property(xmiId: "_18_5_3_12e503d9_1543092869879_112608_17278", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: true, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "IElement.OwnedElement")]
-        public List<IElement> ownedElement => this.ComputeOwnedElement();
+        public List<IElement> ownedElement => this.ComputeOwnedElement().ExcludeNull();
 
         /// <summary>
         /// The relatedElements of this Relationship that are owned by the Relationship.
@@ -303,7 +304,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
         /// </summary>
         [Property(xmiId: "_18_5_3_12e503d9_1533160674961_132339_43177", aggregation: AggregationKind.None, lowerValue: 0, upperValue: int.MaxValue, isOrdered: true, isReadOnly: false, isDerived: true, isDerivedUnion: false, isUnique: false, defaultValue: null, isOwnerEnd: false)]
         [Implements(implementation: "IRelationship.RelatedElement")]
-        public List<IElement> relatedElement => this.ComputeRelatedElement();
+        public List<IElement> relatedElement => this.ComputeRelatedElement().ExcludeNull();
 
         /// <summary>
         /// The short name to be used for this Element during name resolution within its owningNamespace. This
@@ -411,7 +412,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
         [SubsettedProperty(propertyName: "_19_0_2_12e503d9_1594145755059_76214_87")]
         [SubsettedProperty(propertyName: "_18_5_3_12e503d9_1543092869879_112608_17278")]
         [Implements(implementation: "IElement.TextualRepresentation")]
-        public List<ITextualRepresentation> textualRepresentation => this.ComputeTextualRepresentation();
+        public List<ITextualRepresentation> textualRepresentation => this.ComputeTextualRepresentation().ExcludeNull();
 
 
         /// <summary>

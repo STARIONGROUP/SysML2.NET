@@ -432,6 +432,10 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                     {
                         sb.Append($"=> {GetRedefinedPropertyGetterImplementationForPoco(property, redefiningProperty, classContext)}");
                     }
+                    else if (property.QueryIsEnumerable() && (property.Type is not IDataType || property.QueryIsString()))
+                    {
+                        sb.Append($"=> this.Compute{property.Name.CapitalizeFirstLetter()}().ExcludeNull();");
+                    }
                     else
                     {
                         sb.Append($"=> this.Compute{property.Name.CapitalizeFirstLetter()}();");
@@ -1292,7 +1296,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
                 if (redefinedProperty.QueryIsString())
                 {
-                    return $"string.IsNullOrWhiteSpace({redefinitionPropertyName}) ? [{redefinitionPropertyName}] : [];";
+                    return $"string.IsNullOrWhiteSpace({redefinitionPropertyName}) ? [] : [{redefinitionPropertyName}];";
                 }
 
                 return uml4net.Extensions.PropertyExtensions.QueryIsNullableAndNotString(redefinition)
