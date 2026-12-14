@@ -281,8 +281,7 @@ namespace SySML2.NET.REST
         /// </exception>
         private static async Task<IReadOnlyList<IElement>> ReadElementsAsync(IPsmApiClient client, Guid projectId, Guid commitId, CancellationToken cancellationToken)
         {
-            var page = await client.GetElementsByProjectCommitAsync(projectId, commitId, cancellationToken: cancellationToken);
-            return await page.ReadAllAsync((parameters, token) => client.GetElementsByProjectCommitAsync(projectId, commitId, queryParameters: parameters, cancellationToken: token),
+            return await PageReader.ReadAllAsync((parameters, token) => client.GetElementsByProjectCommitAsync(projectId, commitId, queryParameters: parameters, cancellationToken: token),
                 cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
