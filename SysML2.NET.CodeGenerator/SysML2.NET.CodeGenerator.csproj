@@ -322,6 +322,12 @@
     <None Update="Templates\OpenAPI\psm-request-validator-openapi-template.hbs">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
+    <None Update="Templates\OpenAPI\psm-dto-clone-extensions-openapi-template.hbs">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
+    <None Update="Templates\OpenAPI\psm-dto-family-clone-extensions-openapi-template.hbs">
+      <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+    </None>
     <None Update="Templates\OpenAPI\Partials\psm-apiclient-typename-openapi-partial.hbs">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
     </None>
