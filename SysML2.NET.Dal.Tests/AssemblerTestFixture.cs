@@ -224,6 +224,18 @@ namespace SysML2.NET.Dal.Tests
         }
 
         [Test]
+        public void Synchronize_WithFailureAfterValidation_DistinguishesInterruptedAssemblyFromRejection()
+        {
+            var id = Guid.NewGuid();
+            var failure = new NotSupportedException("Cannot materialize the cached element.");
+            this.assembler.Cache[id] = new Lazy<Core.POCO.Root.Elements.IElement>(() => throw failure);
+            var deletion = new PIM.DTO.DataVersion { Identity = new PIM.DTO.DataIdentity { Id = id } };
+
+            Assert.That(() => this.assembler.Synchronize([deletion]), Throws.TypeOf<InvalidOperationException>().With.InnerException.SameAs(failure));
+            Assert.That(this.assembler.Cache.ContainsKey(id), Is.False);
+        }
+
+        [Test]
         public void Synchronize_WithDetachedAndDeletedElements_RemovesOnlyTheDeletedOnes()
         {
             var ownerId = Guid.Parse("1b7c1f14-9a2e-4c8d-8f3b-2c6e0d5a4b91");

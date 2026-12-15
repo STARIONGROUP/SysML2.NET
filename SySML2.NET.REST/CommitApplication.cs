@@ -25,8 +25,13 @@ namespace SySML2.NET.REST
         AlreadyApplied,
 
         /// <summary>
-        /// The parents do not identify a direct successor and the model has not changed.
+        /// The branch or parents do not match the loaded revision and the model has not changed.
         /// </summary>
-        CatchUpRequired
+        CatchUpRequired,
+
+        /// <summary>
+        /// The loaded revision changed during retrieval; retry against the current head.
+        /// </summary>
+        Stale
     }
 }

@@ -19,6 +19,8 @@ namespace SySML2.NET.REST.Tests
     using System.Threading;
     using System.Threading.Tasks;
 
+    using Microsoft.Extensions.Logging;
+
     using Moq;
 
     using NUnit.Framework;
@@ -500,14 +502,37 @@ namespace SySML2.NET.REST.Tests
         }
 
         [Test]
+        public async Task ApplyCommit_WithDifferentBranchAtTheSameHead_RequiresCatchUpWithoutReadingChanges()
+        {
+            await this.OpenLoadedBranchAsync();
+            var otherBranch = Guid.NewGuid();
+            var result = await this.session.ApplyCommit(ProjectId, otherBranch, OtherCommitId, [CommitId], CancellationToken.None);
+            var duplicate = await this.session.ApplyCommit(ProjectId, otherBranch, CommitId, [], CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(result, Is.EqualTo(CommitApplication.CatchUpRequired));
+                Assert.That(duplicate, Is.EqualTo(CommitApplication.CatchUpRequired));
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
+            }
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+            var detached = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None);
+            Assert.That(detached, Is.EqualTo(CommitApplication.CatchUpRequired));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
         public async Task ApplyCommit_WithDuplicateOrMissingParents_LeavesTheModelUntouched()
         {
             await this.OpenLoadedBranchAsync();
             var original = this.assembler.Cache[RootNamespaceId].Value;
-            var duplicate = await this.session.ApplyCommit(ProjectId, CommitId, [], CancellationToken.None);
-            var gap = await this.session.ApplyCommit(ProjectId, OtherCommitId, [Guid.NewGuid()], CancellationToken.None);
-            var merge = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId, Guid.NewGuid()], CancellationToken.None);
-            var initial = await this.session.ApplyCommit(ProjectId, OtherCommitId, [], CancellationToken.None);
+            var duplicate = await this.session.ApplyCommit(ProjectId, BranchId, CommitId, [], CancellationToken.None);
+            var gap = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [Guid.NewGuid()], CancellationToken.None);
+            var merge = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId, Guid.NewGuid()], CancellationToken.None);
+            var initial = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [], CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -533,9 +558,9 @@ namespace SySML2.NET.REST.Tests
                 .Respond(HttpStatusCode.OK, [next], JsonMediaType, $"[{Version(RootNamespaceId, Element(RootNamespaceId, "changed"))}]");
             this.mockHttp.Expect(HttpMethod.Get, changesUri).WithQueryString("page[after]", "last").Respond(JsonMediaType, $"[{Version(FunctionId, "null")}]");
 
-            var result = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
-            var duplicate = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
-            var previous = await this.session.ApplyCommit(ProjectId, CommitId, [], CancellationToken.None);
+            var result = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None);
+            var duplicate = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None);
+            var previous = await this.session.ApplyCommit(ProjectId, BranchId, CommitId, [], CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -566,9 +591,9 @@ namespace SySML2.NET.REST.Tests
             this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{EmptyBranchId}")
                 .Respond(JsonMediaType, $$$"""{"@type":"Branch","@id":"{{{EmptyBranchId}}}","head":null}""");
             await this.session.LoadBranchHead(ProjectId, EmptyBranchId, CancellationToken.None);
-            var gap = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
+            var gap = await this.session.ApplyCommit(ProjectId, EmptyBranchId, OtherCommitId, [CommitId], CancellationToken.None);
             this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/changes").Respond(JsonMediaType, $"[{Version(RootNamespaceId, Element(RootNamespaceId, "initial"))}]");
-            var applied = await this.session.ApplyCommit(ProjectId, CommitId, [], CancellationToken.None);
+            var applied = await this.session.ApplyCommit(ProjectId, EmptyBranchId, CommitId, [], CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -585,13 +610,15 @@ namespace SySML2.NET.REST.Tests
         [Test]
         public async Task ApplyCommit_WithInvalidTarget_RejectsBeforeRetrieval()
         {
-            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, CommitId, [], CancellationToken.None), Throws.TypeOf<InvalidOperationException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, CommitId, [], CancellationToken.None), Throws.TypeOf<InvalidOperationException>());
             await this.OpenLoadedBranchAsync();
-            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, null, CancellationToken.None), Throws.TypeOf<ArgumentNullException>());
-            await Assert.ThatAsync(() => this.session.ApplyCommit(Guid.Empty, OtherCommitId, [], CancellationToken.None), Throws.TypeOf<ArgumentException>());
-            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, Guid.Empty, [], CancellationToken.None), Throws.TypeOf<ArgumentException>());
-            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [Guid.Empty], CancellationToken.None), Throws.TypeOf<ArgumentException>());
-            await Assert.ThatAsync(() => this.session.ApplyCommit(Guid.NewGuid(), OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<InvalidOperationException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, null, CancellationToken.None), Throws.TypeOf<ArgumentNullException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(Guid.Empty, BranchId, OtherCommitId, [], CancellationToken.None), Throws.TypeOf<ArgumentException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, Guid.Empty, OtherCommitId, [], CancellationToken.None), Throws.TypeOf<ArgumentException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, Guid.Empty, [], CancellationToken.None), Throws.TypeOf<ArgumentException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [Guid.Empty], CancellationToken.None), Throws.TypeOf<ArgumentException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(Guid.NewGuid(), BranchId, OtherCommitId, [CommitId], CancellationToken.None),
+                Throws.TypeOf<InvalidOperationException>());
             Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
             this.mockHttp.VerifyNoOutstandingExpectation();
         }
@@ -605,7 +632,7 @@ namespace SySML2.NET.REST.Tests
             var link = new KeyValuePair<string, string>("Link", $"<{uri}?page%5Bafter%5D=last>; rel=\"next\"");
             this.mockHttp.Expect(HttpMethod.Get, uri).Respond(HttpStatusCode.OK, [link], JsonMediaType, first);
             this.mockHttp.Expect(HttpMethod.Get, uri).WithQueryString("page[after]", "last").Respond(HttpStatusCode.ServiceUnavailable);
-            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<PsmApiException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<PsmApiException>());
 
             using (Assert.EnterMultipleScope())
             {
@@ -614,7 +641,7 @@ namespace SySML2.NET.REST.Tests
             }
 
             this.mockHttp.Expect(HttpMethod.Get, uri).Respond(JsonMediaType, first);
-            var retry = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
+            var retry = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
@@ -632,7 +659,7 @@ namespace SySML2.NET.REST.Tests
             var uri = $"{ElementsUri}{OtherCommitId}/changes";
             var deletion = Version(FunctionId, "null");
             this.mockHttp.Expect(HttpMethod.Get, uri).Respond(JsonMediaType, $"[{deletion},{deletion}]");
-            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<ArgumentException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<ArgumentException>());
 
             using (Assert.EnterMultipleScope())
             {
@@ -641,7 +668,7 @@ namespace SySML2.NET.REST.Tests
             }
 
             this.mockHttp.Expect(HttpMethod.Get, uri).Respond(JsonMediaType, $"[{deletion}]");
-            var retry = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
+            var retry = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None);
             Assert.That(retry, Is.EqualTo(CommitApplication.Applied));
             this.mockHttp.VerifyNoOutstandingExpectation();
         }
@@ -657,10 +684,11 @@ namespace SySML2.NET.REST.Tests
                 return JsonResponse($"[{Version(FunctionId, "null")}]");
             });
 
-            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<InvalidOperationException>());
+            var result = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None);
 
             using (Assert.EnterMultipleScope())
             {
+                Assert.That(result, Is.EqualTo(CommitApplication.Stale));
                 Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
                 Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
             }
@@ -716,6 +744,7 @@ namespace SySML2.NET.REST.Tests
         [Test]
         public async Task LoadCommit_WithDuplicateDiffIdentities_ReloadsTheCompleteTarget()
         {
+            var logger = this.UseSessionLogger();
             await this.OpenLoadedBranchAsync();
             var removal = Difference(Version(FunctionId, "null"), "null");
             this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(JsonMediaType, $"[{removal},{removal}]");
@@ -730,6 +759,46 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(this.assembler.Cache[RootNamespaceId].Value.DeclaredName, Is.EqualTo("target"));
             }
 
+            VerifyFallbackWarning<ArgumentException>(logger);
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithMismatchedDiffIdentities_ReloadsTheCompleteTarget()
+        {
+            var logger = this.UseSessionLogger();
+            await this.OpenLoadedBranchAsync();
+            var otherId = Guid.NewGuid();
+            var mismatch = Difference(Version(RootNamespaceId, Element(RootNamespaceId, "base")), Version(otherId, Element(otherId, "wrong")));
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(JsonMediaType, $"[{mismatch}]");
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements").Respond(JsonMediaType, $"[{Element(RootNamespaceId, "reloaded")}]");
+
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo([RootNamespaceId]));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value.DeclaredName, Is.EqualTo("reloaded"));
+            }
+
+            logger.Verify(log => log.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), null,
+                It.IsAny<Func<It.IsAnyType, Exception, string>>()), Times.Once);
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithFailedDiff_LogsTheRequestFailureBeforeReloading()
+        {
+            var logger = this.UseSessionLogger();
+            await this.OpenLoadedBranchAsync();
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(HttpStatusCode.ServiceUnavailable);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements").Respond(JsonMediaType, "[]");
+
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            VerifyFallbackWarning<PsmApiException>(logger);
+            Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
             this.mockHttp.VerifyNoOutstandingExpectation();
         }
 
@@ -744,7 +813,61 @@ namespace SySML2.NET.REST.Tests
                 return JsonResponse($"[{Version(FunctionId, "null")}]");
             });
 
-            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], cancellation.Token),
+                Throws.InstanceOf<OperationCanceledException>());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_AndDiffNavigation_ResumeOnTheCallersScheduler()
+        {
+            var assembler = this.UseMockAssembler();
+            var observed = new List<TaskScheduler>();
+            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
+                .Callback<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>(versions =>
+                {
+                    observed.Add(TaskScheduler.Current);
+                    this.assembler.Synchronize(versions);
+                });
+            await this.OpenLoadedBranchAsync();
+            var schedulers = new ConcurrentExclusiveSchedulerPair();
+            var caller = new TaskFactory(schedulers.ExclusiveScheduler);
+            var changes = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/changes").Respond(_ => changes.Task);
+            var applying = await caller.StartNew(() => this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None));
+            changes.SetResult(JsonResponse($"[{Version(FunctionId, "null")}]"));
+            Assert.That(await applying, Is.EqualTo(CommitApplication.Applied));
+
+            var diff = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/diff").Respond(_ => diff.Task);
+            var navigating = await caller.StartNew(() => this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None));
+            diff.SetResult(JsonResponse("[]"));
+            await navigating;
+            schedulers.Complete();
+            await schedulers.Completion;
+
+            Assert.That(observed, Is.EqualTo<TaskScheduler[]>([schedulers.ExclusiveScheduler, schedulers.ExclusiveScheduler]));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithAssemblerRejection_PreservesTheRevisionRegardlessOfParameterName()
+        {
+            var assembler = this.UseMockAssembler();
+            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
+                .Throws(new ArgumentException("Invalid change", "batch"));
+            await this.OpenLoadedBranchAsync();
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/changes").Respond(JsonMediaType, $"[{Version(FunctionId, "null")}]");
+
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<ArgumentException>());
 
             using (Assert.EnterMultipleScope())
             {
@@ -759,21 +882,17 @@ namespace SySML2.NET.REST.Tests
         [Test]
         public async Task ApplyCommit_WithInterruptedAssembly_InvalidatesTheCachedRevision()
         {
-            var assembler = new Mock<IAssembler>(MockBehavior.Strict);
-            assembler.SetupGet(target => target.Cache).Returns(this.assembler.Cache);
-            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>>(), It.IsAny<IEnumerable<Guid>>()))
-                .Callback<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>, IEnumerable<Guid>>(this.assembler.Synchronize);
+            var assembler = this.UseMockAssembler();
             assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
                 .Callback<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>(versions =>
                 {
                     this.assembler.Synchronize(versions);
                     throw new InvalidOperationException("Interrupted assembly");
                 });
-            this.session = new Session(this.httpClientFactory.Object, new DeSerializer(), new Serializer(), assembler.Object);
             await this.OpenLoadedBranchAsync();
             this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/changes").Respond(JsonMediaType, $"[{Version(FunctionId, "null")}]");
 
-            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None),
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None),
                 Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("Interrupted assembly"));
 
             using (Assert.EnterMultipleScope())
@@ -795,6 +914,32 @@ namespace SySML2.NET.REST.Tests
 
         private static string Version(Guid id, string payload) =>
             $$$"""{"@type":"DataVersion","@id":"{{{Guid.NewGuid()}}}","identity":{"@type":"DataIdentity","@id":"{{{id}}}"},"payload":{{{payload}}}}""";
+
+        private static void VerifyFallbackWarning<TException>(Mock<ILogger> logger) where TException : Exception
+        {
+            logger.Verify(log => log.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.Is<Exception>(exception => exception is TException),
+                It.IsAny<Func<It.IsAnyType, Exception, string>>()), Times.Once);
+        }
+
+        private Mock<IAssembler> UseMockAssembler()
+        {
+            var assembler = new Mock<IAssembler>(MockBehavior.Strict);
+            assembler.SetupGet(target => target.Cache).Returns(this.assembler.Cache);
+            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>>(), It.IsAny<IEnumerable<Guid>>()))
+                .Callback<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>, IEnumerable<Guid>>(this.assembler.Synchronize);
+            this.session = new Session(this.httpClientFactory.Object, new DeSerializer(), new Serializer(), assembler.Object);
+            return assembler;
+        }
+
+        private Mock<ILogger> UseSessionLogger()
+        {
+            var logger = new Mock<ILogger>();
+            var factory = new Mock<ILoggerFactory>();
+            factory.Setup(source => source.CreateLogger(It.IsAny<string>())).Returns(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+            factory.Setup(source => source.CreateLogger(typeof(Session).FullName)).Returns(logger.Object);
+            this.session = new Session(this.httpClientFactory.Object, new DeSerializer(), new Serializer(), this.assembler, factory.Object);
+            return logger;
+        }
 
         private async Task OpenLoadedBranchAsync()
         {

@@ -126,22 +126,28 @@ namespace SySML2.NET.REST
         /// Reads all changes of a direct successor and advances the current commit without changing the branch.
         /// </summary>
         /// <param name="projectId">The loaded project identifier.</param>
+        /// <param name="branchId">The branch on which the commit was announced.</param>
         /// <param name="commitId">The commit to apply.</param>
         /// <param name="parents">The parent identifiers, empty for an initial commit.</param>
         /// <param name="cancellationToken">The token that cancels retrieval.</param>
-        /// <returns>Whether the commit was applied, already represented or requires catch-up.</returns>
+        /// <returns>The application result, including catch-up for a branch or parent mismatch and stale for a superseded read.</returns>
         /// <exception cref="ArgumentNullException">The parent collection is null.</exception>
         /// <exception cref="ArgumentException">An identifier is empty or the changes have invalid identities.</exception>
-        /// <exception cref="InvalidOperationException">The project is not loaded, the connection changes or a cursor repeats.</exception>
+        /// <exception cref="InvalidOperationException">The session is closed, the project is not loaded or a cursor repeats.</exception>
         /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
         /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
-        public async Task<CommitApplication> ApplyCommit(Guid projectId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken)
+        public async Task<CommitApplication> ApplyCommit(Guid projectId, Guid branchId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken)
         {
             parents = parents ?? throw new ArgumentNullException(nameof(parents));
 
             if (projectId == Guid.Empty)
             {
                 throw new ArgumentException("A project identifier is required.", nameof(projectId));
+            }
+
+            if (branchId == Guid.Empty)
+            {
+                throw new ArgumentException("A branch identifier is required.", nameof(branchId));
             }
 
             if (commitId == Guid.Empty)
@@ -162,6 +168,11 @@ namespace SySML2.NET.REST
                 throw new InvalidOperationException("The commit's project is not loaded.");
             }
 
+            if (loaded.BranchId != branchId)
+            {
+                return CommitApplication.CatchUpRequired;
+            }
+
             if (this.appliedCommits.Contains(commitId))
             {
                 return CommitApplication.AlreadyApplied;
@@ -174,11 +185,11 @@ namespace SySML2.NET.REST
 
             var readGeneration = this.generation;
             var versions = await PageReader.ReadAllAsync((parameters, token) => client.GetChangesByProjectCommitAsync(projectId, commitId, parameters, token),
-                cancellationToken: cancellationToken).ConfigureAwait(false);
+                cancellationToken: cancellationToken);
 
             if (this.generation != readGeneration || this.loadedCommit != loaded)
             {
-                throw new InvalidOperationException("The loaded model changed while reading commit changes.");
+                return CommitApplication.Stale;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -292,7 +303,7 @@ namespace SySML2.NET.REST
 
             if (this.CurrentCommit is { } current && current.ProjectId == projectId)
             {
-                var differences = await ReadDifferencesAsync(client, projectId, current.CommitId, commitId, cancellationToken).ConfigureAwait(false);
+                var differences = await this.ReadDifferencesAsync(client, projectId, current.CommitId, commitId, cancellationToken);
 
                 if (readGeneration != this.generation)
                 {
@@ -396,7 +407,7 @@ namespace SySML2.NET.REST
         /// <param name="compareCommitId">The target commit identifier.</param>
         /// <param name="cancellationToken">The token that cancels retrieval.</param>
         /// <returns>The complete diff, or null if the server cannot provide it.</returns>
-        private static async Task<IReadOnlyList<DataDifference>> ReadDifferencesAsync(IPsmApiClient client, Guid projectId, Guid baseCommitId, Guid compareCommitId,
+        private async Task<IReadOnlyList<DataDifference>> ReadDifferencesAsync(IPsmApiClient client, Guid projectId, Guid baseCommitId, Guid compareCommitId,
             CancellationToken cancellationToken)
         {
             try
@@ -408,6 +419,9 @@ namespace SySML2.NET.REST
                 or InvalidOperationException or NotSupportedException or OperationCanceledException)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                this.loggerFactory?.CreateLogger<Session>().LogWarning(exception,
+                    "Could not read the diff from {BaseCommitId} to {CompareCommitId} in project {ProjectId}; falling back to a full load.",
+                    baseCommitId, compareCommitId, projectId);
                 return null;
             }
         }
@@ -511,7 +525,7 @@ namespace SySML2.NET.REST
             {
                 this.Assembler.Synchronize(versions);
             }
-            catch (Exception exception) when (exception is not (ArgumentException { ParamName: "versions" } or NotSupportedException))
+            catch (Exception exception) when (exception is not (ArgumentException or NotSupportedException))
             {
                 this.SetLoadedCommit(null);
                 throw;
@@ -528,6 +542,7 @@ namespace SySML2.NET.REST
             if (differences.Any(difference => difference.CompareData is { Payload: null }
                 || difference is { BaseData: not null, CompareData: not null } && difference.BaseData.Identity?.Id != difference.CompareData.Identity?.Id))
             {
+                this.loggerFactory?.CreateLogger<Session>().LogWarning("The diff contains a missing comparison payload or mismatched identities; falling back to a full load.");
                 return false;
             }
 
@@ -537,8 +552,9 @@ namespace SySML2.NET.REST
                     ?? new PimDataVersion { Identity = difference.BaseData?.Identity?.ToPim() }));
                 return true;
             }
-            catch (Exception exception) when (exception is ArgumentException { ParamName: "versions" } or NotSupportedException)
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
             {
+                this.loggerFactory?.CreateLogger<Session>().LogWarning(exception, "The assembler rejected the diff; falling back to a full load.");
                 return false;
             }
         }
