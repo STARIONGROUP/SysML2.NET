@@ -431,9 +431,12 @@ namespace SySML2.NET.REST
                 or InvalidOperationException or NotSupportedException or OperationCanceledException)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                this.logger.LogWarning(exception,
-                    "Could not read the diff from {BaseCommitId} to {CompareCommitId} in project {ProjectId}; falling back to a full load.",
-                    baseCommitId, compareCommitId, projectId);
+
+                if (this.logger.IsEnabled(LogLevel.Warning))
+                {
+                    this.logger.LogWarning(exception, "Could not read the diff from {BaseCommitId} to {CompareCommitId} in project {ProjectId}; falling back to a full load.", baseCommitId, compareCommitId, projectId);
+                }
+
                 return null;
             }
         }
@@ -554,7 +557,11 @@ namespace SySML2.NET.REST
             if (differences.Any(difference => difference.CompareData is { Payload: null }
                 || difference is { BaseData: not null, CompareData: not null } && difference.BaseData.Identity?.Id != difference.CompareData.Identity?.Id))
             {
-                this.logger.LogWarning("The diff contains a missing comparison payload or mismatched identities; falling back to a full load.");
+                if (this.logger.IsEnabled(LogLevel.Warning))
+                {
+                    this.logger.LogWarning("The diff contains a missing comparison payload or mismatched identities; falling back to a full load.");
+                }
+
                 return false;
             }
 
@@ -566,7 +573,11 @@ namespace SySML2.NET.REST
             }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
             {
-                this.logger.LogWarning(exception, "The assembler rejected the diff; falling back to a full load.");
+                if (this.logger.IsEnabled(LogLevel.Warning))
+                {
+                    this.logger.LogWarning(exception, "The assembler rejected the diff; falling back to a full load.");
+                }
+
                 return false;
             }
         }

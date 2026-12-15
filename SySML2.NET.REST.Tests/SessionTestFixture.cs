@@ -934,6 +934,7 @@ namespace SySML2.NET.REST.Tests
         private Mock<ILogger> UseSessionLogger()
         {
             var logger = new Mock<ILogger>();
+            logger.Setup(log => log.IsEnabled(LogLevel.Warning)).Returns(true);
             var factory = new Mock<ILoggerFactory>();
             factory.Setup(source => source.CreateLogger(It.IsAny<string>())).Returns(Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
             factory.Setup(source => source.CreateLogger(typeof(Session).FullName)).Returns(logger.Object);
