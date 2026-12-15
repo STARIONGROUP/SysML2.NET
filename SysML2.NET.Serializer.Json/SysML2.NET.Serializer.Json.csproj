@@ -3,7 +3,7 @@
     <PropertyGroup>
         <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
         <LangVersion>14.0</LangVersion>
-        <Version>0.30.0</Version>
+        <Version>0.31.0</Version>
         <Description>A .NET implementation of the OMG SysML v2 JSON serializer.</Description>
         <PackageId>SysML2.NET.Serializer.Json</PackageId>
         <Company>Starion Group S.A.</Company>
@@ -14,8 +14,7 @@
         <Authors>Sam Gerené</Authors>
         <RequireLicenseAcceptance>true</RequireLicenseAcceptance>
         <PackageReleaseNotes>
-            [Update] A branch without a commit writes its head and referencedCommit as JSON null and reads them back as null, in the PIM and PSM serializers, where the empty GUID was written or kept (#506)
-            [Update] Depends on System.Text.Json 10.0.16 (#505)
+            [Fix] PSM query results can contain ExternalData, ExternalRelationship and ProjectUsage alongside core elements (#510)
         </PackageReleaseNotes>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <GenerateSBOM>true</GenerateSBOM>
