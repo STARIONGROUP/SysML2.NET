@@ -75,7 +75,7 @@ namespace SysML2.NET.Core.POCO.Systems.Cases
         {
             return caseDefinitionSubject == null
                 ? throw new ArgumentNullException(nameof(caseDefinitionSubject))
-                : [..caseDefinitionSubject.featureMembership.OfType<IActorMembership>().Select(actorMembership => actorMembership.ownedActorParameter)];
+                : [..caseDefinitionSubject.featureMembership.OfType<IActorMembership>().Select(actorMembership => actorMembership.ownedActorParameter).Where(parameter => parameter != null)];
         }
 
         /// <summary>

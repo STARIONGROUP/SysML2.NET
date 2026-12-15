@@ -83,6 +83,7 @@ namespace SysML2.NET.Core.POCO.Systems.VerificationCases
                     ..objective.featureMembership
                         .OfType<IRequirementVerificationMembership>()
                         .Select(requirementVerificationMembership => requirementVerificationMembership.verifiedRequirement)
+                        .Where(requirement => requirement != null)
                         .Distinct()
                 ];
         }

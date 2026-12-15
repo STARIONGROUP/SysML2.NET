@@ -105,6 +105,7 @@ namespace SysML2.NET.Core.POCO.Systems.Views
                         .SelectMany(concern => concern.featureMembership)
                         .OfType<IStakeholderMembership>()
                         .Select(stakeholderMembership => stakeholderMembership.ownedStakeholderParameter)
+                        .Where(parameter => parameter != null)
                 ];
         }
 

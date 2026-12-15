@@ -16,6 +16,7 @@ namespace SysML2.NET.Tests.Extend
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Root.Annotations;
+    using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Core.POCO.Systems.DefinitionAndUsage;
     using SysML2.NET.Core.Root.Namespaces;
@@ -104,6 +105,10 @@ namespace SysML2.NET.Tests.Extend
             var element = new Definition();
             var membership = new OwningMembership();
             namespaceElement.AssignOwnership(membership, element);
+
+            Assert.That(namespaceElement.ComputeMember(), Is.EquivalentTo([element]));
+
+            namespaceElement.AssignOwnership(new Membership());
 
             Assert.That(namespaceElement.ComputeMember(), Is.EquivalentTo([element]));
         }
@@ -215,6 +220,10 @@ namespace SysML2.NET.Tests.Extend
             var element = new Definition();
             var membership = new OwningMembership();
             namespaceElement.AssignOwnership(membership, element);
+
+            Assert.That(namespaceElement.ComputeOwnedMember(), Is.EquivalentTo([element]));
+
+            ((IContainedElement)namespaceElement).OwnedRelationship.Add(new OwningMembership());
 
             Assert.That(namespaceElement.ComputeOwnedMember(), Is.EquivalentTo([element]));
         }

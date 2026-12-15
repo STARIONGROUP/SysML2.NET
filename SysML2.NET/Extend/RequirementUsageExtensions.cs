@@ -51,7 +51,7 @@ namespace SysML2.NET.Core.POCO.Systems.Requirements
         {
             return requirementUsageSubject == null
                 ? throw new ArgumentNullException(nameof(requirementUsageSubject))
-                : [..requirementUsageSubject.featureMembership.OfType<IActorMembership>().Select(actorMembership => actorMembership.ownedActorParameter)];
+                : [..requirementUsageSubject.featureMembership.OfType<IActorMembership>().Select(actorMembership => actorMembership.ownedActorParameter).Where(parameter => parameter != null)];
         }
 
         /// <summary>
@@ -80,7 +80,8 @@ namespace SysML2.NET.Core.POCO.Systems.Requirements
                 : [..requirementUsageSubject.ownedFeatureMembership
                       .OfType<IRequirementConstraintMembership>()
                       .Where(requirementConstraintMembership => requirementConstraintMembership.Kind == RequirementConstraintKind.Assumption)
-                      .Select(requirementConstraintMembership => requirementConstraintMembership.ownedConstraint)];
+                      .Select(requirementConstraintMembership => requirementConstraintMembership.ownedConstraint)
+                      .Where(constraint => constraint != null)];
         }
 
         /// <summary>
@@ -105,7 +106,7 @@ namespace SysML2.NET.Core.POCO.Systems.Requirements
         {
             return requirementUsageSubject == null
                 ? throw new ArgumentNullException(nameof(requirementUsageSubject))
-                : [..requirementUsageSubject.featureMembership.OfType<IFramedConcernMembership>().Select(framedConcernMembership => framedConcernMembership.ownedConcern)];
+                : [..requirementUsageSubject.featureMembership.OfType<IFramedConcernMembership>().Select(framedConcernMembership => framedConcernMembership.ownedConcern).Where(concern => concern != null)];
         }
 
         /// <summary>
@@ -134,7 +135,8 @@ namespace SysML2.NET.Core.POCO.Systems.Requirements
                 : [..requirementUsageSubject.ownedFeatureMembership
                       .OfType<IRequirementConstraintMembership>()
                       .Where(requirementConstraintMembership => requirementConstraintMembership.Kind == RequirementConstraintKind.Requirement)
-                      .Select(requirementConstraintMembership => requirementConstraintMembership.ownedConstraint)];
+                      .Select(requirementConstraintMembership => requirementConstraintMembership.ownedConstraint)
+                      .Where(constraint => constraint != null)];
         }
 
         /// <summary>
@@ -182,7 +184,7 @@ namespace SysML2.NET.Core.POCO.Systems.Requirements
             // The OCL uses "AStakholderMembership" which is a typo in the XMI source; the correct C# type is IStakeholderMembership.
             return requirementUsageSubject == null
                 ? throw new ArgumentNullException(nameof(requirementUsageSubject))
-                : [..requirementUsageSubject.featureMembership.OfType<IStakeholderMembership>().Select(stakeholderMembership => stakeholderMembership.ownedStakeholderParameter)];
+                : [..requirementUsageSubject.featureMembership.OfType<IStakeholderMembership>().Select(stakeholderMembership => stakeholderMembership.ownedStakeholderParameter).Where(parameter => parameter != null)];
         }
 
         /// <summary>
@@ -240,7 +242,7 @@ namespace SysML2.NET.Core.POCO.Systems.Requirements
         {
             return requirementUsageSubject == null
                 ? throw new ArgumentNullException(nameof(requirementUsageSubject))
-                : [..requirementUsageSubject.documentation.Select(documentation => documentation.Body)];
+                : [..requirementUsageSubject.documentation.Select(documentation => documentation.Body).Where(body => body != null)];
         }
 
     }

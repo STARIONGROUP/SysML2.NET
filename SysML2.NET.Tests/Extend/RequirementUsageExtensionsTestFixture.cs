@@ -17,6 +17,7 @@ namespace SysML2.NET.Tests.Extend
     using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Kernel.Behaviors;
     using SysML2.NET.Core.POCO.Root.Annotations;
+    using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Systems.Constraints;
     using SysML2.NET.Core.POCO.Systems.DefinitionAndUsage;
     using SysML2.NET.Core.POCO.Systems.Parts;
@@ -52,6 +53,10 @@ namespace SysML2.NET.Tests.Extend
             requirementUsage.AssignOwnership(actorMembership, actorPartUsage);
 
             Assert.That(requirementUsage.ComputeActorParameter(), Is.EqualTo([actorPartUsage]));
+
+            ((IContainedElement)requirementUsage).OwnedRelationship.Add(new ActorMembership());
+
+            Assert.That(requirementUsage.ComputeActorParameter(), Is.EqualTo([actorPartUsage]));
         }
 
         [Test]
@@ -84,6 +89,10 @@ namespace SysML2.NET.Tests.Extend
             requirementUsage.AssignOwnership(assumedMembership, assumedConstraintUsage);
 
             Assert.That(requirementUsage.ComputeAssumedConstraint(), Is.EqualTo([assumedConstraintUsage]));
+
+            ((IContainedElement)requirementUsage).OwnedRelationship.Add(new RequirementConstraintMembership { Kind = RequirementConstraintKind.Assumption });
+
+            Assert.That(requirementUsage.ComputeAssumedConstraint(), Is.EqualTo([assumedConstraintUsage]));
         }
 
         [Test]
@@ -106,6 +115,10 @@ namespace SysML2.NET.Tests.Extend
             var framedMembership = new FramedConcernMembership();
             var concernUsage = new ConcernUsage();
             requirementUsage.AssignOwnership(framedMembership, concernUsage);
+
+            Assert.That(requirementUsage.ComputeFramedConcern(), Is.EqualTo([concernUsage]));
+
+            ((IContainedElement)requirementUsage).OwnedRelationship.Add(new FramedConcernMembership());
 
             Assert.That(requirementUsage.ComputeFramedConcern(), Is.EqualTo([concernUsage]));
         }
@@ -138,6 +151,10 @@ namespace SysML2.NET.Tests.Extend
             var requiredMembership = new RequirementConstraintMembership { Kind = RequirementConstraintKind.Requirement };
             var requiredConstraintUsage = new ConstraintUsage();
             requirementUsage.AssignOwnership(requiredMembership, requiredConstraintUsage);
+
+            Assert.That(requirementUsage.ComputeRequiredConstraint(), Is.EqualTo([requiredConstraintUsage]));
+
+            ((IContainedElement)requirementUsage).OwnedRelationship.Add(new RequirementConstraintMembership { Kind = RequirementConstraintKind.Requirement });
 
             Assert.That(requirementUsage.ComputeRequiredConstraint(), Is.EqualTo([requiredConstraintUsage]));
         }
@@ -191,6 +208,10 @@ namespace SysML2.NET.Tests.Extend
             requirementUsage.AssignOwnership(stakeholderMembership, stakeholderPartUsage);
 
             Assert.That(requirementUsage.ComputeStakeholderParameter(), Is.EqualTo([stakeholderPartUsage]));
+
+            ((IContainedElement)requirementUsage).OwnedRelationship.Add(new StakeholderMembership());
+
+            Assert.That(requirementUsage.ComputeStakeholderParameter(), Is.EqualTo([stakeholderPartUsage]));
         }
 
         [Test]
@@ -242,6 +263,10 @@ namespace SysML2.NET.Tests.Extend
             var secondDocumentation = new Documentation { Body = "Additional context." };
             var secondAnnotation = new Annotation();
             requirementUsage.AssignOwnership(secondAnnotation, secondDocumentation);
+
+            Assert.That(requirementUsage.ComputeText(), Is.EqualTo(ExpectedMultipleComputedText));
+
+            requirementUsage.AssignOwnership(new Annotation(), new Documentation());
 
             Assert.That(requirementUsage.ComputeText(), Is.EqualTo(ExpectedMultipleComputedText));
         }

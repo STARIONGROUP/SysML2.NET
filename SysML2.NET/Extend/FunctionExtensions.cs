@@ -105,6 +105,7 @@ namespace SysML2.NET.Core.POCO.Kernel.Functions
             var resultParams = functionSubject.featureMembership
                 .OfType<IReturnParameterMembership>()
                 .Select(returnParameterMembership => returnParameterMembership.ownedMemberParameter)
+                .Where(parameter => parameter != null)
                 .ToList();
 
             return resultParams.Count == 0 ? null : resultParams[0];

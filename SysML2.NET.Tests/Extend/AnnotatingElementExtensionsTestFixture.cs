@@ -29,10 +29,10 @@ namespace SysML2.NET.Tests.Extend
                 () => ((IAnnotatingElement)null).ComputeAnnotatedElement(),
                 Throws.TypeOf<ArgumentNullException>());
 
-            // No annotations, no owningNamespace → result is [null] (singleton containing null).
+            // No annotations, no owningNamespace → empty result.
             var orphanSubject = new Comment();
 
-            Assert.That(orphanSubject.ComputeAnnotatedElement(), Is.EqualTo(new IElement[] { null }));
+            Assert.That(orphanSubject.ComputeAnnotatedElement(), Is.Empty);
 
             // No annotations, but subject placed inside a Package → result is [package].
             var ownedNamespaceSubject = new Comment();
@@ -58,6 +58,10 @@ namespace SysML2.NET.Tests.Extend
             var ownedAnnotationB = new Annotation { AnnotatedElement = elementB };
             ((IContainedElement)multiOwnedSubject).OwnedRelationship.Add(ownedAnnotationA);
             ((IContainedElement)multiOwnedSubject).OwnedRelationship.Add(ownedAnnotationB);
+
+            Assert.That(multiOwnedSubject.ComputeAnnotatedElement(), Is.EqualTo(new[] { elementA, elementB }));
+
+            ((IContainedElement)multiOwnedSubject).OwnedRelationship.Add(new Annotation());
 
             Assert.That(multiOwnedSubject.ComputeAnnotatedElement(), Is.EqualTo(new[] { elementA, elementB }));
 

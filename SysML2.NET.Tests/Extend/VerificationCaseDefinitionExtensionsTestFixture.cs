@@ -13,6 +13,7 @@ namespace SysML2.NET.Tests.Extend
 
     using NUnit.Framework;
 
+    using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Systems.Cases;
     using SysML2.NET.Core.POCO.Systems.Requirements;
     using SysML2.NET.Core.POCO.Systems.VerificationCases;
@@ -45,6 +46,10 @@ namespace SysML2.NET.Tests.Extend
             var requirementVerificationMembership = new RequirementVerificationMembership();
             var verifiedRequirement = new RequirementUsage();
             requirementUsage.AssignOwnership(requirementVerificationMembership, verifiedRequirement);
+
+            Assert.That(verificationCaseDefinition.ComputeVerifiedRequirement(), Is.EqualTo([verifiedRequirement]));
+
+            ((IContainedElement)requirementUsage).OwnedRelationship.Add(new RequirementVerificationMembership());
 
             Assert.That(verificationCaseDefinition.ComputeVerifiedRequirement(), Is.EqualTo([verifiedRequirement]));
         }

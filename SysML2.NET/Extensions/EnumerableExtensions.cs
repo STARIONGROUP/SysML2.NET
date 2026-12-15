@@ -31,5 +31,29 @@ namespace SysML2.NET.Extensions
         {
             return from object element in collection where elementTypes.Contains(element.GetType()) select element as IElement;
         }
+
+        /// <summary>
+        /// Removes the <c>null</c> entries of a derived collection, which a model with unresolved references produces
+        /// </summary>
+        /// <typeparam name="T">The type of the entries.</typeparam>
+        /// <param name="values">The collection to filter, which may be <c>null</c>.</param>
+        /// <returns><paramref name="values"/> itself when it contains no <c>null</c>, otherwise a new list without them; empty when <paramref name="values"/> is <c>null</c>.</returns>
+        internal static List<T> ExcludeNull<T>(this List<T> values) where T : class
+        {
+            if (values == null)
+            {
+                return [];
+            }
+
+            return values.TrueForAll(IsNotNull) ? values : values.FindAll(IsNotNull);
+        }
+
+        /// <summary>
+        /// Asserts that a value is not <c>null</c>
+        /// </summary>
+        /// <typeparam name="T">The type of the value.</typeparam>
+        /// <param name="value">The value to test.</param>
+        /// <returns>True when <paramref name="value"/> is not <c>null</c>.</returns>
+        private static bool IsNotNull<T>(T value) where T : class => value != null;
     }
 }
