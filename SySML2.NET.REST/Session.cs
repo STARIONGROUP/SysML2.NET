@@ -557,11 +557,7 @@ namespace SySML2.NET.REST
             if (differences.Any(difference => difference.CompareData is { Payload: null }
                 || difference is { BaseData: not null, CompareData: not null } && difference.BaseData.Identity?.Id != difference.CompareData.Identity?.Id))
             {
-                if (this.logger.IsEnabled(LogLevel.Warning))
-                {
-                    this.logger.LogWarning("The diff contains a missing comparison payload or mismatched identities; falling back to a full load.");
-                }
-
+                this.logger.LogWarning("The diff contains a missing comparison payload or mismatched identities; falling back to a full load.");
                 return false;
             }
 
@@ -573,11 +569,7 @@ namespace SySML2.NET.REST
             }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
             {
-                if (this.logger.IsEnabled(LogLevel.Warning))
-                {
-                    this.logger.LogWarning(exception, "The assembler rejected the diff; falling back to a full load.");
-                }
-
+                this.logger.LogWarning(exception, "The assembler rejected the diff; falling back to a full load.");
                 return false;
             }
         }
