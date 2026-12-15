@@ -19,6 +19,7 @@ namespace SySML2.NET.REST
     using System.Threading.Tasks;
 
     using Microsoft.Extensions.Logging;
+    using Microsoft.Extensions.Logging.Abstractions;
 
     using SysML2.NET.Core.DTO.Root.Elements;
     using SysML2.NET.Dal;
@@ -56,6 +57,11 @@ namespace SySML2.NET.REST
         /// The <see cref="ILoggerFactory"/> handed to each <see cref="PsmApiClient"/>
         /// </summary>
         private readonly ILoggerFactory loggerFactory;
+
+        /// <summary>
+        /// The logger for session operations.
+        /// </summary>
+        private readonly ILogger<Session> logger;
 
         /// <summary>
         /// Identifiers applied since the last explicit model navigation.
@@ -100,6 +106,7 @@ namespace SySML2.NET.REST
             this.serializer = serializer ?? throw new ArgumentNullException(nameof(serializer));
             this.Assembler = assembler ?? throw new ArgumentNullException(nameof(assembler));
             this.loggerFactory = loggerFactory;
+            this.logger = loggerFactory == null ? NullLogger<Session>.Instance : loggerFactory.CreateLogger<Session>();
         }
 
         /// <summary>
@@ -126,14 +133,17 @@ namespace SySML2.NET.REST
         /// Reads all changes of a direct successor and advances the current commit without changing the branch.
         /// </summary>
         /// <param name="projectId">The loaded project identifier.</param>
-        /// <param name="branchId">The branch on which the commit was announced.</param>
+        /// <param name="branchId">The branch the commit belongs to.</param>
         /// <param name="commitId">The commit to apply.</param>
         /// <param name="parents">The parent identifiers, empty for an initial commit.</param>
         /// <param name="cancellationToken">The token that cancels retrieval.</param>
         /// <returns>The application result, including catch-up for a branch or parent mismatch and stale for a superseded read.</returns>
         /// <exception cref="ArgumentNullException">The parent collection is null.</exception>
         /// <exception cref="ArgumentException">An identifier is empty or the changes have invalid identities.</exception>
-        /// <exception cref="InvalidOperationException">The session is closed, the project is not loaded or a cursor repeats.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The session is closed, the project is not loaded, a cursor repeats or assembly fails after validation.
+        /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
+        /// </exception>
         /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
         /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
         public async Task<CommitApplication> ApplyCommit(Guid projectId, Guid branchId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken)
@@ -226,7 +236,8 @@ namespace SySML2.NET.REST
         /// An awaitable <see cref="Task"/>
         /// </returns>
         /// <exception cref="InvalidOperationException">
-        /// Thrown when the session is closed, or when the server links a page of elements that it already returned
+        /// The session is closed, the server links a previously returned page of elements or diff assembly fails after validation.
+        /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         public async Task LoadBranchHead(Guid projectId, Guid branchId, CancellationToken cancellationToken)
@@ -264,7 +275,8 @@ namespace SySML2.NET.REST
         /// An awaitable <see cref="Task"/>
         /// </returns>
         /// <exception cref="InvalidOperationException">
-        /// Thrown when the session is closed, or when the server links a page of elements that it already returned
+        /// The session is closed, the server links a previously returned page of elements or diff assembly fails after validation.
+        /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         public async Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken)
@@ -419,7 +431,7 @@ namespace SySML2.NET.REST
                 or InvalidOperationException or NotSupportedException or OperationCanceledException)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                this.loggerFactory?.CreateLogger<Session>().LogWarning(exception,
+                this.logger.LogWarning(exception,
                     "Could not read the diff from {BaseCommitId} to {CompareCommitId} in project {ProjectId}; falling back to a full load.",
                     baseCommitId, compareCommitId, projectId);
                 return null;
@@ -542,7 +554,7 @@ namespace SySML2.NET.REST
             if (differences.Any(difference => difference.CompareData is { Payload: null }
                 || difference is { BaseData: not null, CompareData: not null } && difference.BaseData.Identity?.Id != difference.CompareData.Identity?.Id))
             {
-                this.loggerFactory?.CreateLogger<Session>().LogWarning("The diff contains a missing comparison payload or mismatched identities; falling back to a full load.");
+                this.logger.LogWarning("The diff contains a missing comparison payload or mismatched identities; falling back to a full load.");
                 return false;
             }
 
@@ -554,7 +566,7 @@ namespace SySML2.NET.REST
             }
             catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
             {
-                this.loggerFactory?.CreateLogger<Session>().LogWarning(exception, "The assembler rejected the diff; falling back to a full load.");
+                this.logger.LogWarning(exception, "The assembler rejected the diff; falling back to a full load.");
                 return false;
             }
         }

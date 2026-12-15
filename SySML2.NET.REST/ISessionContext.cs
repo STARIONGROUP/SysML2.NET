@@ -45,14 +45,17 @@ namespace SySML2.NET.REST
         /// Applies a direct successor to the loaded model without navigating across missing commits.
         /// </summary>
         /// <param name="projectId">The loaded project identifier.</param>
-        /// <param name="branchId">The branch on which the commit was announced.</param>
+        /// <param name="branchId">The branch the commit belongs to.</param>
         /// <param name="commitId">The commit to apply.</param>
         /// <param name="parents">The parent identifiers, empty for an initial commit.</param>
         /// <param name="cancellationToken">The token that cancels retrieval.</param>
         /// <returns>The application result, including catch-up for a branch or parent mismatch and stale for a superseded read.</returns>
         /// <exception cref="ArgumentNullException">The parent collection is null.</exception>
         /// <exception cref="ArgumentException">An identifier is empty or the changes have invalid identities.</exception>
-        /// <exception cref="InvalidOperationException">The session is closed, the project is not loaded or a cursor repeats.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The session is closed, the project is not loaded, a cursor repeats or assembly fails after validation.
+        /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
+        /// </exception>
         /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
         /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
         Task<CommitApplication> ApplyCommit(Guid projectId, Guid branchId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken);
@@ -73,7 +76,8 @@ namespace SySML2.NET.REST
         /// An awaitable <see cref="Task"/>
         /// </returns>
         /// <exception cref="InvalidOperationException">
-        /// Thrown when the session is closed, or when the server links a page of elements that it already returned
+        /// The session is closed, the server links a previously returned page of elements or diff assembly fails after validation.
+        /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         Task LoadBranchHead(Guid projectId, Guid branchId, CancellationToken cancellationToken);
@@ -94,7 +98,8 @@ namespace SySML2.NET.REST
         /// An awaitable <see cref="Task"/>
         /// </returns>
         /// <exception cref="InvalidOperationException">
-        /// Thrown when the session is closed, or when the server links a page of elements that it already returned
+        /// The session is closed, the server links a previously returned page of elements or diff assembly fails after validation.
+        /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken);
