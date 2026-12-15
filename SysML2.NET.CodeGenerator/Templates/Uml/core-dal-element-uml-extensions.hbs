@@ -18,6 +18,8 @@ namespace SysML2.NET.Dal
     using System.Collections.Concurrent;
     using System.Collections.Generic;
 
+    using Microsoft.Extensions.Logging;
+
     /// <summary>
     /// A static class that provides extension methods for the <see cref="Core.POCO.Root.Elements.IElement"/> class
     /// </summary>
@@ -101,6 +103,43 @@ namespace SysML2.NET.Dal
                 default:
                     throw new NotSupportedException($"{poco.GetType().Name} not yet supported");
             }
+        }
+
+        /// <summary>
+        /// Creates the DTO of the concrete metaclass of the <see cref="Core.POCO.Root.Elements.IElement"/>.
+        /// </summary>
+        /// <param name="poco">
+        /// The <see cref="Core.POCO.Root.Elements.IElement"/> from which a DTO is to be created
+        /// </param>
+        /// <param name="includeDerivedProperties">
+        /// Asserts that derived properties should also be mapped during the creation of the DTO
+        /// </param>
+        /// <param name="logger">
+        /// The optional <see cref="ILogger"/> that reports a derived property whose derivation is not supported
+        /// </param>
+        /// <returns>
+        /// The <see cref="Core.DTO.Root.Elements.IElement"/> whose concrete type matches that of the <paramref name="poco"/>
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when the <paramref name="poco"/> is null
+        /// </exception>
+        /// <exception cref="NotSupportedException">
+        /// Thrown when the concrete type of the <paramref name="poco"/> is not a generated metaclass
+        /// </exception>
+        public static Core.DTO.Root.Elements.IElement ToDto(this Core.POCO.Root.Elements.IElement poco, bool includeDerivedProperties = false, ILogger logger = null)
+        {
+            if (poco == null)
+            {
+                throw new ArgumentNullException(nameof(poco), $"the {nameof(poco)} may not be null");
+            }
+
+            return poco switch
+            {
+                {{#each this as | class |}}
+                Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace class }}.{{ class.Name }} {{ String.LowerCaseFirstLetter class.Name }}Poco => {{ String.LowerCaseFirstLetter class.Name }}Poco.ToDto(includeDerivedProperties, logger),
+                {{/each}}
+                _ => throw new NotSupportedException($"{poco.GetType().Name} not yet supported")
+            };
         }
     }
 }
