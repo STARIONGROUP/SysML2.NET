@@ -33,17 +33,17 @@ namespace SysML2.NET.Dal.Tests
                 Assert.That(() => new Mock<IElement>().Object.ToDto(), Throws.TypeOf<NotSupportedException>());
             }
 
-            IElement element = new Package { Id = Guid.NewGuid(), DeclaredName = "the package" };
+            var package = new Package { Id = Guid.NewGuid(), DeclaredName = "the package" };
 
-            var dto = element.ToDto();
+            var dto = ((IElement)package).ToDto();
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(dto, Is.TypeOf<Core.DTO.Kernel.Packages.Package>());
-                Assert.That(dto.Id, Is.EqualTo(element.Id));
+                Assert.That(dto.Id, Is.EqualTo(package.Id));
                 Assert.That(dto.DeclaredName, Is.EqualTo("the package"));
                 Assert.That(dto.name, Is.Null);
-                Assert.That(element.ToDto(true).name, Is.EqualTo("the package"));
+                Assert.That(((IElement)package).ToDto(true).name, Is.EqualTo("the package"));
             }
         }
 
