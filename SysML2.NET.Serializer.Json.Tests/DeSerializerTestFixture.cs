@@ -70,6 +70,18 @@ namespace SysML2.NET.Serializer.Json.Tests
             Guid.Parse("2b7d5e18-6a4f-4d1e-8c32-7d5a1c8e4b22")
         ];
 
+        private const string QueryResults = """
+            [
+              {"@type":"Namespace","@id":"864d5403-c87b-4679-9d3a-b09c7fde1dd9","elementId":"864d5403-c87b-4679-9d3a-b09c7fde1dd9"},
+              {"@type":"ExternalData","@id":"503b56bc-0f18-477a-8186-b5a3f67357ed","resourceIdentifier":"urn:example:resource"},
+              {"@type":"ExternalRelationship","@id":"66ae82bd-c800-4225-bfb7-43cbdd91ef55",
+               "elementEnd":{"@id":"864d5403-c87b-4679-9d3a-b09c7fde1dd9"},"externalDataEnd":{"@id":"503b56bc-0f18-477a-8186-b5a3f67357ed"},
+               "language":null,"specification":null},
+              {"@type":"ProjectUsage","@id":"3839a8f3-2752-400f-9720-4b752a42be3a",
+               "usedProject":{"@id":"76231fc4-a36e-429c-b7e8-0d42ef598d01"},"usedCommit":{"@id":"6d7ad9fd-6520-4ff2-885b-8c5c129e6c27"}}
+            ]
+            """;
+
         private DeSerializer deSerializer;
 
         [SetUp]
@@ -292,7 +304,7 @@ namespace SysML2.NET.Serializer.Json.Tests
             using var invalid = new MemoryStream("""[{"@type":"Query","@id":"ec7612ec-4c64-4cfb-a10e-616b81abe941"}]"""u8.ToArray());
             Assert.That(() => this.deSerializer.DeSerialize(invalid, SerializationModeKind.JSON, SerializationTargetKind.PSM, false), Throws.TypeOf<SerializationException>());
 
-            using var stream = File.OpenRead(Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "query-results.json"));
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(QueryResults));
             var records = this.deSerializer.DeSerialize(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, false).ToList();
             Assert.That(records, Has.Count.EqualTo(4));
 

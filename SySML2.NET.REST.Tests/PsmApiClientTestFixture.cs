@@ -37,6 +37,18 @@ namespace SySML2.NET.REST.Tests
 
         private const string ErrorPayload = "{\"@type\":\"Error\",\"description\":\"the error description\"}";
 
+        private const string QueryResults = """
+            [
+              {"@type":"Namespace","@id":"864d5403-c87b-4679-9d3a-b09c7fde1dd9","elementId":"864d5403-c87b-4679-9d3a-b09c7fde1dd9"},
+              {"@type":"ExternalData","@id":"503b56bc-0f18-477a-8186-b5a3f67357ed","resourceIdentifier":"urn:example:resource"},
+              {"@type":"ExternalRelationship","@id":"66ae82bd-c800-4225-bfb7-43cbdd91ef55",
+               "elementEnd":{"@id":"864d5403-c87b-4679-9d3a-b09c7fde1dd9"},"externalDataEnd":{"@id":"503b56bc-0f18-477a-8186-b5a3f67357ed"},
+               "language":null,"specification":null},
+              {"@type":"ProjectUsage","@id":"3839a8f3-2752-400f-9720-4b752a42be3a",
+               "usedProject":{"@id":"76231fc4-a36e-429c-b7e8-0d42ef598d01"},"usedCommit":{"@id":"6d7ad9fd-6520-4ff2-885b-8c5c129e6c27"}}
+            ]
+            """;
+
         private static readonly Uri BaseAddress = new("http://localhost/api/");
 
         private static readonly Guid ProjectId = Guid.Parse("000e9890-6935-43e6-a5d7-5d7cac601f4c");
@@ -418,7 +430,7 @@ namespace SySML2.NET.REST.Tests
         {
             var queryId = Guid.NewGuid();
             var uri = $"{BaseAddress}projects/{ProjectId}/queries/{queryId}/results";
-            this.mockHttp.Expect(HttpMethod.Get, uri).Respond(JsonMediaType, ReadPayload("query-results.json"));
+            this.mockHttp.Expect(HttpMethod.Get, uri).Respond(JsonMediaType, QueryResults);
 
             var results = await this.client.GetQueryResultsByProjectIdQueryIdAsync(ProjectId, queryId);
             AssertQueryResults(results.Records);
@@ -433,7 +445,7 @@ namespace SySML2.NET.REST.Tests
         public async Task VerifyGetQueryResultsByProjectIdQueryAsync()
         {
             await Assert.ThatAsync(() => this.client.GetQueryResultsByProjectIdQueryAsync(ProjectId, null), Throws.TypeOf<ArgumentNullException>());
-            this.mockHttp.Expect(HttpMethod.Get, $"{BaseAddress}projects/{ProjectId}/query-results").Respond(JsonMediaType, ReadPayload("query-results.json"));
+            this.mockHttp.Expect(HttpMethod.Get, $"{BaseAddress}projects/{ProjectId}/query-results").Respond(JsonMediaType, QueryResults);
 
             var results = await this.client.GetQueryResultsByProjectIdQueryAsync(ProjectId, new QueryRequest { Name = "the query name" });
             AssertQueryResults(results.Records);
@@ -449,7 +461,7 @@ namespace SySML2.NET.REST.Tests
             this.mockHttp.Expect(HttpMethod.Post, queryResultsUri)
                 .WithExactQueryString($"page[size]=4&commitId={CommitId}")
                 .With(request => request.Content.ReadAsStringAsync().GetAwaiter().GetResult().Contains("the query name"))
-                .Respond(JsonMediaType, ReadPayload("query-results.json"));
+                .Respond(JsonMediaType, QueryResults);
 
             var results = await this.client.GetQueryResultsByProjectIdQueryPostAsync(ProjectId, queryRequest, CommitId, new QueryParameters { PageSize = 4 });
 
