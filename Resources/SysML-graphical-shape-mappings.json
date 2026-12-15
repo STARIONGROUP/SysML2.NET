@@ -1,0 +1,1427 @@
+[
+  {
+    "image": "general-compartment",
+    "metaclass": "Element"
+  },
+  {
+    "image": "element-inside-textual-compartment",
+    "kind": "Adornment",
+    "metaclass": "Element"
+  },
+  {
+    "image": "binary-dependency",
+    "metaclass": "Dependency",
+    "composition": "&element-node (rel-name)? &element-node",
+    "guards": ["client has at most 1", "supplier has at most 1"]
+  },
+  {
+    "image": "n-ary-association-dot",
+    "metaclass": "Dependency",
+    "composition": "(rel-name)?"
+  },
+  {
+    "image": "n-ary-dependency-client-link",
+    "metaclass": "Dependency",
+    "composition": "&element-node &n-ary-association-dot"
+  },
+  {
+    "image": "n-ary-dependency-supplier-link",
+    "metaclass": "Dependency",
+    "composition": "&n-ary-association-dot &element-node"
+  },
+  {
+    "image": "comment-without-keyword",
+    "metaclass": "Comment",
+    "composition": "text-block",
+    "guards": ["declaredName is empty", "declaredShortName is empty", "locale is empty"]
+  },
+  {
+    "image": "comment-with-keyword",
+    "metaclass": "Comment",
+    "composition": "'«comment»' Identification ('locale' STRING_VALUE)? text-block"
+  },
+  {
+    "image": "documentation-node",
+    "metaclass": "Documentation",
+    "composition": "'«doc»' Identification ('locale' STRING_VALUE)? text-block"
+  },
+  {
+    "image": "documentation-compartment",
+    "metaclass": "Documentation",
+    "composition": "'doc'"
+  },
+  {
+    "image": "textual-representation-node",
+    "composition": "'«rep»' Identification language-string text-block"
+  },
+  {
+    "image": "annotation-link",
+    "metaclass": "Annotation",
+    "composition": "&annotation-node (rel-name)? &element"
+  },
+  {
+    "image": "package-with-name-inside",
+    "metaclass": "Package",
+    "composition": "Identification"
+  },
+  {
+    "image": "package-with-name-in-tab",
+    "metaclass": "Package",
+    "composition": "Identification general-view (package-compartment)*"
+  },
+  {
+    "image": "imported-package-with-name-inside",
+    "metaclass": "Package",
+    "composition": "Identification",
+    "note": "Chosen by context: the package is imported into, not owned by, the namespace shown (SysML 2.0 §7.5.1, Table 3)."
+  },
+  {
+    "image": "imported-package-with-name-in-tab",
+    "metaclass": "Package",
+    "composition": "Identification general-view (package-compartment)*",
+    "note": "Chosen by context: the package is imported into, not owned by, the namespace shown (SysML 2.0 §7.5.1, Table 3)."
+  },
+  {
+    "image": "packages-compartment",
+    "metaclass": "Package"
+  },
+  {
+    "image": "members-compartment",
+    "metaclass": "Element"
+  },
+  {
+    "image": "relationships-compartment",
+    "metaclass": "Relationship"
+  },
+  {
+    "image": "import",
+    "metaclass": "MembershipImport",
+    "composition": "&namespace-node '«' VisibilityIndicator? 'import' '»' &namespace-node",
+    "guards": ["isRecursive = false"]
+  },
+  {
+    "image": "top-level-import",
+    "metaclass": "NamespaceImport",
+    "composition": "&namespace-node '«' VisibilityIndicator? 'import' '»*' &namespace-node",
+    "guards": ["isRecursive = false"]
+  },
+  {
+    "image": "recursive-import",
+    "metaclass": "Import",
+    "composition": "&namespace-node '«' VisibilityIndicator? 'import' '»**' &namespace-node",
+    "guards": ["isRecursive = true"],
+    "note": "SysML 2.0 §7.5.1 Table 3 gives '**' for a recursive membership import; a recursive namespace import has no symbol of its own and shares it."
+  },
+  {
+    "image": "owned-membership",
+    "metaclass": "OwningMembership",
+    "composition": "&namespace-node &element-node"
+  },
+  {
+    "image": "unowned-membership",
+    "metaclass": "Membership",
+    "composition": "&namespace-node &element-node"
+  },
+  {
+    "image": "features-compartment",
+    "metaclass": "Usage"
+  },
+  {
+    "image": "variants-compartment",
+    "metaclass": "VariantMembership",
+    "guards": ["membershipOwningNamespace is kind of Definition"]
+  },
+  {
+    "image": "variant-elementusages-compartment",
+    "metaclass": "VariantMembership",
+    "guards": ["membershipOwningNamespace is kind of Usage"],
+    "note": "Read as the variants of a variation usage, against those of a variation definition; SysML 2.0 §8.2.3.6 states no distinction."
+  },
+  {
+    "image": "subclassification",
+    "metaclass": "Subclassification",
+    "composition": "&definition-node &definition-node"
+  },
+  {
+    "image": "definition",
+    "metaclass": "FeatureTyping",
+    "composition": "&definition-node &usage-node"
+  },
+  {
+    "image": "subsetting",
+    "metaclass": "Subsetting",
+    "composition": "&usage-node &usage-node"
+  },
+  {
+    "image": "reference-subsetting",
+    "metaclass": "ReferenceSubsetting",
+    "composition": "&usage-node &usage-node"
+  },
+  {
+    "image": "redefinition",
+    "metaclass": "Redefinition",
+    "composition": "&usage-node &usage-node"
+  },
+  {
+    "image": "composite-feature-membership",
+    "metaclass": "FeatureMembership",
+    "composition": "&type-node &usage-node",
+    "guards": ["ownedMemberFeature.isComposite = true"]
+  },
+  {
+    "image": "noncomposite-feature-membership",
+    "metaclass": "FeatureMembership",
+    "composition": "&type-node &usage-node",
+    "guards": ["ownedMemberFeature.isComposite = false"]
+  },
+  {
+    "image": "extended-def",
+    "metaclass": "Definition",
+    "composition": "extended-def-name-compartment compartment-stack",
+    "guards": ["ownedMetadata is not empty"],
+    "note": "SysML 2.0 §8.2.3.6 requires the metadata to specialize SemanticMetadata, which no guard over the metamodel can test."
+  },
+  {
+    "image": "extended-usage",
+    "metaclass": "Usage",
+    "composition": "extended-usage-name-compartment compartment-stack",
+    "guards": ["nestedMetadata is not empty"],
+    "note": "SysML 2.0 §8.2.3.6 requires the metadata to specialize SemanticMetadata, which no guard over the metamodel can test."
+  },
+  {
+    "image": "attribute-def",
+    "composition": "attribute-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "attribute",
+    "composition": "attribute-name-compartment compartment-stack"
+  },
+  {
+    "image": "attributes-compartment",
+    "metaclass": "AttributeUsage"
+  },
+  {
+    "image": "enumeration-def",
+    "composition": "enumeration-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "enumeration",
+    "composition": "enumeration-name-compartment compartment-stack"
+  },
+  {
+    "image": "enums-compartment",
+    "metaclass": "EnumerationUsage"
+  },
+  {
+    "image": "occurrence-def",
+    "composition": "occurrence-def-name-compartment sequence-view compartment-stack"
+  },
+  {
+    "image": "occurrence",
+    "composition": "occurrence-name-compartment sequence-view compartment-stack",
+    "guards": ["portionKind is empty", "isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
+  },
+  {
+    "image": "occurrence-ref",
+    "composition": "occurrence-name-compartment sequence-view compartment-stack",
+    "guards": ["portionKind is empty", "isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
+  },
+  {
+    "image": "timeslice",
+    "metaclass": "OccurrenceUsage",
+    "composition": "timeslice-name-compartment compartment-stack",
+    "guards": ["portionKind = timeslice"],
+    "note": "The image's corner text 'rd' names no production and is left out."
+  },
+  {
+    "image": "snapshot",
+    "metaclass": "OccurrenceUsage",
+    "composition": "snapshots-name-compartment compartment-stack",
+    "guards": ["portionKind = snapshot"],
+    "note": "The image names 'snapshot-name-compartment'; the production SysML 2.0 §8.2.3.9 defines is 'snapshots-name-compartment'."
+  },
+  {
+    "image": "event-occurrence-def",
+    "metaclass": "OccurrenceDefinition",
+    "composition": "event-occurrence-def-name-compartment compartment-stack",
+    "note": "SysML 2.0 has no event occurrence definition metaclass, so this shape never wins over occurrence-def."
+  },
+  {
+    "image": "event-occurrence",
+    "composition": "event-occurrence-name-compartment compartment-stack"
+  },
+  {
+    "image": "event-edge",
+    "metaclass": "EventOccurrenceUsage",
+    "composition": "&eventer '«event»' &event-occurrence",
+    "note": "The image names '&event-occurence'; the production is 'event-occurrence'."
+  },
+  {
+    "image": "portion-relationship",
+    "metaclass": "OccurrenceUsage",
+    "composition": "&type-node &timeslice-or-snapshot-node",
+    "guards": ["portionKind is not empty"],
+    "note": "The image names '&occurrence-node', which is never defined; read as type-node, since definitions and usages both own portions."
+  },
+  {
+    "image": "occurrences-compartment",
+    "metaclass": "OccurrenceUsage",
+    "guards": ["portionKind is empty"]
+  },
+  {
+    "image": "individuals-compartment",
+    "metaclass": "OccurrenceUsage",
+    "guards": ["isIndividual = true"]
+  },
+  {
+    "image": "timeslices-compartment",
+    "metaclass": "OccurrenceUsage",
+    "guards": ["portionKind = timeslice"]
+  },
+  {
+    "image": "snapshots-compartment",
+    "metaclass": "OccurrenceUsage",
+    "guards": ["portionKind = snapshot"]
+  },
+  {
+    "image": "sequence-compartment",
+    "metaclass": "Element"
+  },
+  {
+    "image": "sq-part",
+    "composition": "part-name-compartment sq-port*"
+  },
+  {
+    "image": "sq-port",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "sq-port-label"
+  },
+  {
+    "image": "lifeline",
+    "metaclass": "OccurrenceUsage",
+    "composition": "&sq-head-node sq-proxy*"
+  },
+  {
+    "image": "sq-proxy-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "Feature",
+    "composition": "proxy-label",
+    "guards": ["chainingFeature is not empty"],
+    "note": "sq-proxy-1 and sq-proxy-2 differ only in the side of the lifeline the label sits on, which SysML 2.0 §8.2.3.9 leaves to the drawing."
+  },
+  {
+    "image": "sq-proxy-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "Feature",
+    "composition": "proxy-label",
+    "guards": ["chainingFeature is not empty"]
+  },
+  {
+    "image": "sq-succession",
+    "metaclass": "SuccessionAsUsage",
+    "composition": "&sq-l-node succession-label '«succession»'? &sq-l-node"
+  },
+  {
+    "image": "item-def",
+    "composition": "item-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "item",
+    "composition": "item-name-compartment compartment-stack",
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
+  },
+  {
+    "image": "item-ref",
+    "composition": "item-name-compartment compartment-stack",
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
+  },
+  {
+    "image": "items-compartment",
+    "metaclass": "ItemUsage"
+  },
+  {
+    "image": "part-def",
+    "composition": "part-def-name-compartment interconnection-view compartment-stack port-t* port-l* port-r* port-b*"
+  },
+  {
+    "image": "part",
+    "composition": "part-name-compartment interconnection-view compartment-stack port-t* port-l* port-r* port-b*",
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
+  },
+  {
+    "image": "part-ref",
+    "composition": "part-name-compartment interconnection-view compartment-stack port-t* port-l* port-r* port-b*",
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
+  },
+  {
+    "image": "parts-compartment",
+    "metaclass": "PartUsage"
+  },
+  {
+    "image": "directed-features-compartment",
+    "metaclass": "Usage",
+    "guards": ["direction is not empty", "owningMembership is not kind of ParameterMembership"]
+  },
+  {
+    "image": "interconnection-compartment",
+    "metaclass": "Element"
+  },
+  {
+    "image": "port-def",
+    "composition": "port-def-name-compartment compartment-stack port-t* port-l* port-r* port-b*"
+  },
+  {
+    "image": "port-usage",
+    "composition": "port-name-compartment compartment-stack port-t* port-l* port-r* port-b*"
+  },
+  {
+    "image": "ports-compartment",
+    "metaclass": "PortUsage"
+  },
+  {
+    "image": "pdh-1",
+    "kind": "Adornment",
+    "metaclass": "Feature",
+    "guards": ["direction = inout"]
+  },
+  {
+    "image": "pdh-2",
+    "kind": "Adornment",
+    "metaclass": "Feature",
+    "guards": ["direction is not empty", "direction <> inout"],
+    "note": "pdh-2 and pdh-3 point opposite ways; which one reads 'in' depends on the side of the node the feature sits on, which SysML 2.0 §8.2.3.12 leaves to the drawing."
+  },
+  {
+    "image": "pdh-3",
+    "kind": "Adornment",
+    "metaclass": "Feature",
+    "guards": ["direction is not empty", "direction <> inout"]
+  },
+  {
+    "image": "pdv-1",
+    "kind": "Adornment",
+    "metaclass": "Feature",
+    "guards": ["direction = inout"]
+  },
+  {
+    "image": "pdv-2",
+    "kind": "Adornment",
+    "metaclass": "Feature",
+    "guards": ["direction is not empty", "direction <> inout"],
+    "note": "pdv-2 and pdv-3 point opposite ways; which one reads 'in' depends on the side of the node the feature sits on, which SysML 2.0 §8.2.3.12 leaves to the drawing."
+  },
+  {
+    "image": "pdv-3",
+    "kind": "Adornment",
+    "metaclass": "Feature",
+    "guards": ["direction is not empty", "direction <> inout"]
+  },
+  {
+    "image": "port-l-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdh port-label",
+    "guards": ["nestedPort is empty", "isReference = false or owningType is not kind of PortDefinition", "isReference = false or owningType is not kind of PortUsage"]
+  },
+  {
+    "image": "port-l-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdh port-label",
+    "guards": ["nestedPort is empty", "isReference = true", "owningType is kind of PortDefinition or owningType is kind of PortUsage"],
+    "note": "SysML 2.0 §8.2.3.12 allows the dotted form only for a port nested in a port definition or port usage."
+  },
+  {
+    "image": "port-l-3",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdh port-label port-l*",
+    "guards": ["nestedPort is not empty"]
+  },
+  {
+    "image": "port-r-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdh port-label",
+    "guards": ["nestedPort is empty", "isReference = false or owningType is not kind of PortDefinition", "isReference = false or owningType is not kind of PortUsage"]
+  },
+  {
+    "image": "port-r-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdh port-label",
+    "guards": ["nestedPort is empty", "isReference = true", "owningType is kind of PortDefinition or owningType is kind of PortUsage"],
+    "note": "SysML 2.0 §8.2.3.12 allows the dotted form only for a port nested in a port definition or port usage."
+  },
+  {
+    "image": "port-r-3",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdh port-label port-r*",
+    "guards": ["nestedPort is not empty"]
+  },
+  {
+    "image": "port-t-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdv port-label",
+    "guards": ["nestedPort is empty", "isReference = false or owningType is not kind of PortDefinition", "isReference = false or owningType is not kind of PortUsage"]
+  },
+  {
+    "image": "port-t-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdv port-label",
+    "guards": ["nestedPort is empty", "isReference = true", "owningType is kind of PortDefinition or owningType is kind of PortUsage"],
+    "note": "SysML 2.0 §8.2.3.12 allows the dotted form only for a port nested in a port definition or port usage."
+  },
+  {
+    "image": "port-t-3",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdv port-label port-t*",
+    "guards": ["nestedPort is not empty"]
+  },
+  {
+    "image": "port-b-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdv port-label",
+    "guards": ["nestedPort is empty", "isReference = false or owningType is not kind of PortDefinition", "isReference = false or owningType is not kind of PortUsage"]
+  },
+  {
+    "image": "port-b-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdv port-label",
+    "guards": ["nestedPort is empty", "isReference = true", "owningType is kind of PortDefinition or owningType is kind of PortUsage"],
+    "note": "SysML 2.0 §8.2.3.12 allows the dotted form only for a port nested in a port definition or port usage."
+  },
+  {
+    "image": "port-b-3",
+    "kind": "BoundaryFeature",
+    "metaclass": "PortUsage",
+    "composition": "pdv port-label port-b*",
+    "guards": ["nestedPort is not empty"]
+  },
+  {
+    "image": "proxy-v-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "Feature",
+    "composition": "proxy-label",
+    "guards": ["chainingFeature is not empty"],
+    "note": "proxy-v-1 and proxy-v-2 differ only in the side of the boundary the label sits on, which SysML 2.0 §8.2.3.12 leaves to the drawing."
+  },
+  {
+    "image": "proxy-v-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "Feature",
+    "composition": "proxy-label",
+    "guards": ["chainingFeature is not empty"]
+  },
+  {
+    "image": "proxy-h-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "Feature",
+    "composition": "proxy-label",
+    "guards": ["chainingFeature is not empty"],
+    "note": "proxy-h-1 and proxy-h-2 differ only in the side of the boundary the label sits on, which SysML 2.0 §8.2.3.12 leaves to the drawing."
+  },
+  {
+    "image": "proxy-h-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "Feature",
+    "composition": "proxy-label",
+    "guards": ["chainingFeature is not empty"]
+  },
+  {
+    "image": "connection-def",
+    "composition": "connection-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "connection",
+    "metaclass": "ConnectionUsage",
+    "composition": "connection-name-compartment compartment-stack"
+  },
+  {
+    "image": "connections-compartment",
+    "metaclass": "ConnectionUsage"
+  },
+  {
+    "image": "connection-graphical-1",
+    "metaclass": "ConnectionUsage",
+    "composition": "&connection-end rolename multiplicity c-adornment connection-label? rolename multiplicity c-adornment &connection-end",
+    "guards": ["connectorEnd has at most 2"]
+  },
+  {
+    "image": "connection-graphical-2",
+    "metaclass": "ConnectionUsage",
+    "composition": "&connection-end rolename multiplicity c-adornment connection-label? rolename multiplicity c-adornment &connection-end",
+    "guards": ["connectorEnd has at most 2"],
+    "note": "SysML 2.0 §8.2.3.13 gives no property that the arrowhead of this form presents."
+  },
+  {
+    "image": "connection-def-graphical-1",
+    "metaclass": "ConnectionDefinition",
+    "composition": "&type-node rolename multiplicity c-adornment connection-label? rolename multiplicity c-adornment &type-node",
+    "guards": ["connectionEnd has at most 2"]
+  },
+  {
+    "image": "connection-def-graphical-2",
+    "metaclass": "ConnectionDefinition",
+    "composition": "&type-node rolename multiplicity c-adornment connection-label? rolename multiplicity c-adornment &type-node",
+    "guards": ["connectionEnd has at most 2"],
+    "note": "SysML 2.0 §8.2.3.13 gives no property that the arrowhead of this form presents."
+  },
+  {
+    "image": "n-ary-def-connection-dot",
+    "metaclass": "ConnectionDefinition",
+    "composition": "cdef-label",
+    "note": "The image names 'cdot-def-label', which is never defined; SysML 2.0 §8.2.3.13 defines 'cdef-label' and references it nowhere."
+  },
+  {
+    "image": "n-ary-def-segment",
+    "metaclass": "Usage",
+    "composition": "&n-ary-def-connection-dot rolename multiplicity c-adornment &type-node",
+    "guards": ["isEnd = true"]
+  },
+  {
+    "image": "n-ary-connection-dot",
+    "metaclass": "ConnectionUsage",
+    "composition": "cdot-label"
+  },
+  {
+    "image": "n-ary-segment",
+    "metaclass": "Feature",
+    "composition": "&n-ary-connection-dot rolename multiplicity &usage-node",
+    "guards": ["isEnd = true"]
+  },
+  {
+    "image": "binding-connection",
+    "metaclass": "BindingConnectorAsUsage",
+    "composition": "&usage-node '=' &usage-node"
+  },
+  {
+    "image": "connection-definition-elaboration",
+    "kind": "Elaboration",
+    "metaclass": "FeatureTyping",
+    "composition": "&connection-relationship &definition-node",
+    "note": "Links a connection drawn as an edge to its definition, so it presents the connection's typing."
+  },
+  {
+    "image": "connection-usage-elaboration",
+    "kind": "Elaboration",
+    "metaclass": "ConnectionUsage",
+    "composition": "&connection-relationship &usage-node",
+    "note": "Links the edge and the node presentations of one connection."
+  },
+  {
+    "image": "interface-def",
+    "composition": "interface-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "interface",
+    "composition": "interface-name-compartment compartment-stack"
+  },
+  {
+    "image": "interfaces-compartment",
+    "metaclass": "InterfaceUsage"
+  },
+  {
+    "image": "ends-compartment",
+    "metaclass": "Usage",
+    "guards": ["isEnd = true"]
+  },
+  {
+    "image": "interface-connection",
+    "metaclass": "InterfaceUsage",
+    "composition": "&port-usage rolename multiplicity '«interface»'? interface-label flow-node* rolename multiplicity &port-usage",
+    "guards": ["connectorEnd has at most 2"],
+    "note": "The image names '&port-node', which is never defined; read as port-usage, though a port on a node's boundary serves equally."
+  },
+  {
+    "image": "allocation-def",
+    "composition": "allocation-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "allocation",
+    "composition": "allocation-name-compartment compartment-stack"
+  },
+  {
+    "image": "allocations-compartment",
+    "metaclass": "AllocationUsage"
+  },
+  {
+    "image": "allocate-relationship",
+    "metaclass": "AllocationUsage",
+    "composition": "&allocation-node '«allocate»' &allocation-node",
+    "guards": ["connectorEnd has at most 2"]
+  },
+  {
+    "image": "flow-def",
+    "composition": "flow-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "flow-node",
+    "metaclass": "FlowUsage",
+    "composition": "flow-name-compartment compartment-stack"
+  },
+  {
+    "image": "flows-compartment",
+    "metaclass": "FlowUsage"
+  },
+  {
+    "image": "message",
+    "metaclass": "FlowUsage",
+    "composition": "&msg-end-node '«message»'? message-label &msg-end-node",
+    "guards": ["isAbstract = true", "flowEnd is empty"],
+    "note": "SysML 2.0 §8.4.12.2 parses a message as an abstract FlowUsage without flow ends."
+  },
+  {
+    "image": "flow",
+    "metaclass": "FlowUsage",
+    "composition": "&flow-end-node '«flow»'? flow-label &flow-end-node",
+    "guards": ["flowEnd is not empty"]
+  },
+  {
+    "image": "succession-flow",
+    "metaclass": "SuccessionFlowUsage",
+    "composition": "&flow-end-node '«succession flow»'? succession-flow-label &flow-end-node"
+  },
+  {
+    "image": "flow-on-connection",
+    "metaclass": "ConnectionUsage",
+    "composition": "&port-usage flow-node* &port-usage",
+    "guards": ["connectorEnd has at most 2"],
+    "note": "Presents a connection between ports with the flows it carries; the image names '&port-node', which is never defined, read as port-usage."
+  },
+  {
+    "image": "flow-node-r",
+    "kind": "Adornment",
+    "metaclass": "FlowUsage",
+    "composition": "'«flow»'? flow-label",
+    "guards": ["flowEnd is not empty"]
+  },
+  {
+    "image": "flow-node-l",
+    "kind": "Adornment",
+    "metaclass": "FlowUsage",
+    "composition": "'«flow»'? flow-label",
+    "guards": ["flowEnd is not empty"]
+  },
+  {
+    "image": "sflow-node-r",
+    "kind": "Adornment",
+    "metaclass": "SuccessionFlowUsage",
+    "composition": "'«succession flow»'? flow-label"
+  },
+  {
+    "image": "sflow-node-l",
+    "kind": "Adornment",
+    "metaclass": "SuccessionFlowUsage",
+    "composition": "'«succession flow»'? flow-label"
+  },
+  {
+    "image": "message-node-r",
+    "kind": "Adornment",
+    "metaclass": "FlowUsage",
+    "composition": "'«message»'? message-label",
+    "guards": ["isAbstract = true", "flowEnd is empty"]
+  },
+  {
+    "image": "message-node-l",
+    "kind": "Adornment",
+    "metaclass": "FlowUsage",
+    "composition": "'«message»'? message-label",
+    "guards": ["isAbstract = true", "flowEnd is empty"]
+  },
+  {
+    "image": "action-def",
+    "composition": "action-def-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "action",
+    "composition": "action-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*",
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
+  },
+  {
+    "image": "perform-action-usage",
+    "composition": "perform-action-name-compartment compartment-stack"
+  },
+  {
+    "image": "action-ref",
+    "composition": "action-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*",
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
+  },
+  {
+    "image": "actions-compartment",
+    "metaclass": "ActionUsage"
+  },
+  {
+    "image": "perform-actions-compartment",
+    "metaclass": "PerformActionUsage"
+  },
+  {
+    "image": "parameters-compartment",
+    "metaclass": "ParameterMembership"
+  },
+  {
+    "image": "performed-by-compartment",
+    "kind": "Compartment",
+    "metaclass": "PerformActionUsage"
+  },
+  {
+    "image": "action-flow-compartment",
+    "metaclass": "Element"
+  },
+  {
+    "image": "param-l-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "Usage",
+    "composition": "pdh param-label",
+    "guards": ["directedUsage is empty"]
+  },
+  {
+    "image": "param-l-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "Usage",
+    "composition": "pdh param-label param-l*",
+    "guards": ["directedUsage is not empty"],
+    "note": "Nested parameters are read as the directedUsages, inherited ones included; SysML 2.0 §8.2.3.17 does not say whether inherited features are shown."
+  },
+  {
+    "image": "param-r-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "Usage",
+    "composition": "pdh param-label",
+    "guards": ["directedUsage is empty"]
+  },
+  {
+    "image": "param-r-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "Usage",
+    "composition": "pdh param-label param-r*",
+    "guards": ["directedUsage is not empty"],
+    "note": "Nested parameters are read as the directedUsages, inherited ones included; SysML 2.0 §8.2.3.17 does not say whether inherited features are shown."
+  },
+  {
+    "image": "param-t-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "Usage",
+    "composition": "pdv param-label",
+    "guards": ["directedUsage is empty"]
+  },
+  {
+    "image": "param-t-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "Usage",
+    "composition": "pdv param-label param-t*",
+    "guards": ["directedUsage is not empty"],
+    "note": "The image omits the nested 'param-t*' that param-l-2, param-r-2 and param-b-2 hold; it is added. Nested parameters are read as the directedUsages, inherited ones included; SysML 2.0 §8.2.3.17 does not say whether inherited features are shown."
+  },
+  {
+    "image": "param-b-1",
+    "kind": "BoundaryFeature",
+    "metaclass": "Usage",
+    "composition": "pdv param-label",
+    "guards": ["directedUsage is empty"]
+  },
+  {
+    "image": "param-b-2",
+    "kind": "BoundaryFeature",
+    "metaclass": "Usage",
+    "composition": "pdv param-label param-b*",
+    "guards": ["directedUsage is not empty"],
+    "note": "Nested parameters are read as the directedUsages, inherited ones included; SysML 2.0 §8.2.3.17 does not say whether inherited features are shown."
+  },
+  {
+    "image": "start-node",
+    "metaclass": "ActionUsage",
+    "libraryFeature": "Actions::Action::start"
+  },
+  {
+    "image": "done-node",
+    "metaclass": "ActionUsage",
+    "libraryFeature": "Actions::Action::done"
+  },
+  {
+    "image": "terminate-node",
+    "metaclass": "TerminateActionUsage"
+  },
+  {
+    "image": "fork-node",
+    "metaclass": "ForkNode"
+  },
+  {
+    "image": "join-node",
+    "metaclass": "JoinNode"
+  },
+  {
+    "image": "decision-node",
+    "metaclass": "DecisionNode"
+  },
+  {
+    "image": "merge-node",
+    "metaclass": "MergeNode"
+  },
+  {
+    "image": "send-action-node",
+    "composition": "send-action-name-compartment send-action-expression param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "accept-action-node",
+    "metaclass": "AcceptActionUsage",
+    "composition": "accept-action-name-compartment accept-action-expression param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "while-loop-action-node",
+    "metaclass": "WhileLoopActionUsage",
+    "composition": "while-loop-action-name-compartment while-condition? loop-body until-condition? compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "while-condition",
+    "kind": "Compartment",
+    "metaclass": "Expression"
+  },
+  {
+    "image": "until-condition",
+    "kind": "Compartment",
+    "metaclass": "Expression"
+  },
+  {
+    "image": "for-loop-action-node",
+    "metaclass": "ForLoopActionUsage",
+    "composition": "for-loop-action-name-compartment iteration loop-body compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "iteration",
+    "kind": "Compartment",
+    "metaclass": "ReferenceUsage",
+    "composition": "'for iterator'"
+  },
+  {
+    "image": "loop-body",
+    "kind": "Compartment",
+    "metaclass": "ActionUsage"
+  },
+  {
+    "image": "if-else-action-node",
+    "metaclass": "IfActionUsage",
+    "composition": "ifelse-action-name-compartment if-condition then-body else-body? compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "if-condition",
+    "kind": "Compartment",
+    "metaclass": "Expression"
+  },
+  {
+    "image": "then-body",
+    "kind": "Compartment",
+    "metaclass": "ActionUsage"
+  },
+  {
+    "image": "else-body",
+    "kind": "Compartment",
+    "metaclass": "ActionUsage"
+  },
+  {
+    "image": "assign-action-node",
+    "metaclass": "AssignmentActionUsage",
+    "composition": "assign-action-name-compartment AssignmentTargetMember FeatureChainMember ':=' NodeParameterMember param-t* param-l* param-r* param-b*",
+    "note": "The image names 'assign-action-expression', which is never defined; read as the assignment part of AssignmentNodeDeclaration (SysML 2.0 §8.2.2.17)."
+  },
+  {
+    "image": "swimlane",
+    "metaclass": "Usage",
+    "composition": "usage-name-with-alias &action-flow-node*",
+    "note": "Presents the usage that performs the actions in the lane; the image names 'usage-name-compartment', which is never defined."
+  },
+  {
+    "image": "aflow-succession",
+    "metaclass": "SuccessionAsUsage",
+    "composition": "&action-flow-node guard-expression? &action-flow-node",
+    "note": "With a guard it presents a TransitionUsage instead (SysML 2.0 §8.2.2.17, GuardedTargetSuccession)."
+  },
+  {
+    "image": "else-branch",
+    "metaclass": "TransitionUsage",
+    "composition": "&decision-node 'else' &action-flow-node",
+    "guards": ["guardExpression is empty", "source is kind of DecisionNode"]
+  },
+  {
+    "image": "perform-edge",
+    "metaclass": "PerformActionUsage",
+    "composition": "&performer-node '«perform»' &action"
+  },
+  {
+    "image": "state-def",
+    "composition": "state-def-name-compartment state-entry-action state-do-action state-transition-view state-exit-action compartment-stack"
+  },
+  {
+    "image": "state",
+    "composition": "state-name-compartment state-entry-action state-do-action state-transition-view state-exit-action compartment-stack",
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
+  },
+  {
+    "image": "state-ref",
+    "composition": "state-name-compartment state-transition-view compartment-stack",
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
+  },
+  {
+    "image": "exhibit-state-usage",
+    "composition": "exhibit-state-name-compartment compartment-stack"
+  },
+  {
+    "image": "state-do-action",
+    "kind": "Compartment",
+    "metaclass": "StateSubactionMembership",
+    "composition": "'do'",
+    "guards": ["kind = do"]
+  },
+  {
+    "image": "state-entry-action",
+    "kind": "Compartment",
+    "metaclass": "StateSubactionMembership",
+    "composition": "'entry'",
+    "guards": ["kind = entry"]
+  },
+  {
+    "image": "state-exit-action",
+    "kind": "Compartment",
+    "metaclass": "StateSubactionMembership",
+    "composition": "'exit'",
+    "guards": ["kind = exit"]
+  },
+  {
+    "image": "entry-action-1",
+    "metaclass": "StateSubactionMembership",
+    "guards": ["kind = entry", "action.declaredName is empty", "action.ownedFeatureMembership is empty", "action is not kind of PerformActionUsage"],
+    "note": "Read as the empty entry action from which a state's transitions start, drawn as a solid bar."
+  },
+  {
+    "image": "entry-action-2",
+    "metaclass": "StateSubactionMembership",
+    "composition": "entry-action-name-comp state-subaction-body param-t* param-l* param-r* param-b*",
+    "guards": ["kind = entry"]
+  },
+  {
+    "image": "exit-action",
+    "metaclass": "StateSubactionMembership",
+    "composition": "exit-action-name-comp state-subaction-body param-t* param-l* param-r* param-b*",
+    "guards": ["kind = exit"]
+  },
+  {
+    "image": "do-action",
+    "metaclass": "StateSubactionMembership",
+    "composition": "do-action-name-comp state-subaction-body param-t* param-l* param-r* param-b*",
+    "guards": ["kind = do"]
+  },
+  {
+    "image": "states-compartment",
+    "metaclass": "StateUsage"
+  },
+  {
+    "image": "state-actions-compartment",
+    "metaclass": "StateSubactionMembership"
+  },
+  {
+    "image": "exhibit-states-compartment",
+    "metaclass": "ExhibitStateUsage"
+  },
+  {
+    "image": "successions-compartment",
+    "metaclass": "SuccessionAsUsage"
+  },
+  {
+    "image": "state-transition-compartment",
+    "metaclass": "Element"
+  },
+  {
+    "image": "transition-1",
+    "metaclass": "TransitionUsage",
+    "composition": "&state-source transition-label &state-transition-node",
+    "guards": ["source is not kind of DecisionNode"]
+  },
+  {
+    "image": "transition-2",
+    "metaclass": "TransitionUsage",
+    "composition": "&decision-node guard-expression &state-transition-node",
+    "guards": ["source is kind of DecisionNode"]
+  },
+  {
+    "image": "st-succession-1",
+    "metaclass": "SuccessionAsUsage",
+    "composition": "&state-transition-node &state-transition-node"
+  },
+  {
+    "image": "st-succession-2",
+    "metaclass": "SuccessionAsUsage",
+    "composition": "&state-transition-node &state-transition-node",
+    "note": "SysML 2.0 §8.2.3.18 gives no property that the dashed form presents."
+  },
+  {
+    "image": "exhibit-edge",
+    "metaclass": "ExhibitStateUsage",
+    "composition": "&exhibitor '«exhibit»' &state"
+  },
+  {
+    "image": "calc-def",
+    "composition": "calc-def-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "calc",
+    "composition": "calc-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "calcs-compartment",
+    "metaclass": "CalculationUsage"
+  },
+  {
+    "image": "result-compartment",
+    "metaclass": "ResultExpressionMembership"
+  },
+  {
+    "image": "constraint-def",
+    "composition": "constraint-def-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "constraint",
+    "composition": "constraint-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*",
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
+  },
+  {
+    "image": "constraint-ref",
+    "composition": "constraint-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*",
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
+  },
+  {
+    "image": "assert-constraint-node",
+    "composition": "assert-constraint-name-compartment compartment-stack"
+  },
+  {
+    "image": "assume-constraint-node",
+    "composition": "assume-constraint-name-compartment compartment-stack",
+    "guards": ["kind = assumption"]
+  },
+  {
+    "image": "assume-edge",
+    "metaclass": "RequirementConstraintMembership",
+    "composition": "&assumer '«assume»' &constraint",
+    "guards": ["kind = assumption"]
+  },
+  {
+    "image": "assert-edge",
+    "metaclass": "AssertConstraintUsage",
+    "composition": "&assertor '«assert»' &constraint"
+  },
+  {
+    "image": "constraints-compartment",
+    "metaclass": "ConstraintUsage"
+  },
+  {
+    "image": "assert-constraints-compartment",
+    "metaclass": "AssertConstraintUsage"
+  },
+  {
+    "image": "requirement-def",
+    "composition": "requirement-def-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "requirement",
+    "composition": "requirement-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*",
+    "guards": ["isReference = false or direction is not empty or isEnd = true or owningType is empty or owningType is kind of AttributeDefinition or owningType is kind of AttributeUsage"]
+  },
+  {
+    "image": "requirement-ref",
+    "composition": "requirement-name-compartment general-view compartment-stack param-t* param-l* param-r* param-b*",
+    "guards": ["isReference = true", "direction is empty", "isEnd = false", "owningType is not empty", "owningType is not kind of AttributeDefinition", "owningType is not kind of AttributeUsage"],
+    "note": "Drawn only where the textual notation needs 'ref' to make the usage referential (SysML 2.0 §8.2.2.6.2, Note 1); the clause does not say how an implied reference is drawn."
+  },
+  {
+    "image": "satisfy-requirement-usage",
+    "metaclass": "SatisfyRequirementUsage",
+    "composition": "satisfy-requirement-name-compartment compartment-stack"
+  },
+  {
+    "image": "concern-def",
+    "composition": "concern-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "concern",
+    "composition": "concern-name-compartment compartment-stack"
+  },
+  {
+    "image": "requirements-compartment",
+    "metaclass": "RequirementUsage"
+  },
+  {
+    "image": "require-constraints-compartment",
+    "metaclass": "RequirementConstraintMembership",
+    "guards": ["kind = requirement"]
+  },
+  {
+    "image": "assume-constraints-compartment",
+    "metaclass": "RequirementConstraintMembership",
+    "guards": ["kind = assumption"]
+  },
+  {
+    "image": "satisfy-requirements-compartment",
+    "metaclass": "SatisfyRequirementUsage",
+    "note": "The image's title reads 'satify requirements'; corrected."
+  },
+  {
+    "image": "satisfies-compartment",
+    "metaclass": "SatisfyRequirementUsage"
+  },
+  {
+    "image": "actors-compartment",
+    "metaclass": "ActorMembership"
+  },
+  {
+    "image": "subject-compartment",
+    "metaclass": "SubjectMembership"
+  },
+  {
+    "image": "stakeholders-compartment",
+    "metaclass": "StakeholderMembership"
+  },
+  {
+    "image": "frames-compartment",
+    "metaclass": "FramedConcernMembership"
+  },
+  {
+    "image": "concerns-compartment",
+    "kind": "Compartment",
+    "metaclass": "ConcernUsage"
+  },
+  {
+    "image": "subject",
+    "metaclass": "SubjectMembership",
+    "composition": "'«subject»' subject-name"
+  },
+  {
+    "image": "actor-1",
+    "metaclass": "ActorMembership",
+    "composition": "actor-name"
+  },
+  {
+    "image": "actor-2",
+    "metaclass": "ActorMembership",
+    "composition": "'«actor»' actor-name"
+  },
+  {
+    "image": "stakeholder",
+    "metaclass": "StakeholderMembership",
+    "composition": "'«stakeholder»' stakeholder-name"
+  },
+  {
+    "image": "distinguished-parameter-link",
+    "metaclass": "ParameterMembership",
+    "composition": "&subject-actors-stakeholders-node &distinguished-parameter"
+  },
+  {
+    "image": "frame-relationship",
+    "metaclass": "FramedConcernMembership",
+    "composition": "&framer '«frame»' &concern"
+  },
+  {
+    "image": "concern-stakeholder-link",
+    "metaclass": "StakeholderMembership",
+    "composition": "&concern &stakeholder",
+    "note": "The image names '&stakeholder-node', which is never defined; the production is 'stakeholder'."
+  },
+  {
+    "image": "satisfy-edge",
+    "metaclass": "SatisfyRequirementUsage",
+    "composition": "&satisfier '«satisfy»' &requirement"
+  },
+  {
+    "image": "require-edge",
+    "metaclass": "RequirementConstraintMembership",
+    "composition": "&requirer '«require»' &requirement",
+    "guards": ["kind = requirement"]
+  },
+  {
+    "image": "require-constraint-node",
+    "composition": "require-constraint-name-compartment compartment-stack",
+    "guards": ["kind = requirement"]
+  },
+  {
+    "image": "frame-concern-node",
+    "composition": "frame-concern-name-compartment compartment-stack"
+  },
+  {
+    "image": "frame-edge",
+    "metaclass": "FramedConcernMembership",
+    "composition": "&framer '«frame»' &concern"
+  },
+  {
+    "image": "objective-compartment",
+    "metaclass": "ObjectiveMembership"
+  },
+  {
+    "image": "analysis-def",
+    "composition": "analysis-def-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "analysis",
+    "composition": "analysis-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "analyses-compartment",
+    "metaclass": "AnalysisCaseUsage"
+  },
+  {
+    "image": "verification-def",
+    "composition": "verification-def-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "verification",
+    "composition": "verification-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "verify-requirement-node",
+    "composition": "verify-requirement-name-compartment compartment-stack"
+  },
+  {
+    "image": "verifications-compartment",
+    "metaclass": "VerificationCaseUsage"
+  },
+  {
+    "image": "verifies-compartment",
+    "metaclass": "RequirementVerificationMembership"
+  },
+  {
+    "image": "verification-methods-compartment",
+    "metaclass": "MetadataUsage"
+  },
+  {
+    "image": "verify-relationship",
+    "metaclass": "RequirementVerificationMembership",
+    "composition": "&verification '«verify»' &requirement",
+    "note": "The image names '&verification-case', which is never defined; the production is 'verification'."
+  },
+  {
+    "image": "use-case-def",
+    "composition": "use-case-def-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "use-case",
+    "composition": "use-case-name-compartment action-flow-view compartment-stack param-t* param-l* param-r* param-b*"
+  },
+  {
+    "image": "include-use-case-usage",
+    "composition": "include-use-case-name-compartment compartment-stack"
+  },
+  {
+    "image": "use-cases-compartment",
+    "metaclass": "UseCaseUsage"
+  },
+  {
+    "image": "include-use-cases-compartment",
+    "kind": "Compartment",
+    "metaclass": "IncludeUseCaseUsage"
+  },
+  {
+    "image": "includes-compartment",
+    "metaclass": "IncludeUseCaseUsage"
+  },
+  {
+    "image": "include-use-case-relationship",
+    "metaclass": "IncludeUseCaseUsage",
+    "composition": "&use-case '«include»' &use-case"
+  },
+  {
+    "image": "viewpoint-def",
+    "composition": "viewpoint-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "view-def",
+    "composition": "view-def-name-compartment compartment-stack"
+  },
+  {
+    "image": "viewpoint",
+    "composition": "viewpoint-name-compartment compartment-stack"
+  },
+  {
+    "image": "view",
+    "composition": "view-name-compartment compartment-stack"
+  },
+  {
+    "image": "views-compartment",
+    "metaclass": "ViewUsage"
+  },
+  {
+    "image": "viewpoints-compartment",
+    "metaclass": "ViewpointUsage"
+  },
+  {
+    "image": "exposes-compartment",
+    "metaclass": "Expose"
+  },
+  {
+    "image": "filters-compartment",
+    "metaclass": "ElementFilterMembership"
+  },
+  {
+    "image": "rendering-compartment",
+    "metaclass": "ViewRenderingMembership"
+  },
+  {
+    "image": "framed-view",
+    "composition": "view-frame-name-compartment view-frame-info-compartment-tr? frameless-view view-frame-info-compartment-bl? view-frame-info-compartment-br?"
+  },
+  {
+    "image": "view-frame-info-compartment-tr",
+    "kind": "Compartment",
+    "metaclass": "Element",
+    "composition": "view-frame-info-contents"
+  },
+  {
+    "image": "view-frame-info-compartment-bl",
+    "kind": "Compartment",
+    "metaclass": "Element",
+    "composition": "view-frame-info-contents"
+  },
+  {
+    "image": "view-frame-info-compartment-br",
+    "kind": "Compartment",
+    "metaclass": "Element",
+    "composition": "view-frame-info-contents"
+  },
+  {
+    "image": "expose-r",
+    "metaclass": "MembershipExpose",
+    "composition": "&view '«' 'expose' '»' &element",
+    "guards": ["isRecursive = false"]
+  },
+  {
+    "image": "toplevel-expose-r",
+    "metaclass": "NamespaceExpose",
+    "composition": "&view '«' 'expose' '»*' &element",
+    "guards": ["isRecursive = false"]
+  },
+  {
+    "image": "recursive-expose-r",
+    "metaclass": "Expose",
+    "composition": "&view '«' 'expose' '»**' &element",
+    "guards": ["isRecursive = true"],
+    "note": "Read by analogy with recursive-import (SysML 2.0 §7.5.1, Table 3)."
+  },
+  {
+    "image": "metadata-feature-annotation-node",
+    "metaclass": "MetadataUsage",
+    "composition": "'«metadata»' metadata-feature-decl metadata-feature-name-value-list"
+  },
+  {
+    "image": "metadata-def",
+    "composition": "metadata-def-name-compartment compartment-stack"
+  }
+]

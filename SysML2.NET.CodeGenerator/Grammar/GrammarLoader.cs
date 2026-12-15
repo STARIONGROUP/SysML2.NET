@@ -63,10 +63,36 @@ namespace SysML2.NET.CodeGenerator.Grammar
             }
 
             var syntaxErrors = new SyntaxErrorCollector();
-            var tree = CreateGraphicalParser(GraphicalGrammarErrata.ApplyProductions(File.ReadAllText(fileUri)), syntaxErrors).specification();
+            var source = GraphicalGrammarErrata.ApplyProductions(File.ReadAllText(fileUri));
+            var tree = CreateGraphicalParser(source, syntaxErrors).specification();
             syntaxErrors.ThrowIfAny(fileUri);
 
-            return MergeProductions((GraphicalNotationSpecification)new GraphicalNotationSpecificationVisitor().Visit(tree));
+            return MergeProductions((GraphicalNotationSpecification)new GraphicalNotationSpecificationVisitor(source).Visit(tree));
+        }
+
+        /// <summary>
+        /// Reads a production body written in graphical notation into a <see cref="GraphicalNotationRule" />
+        /// </summary>
+        /// <param name="ruleName">The name given to the rule</param>
+        /// <param name="ruleBody">The production body: alternatives of graphical notation elements, possibly empty</param>
+        /// <returns>The <see cref="GraphicalNotationRule" /> holding the parsed alternatives</returns>
+        /// <exception cref="InvalidDataException">If <paramref name="ruleBody" /> is not valid graphical notation in full</exception>
+        public static GraphicalNotationRule LoadGraphicalNotationRule(string ruleName, string ruleBody)
+        {
+            var syntaxErrors = new SyntaxErrorCollector();
+            var parser = CreateGraphicalParser(ruleBody ?? string.Empty, syntaxErrors);
+            var alternatives = parser.alternatives();
+
+            if (parser.CurrentToken.Type != TokenConstants.EOF)
+            {
+                syntaxErrors.Add(parser.CurrentToken.Line, parser.CurrentToken.Column, $"unexpected '{parser.CurrentToken.Text}'");
+            }
+
+            syntaxErrors.ThrowIfAny(ruleName);
+
+            var rule = new GraphicalNotationRule { RuleName = ruleName };
+            rule.Alternatives.AddRange((IEnumerable<GraphicalAlternatives>)new GraphicalNotationSpecificationVisitor().Visit(alternatives));
+            return rule;
         }
 
         /// <summary>
@@ -105,7 +131,8 @@ namespace SysML2.NET.CodeGenerator.Grammar
                 var production = new GraphicalNotationRule
                 {
                     RuleName = definitions.Key,
-                    IsPartial = definitions.Any(definition => definition.IsPartial)
+                    IsPartial = definitions.Any(definition => definition.IsPartial),
+                    Clause = definitions.First().Clause
                 };
 
                 production.Alternatives.AddRange(definitions.SelectMany(definition => definition.Alternatives));
@@ -136,7 +163,7 @@ namespace SysML2.NET.CodeGenerator.Grammar
             /// <param name="msg">The error message</param>
             /// <param name="e">The recognition exception, if any</param>
             public void SyntaxError(TextWriter output, IRecognizer recognizer, int offendingSymbol, int line, int charPositionInLine, string msg, RecognitionException e)
-                => this.Messages.Add($"{line}:{charPositionInLine} {msg}");
+                => this.Add(line, charPositionInLine, msg);
 
             /// <summary>
             /// Records a parser error
@@ -149,7 +176,15 @@ namespace SysML2.NET.CodeGenerator.Grammar
             /// <param name="msg">The error message</param>
             /// <param name="e">The recognition exception, if any</param>
             public void SyntaxError(TextWriter output, IRecognizer recognizer, IToken offendingSymbol, int line, int charPositionInLine, string msg, RecognitionException e)
-                => this.Messages.Add($"{line}:{charPositionInLine} {msg}");
+                => this.Add(line, charPositionInLine, msg);
+
+            /// <summary>
+            /// Records an error
+            /// </summary>
+            /// <param name="line">The line of the error</param>
+            /// <param name="charPositionInLine">The column of the error</param>
+            /// <param name="msg">The error message</param>
+            public void Add(int line, int charPositionInLine, string msg) => this.Messages.Add($"{line}:{charPositionInLine} {msg}");
 
             /// <summary>
             /// Rejects text that could not be read in full

@@ -9,8 +9,11 @@
 
 namespace SysML2.NET.CodeGenerator.Grammar
 {
+    using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Linq;
+    using System.Text.RegularExpressions;
 
     using SysML2.NET.CodeGenerator.Grammar.Model;
 
@@ -19,6 +22,43 @@ namespace SysML2.NET.CodeGenerator.Grammar
     /// </summary>
     public class GraphicalNotationSpecificationVisitor : kgbnfBaseVisitor<object>
     {
+        /// <summary>
+        /// Matches the <c>src</c> attribute of an embedded image.
+        /// </summary>
+        private static readonly Regex ImageSourcePattern = new("src=\"(?<source>[^\"]+)\"", RegexOptions.Compiled, TimeSpan.FromMilliseconds(100));
+
+        /// <summary>
+        /// Matches a comment that opens the section of a clause, capturing the clause number.
+        /// </summary>
+        private static readonly Regex ClauseCommentPattern = new(@"^\s*//\s*Clause\s+(?<clause>\d+(?:\.\d+)+)", RegexOptions.Compiled, TimeSpan.FromMilliseconds(100));
+
+        /// <summary>
+        /// The clause comments of the visited source, with the line of each.
+        /// </summary>
+        private readonly (int Line, string Clause)[] clauseComments;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="GraphicalNotationSpecificationVisitor" /> class, which leaves each production's clause unset.
+        /// </summary>
+        public GraphicalNotationSpecificationVisitor() : this(string.Empty)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="GraphicalNotationSpecificationVisitor" /> class.
+        /// </summary>
+        /// <param name="source">The parsed grammar text, whose clause comments give each production its clause.</param>
+        public GraphicalNotationSpecificationVisitor(string source)
+        {
+            this.clauseComments =
+            [
+                ..(source ?? string.Empty).Split('\n')
+                    .Select((line, lineIndex) => (Line: lineIndex + 1, Match: ClauseCommentPattern.Match(line)))
+                    .Where(comment => comment.Match.Success)
+                    .Select(comment => (comment.Line, comment.Match.Groups["clause"].Value))
+            ];
+        }
+
         /// <summary>
         /// Visits a parse tree produced by <see cref="kgbnfParser.alternative" />.
         /// </summary>
@@ -72,7 +112,11 @@ namespace SysML2.NET.CodeGenerator.Grammar
         /// </summary>
         /// <param name="context">The parse tree.</param>
         /// <returns>The visitor result, as <see cref="GraphicalImageElement" />.</returns>
-        public override object VisitImage(kgbnfParser.ImageContext context) => new GraphicalImageElement();
+        public override object VisitImage(kgbnfParser.ImageContext context)
+            => new GraphicalImageElement
+            {
+                ImageName = Path.GetFileNameWithoutExtension(ImageSourcePattern.Match(context.GetText()).Groups["source"].Value)
+            };
 
         /// <summary>
         /// Visits a parse tree produced by <see cref="kgbnfParser.non_terminal" />.
@@ -97,7 +141,8 @@ namespace SysML2.NET.CodeGenerator.Grammar
             var rule = new GraphicalNotationRule
             {
                 RuleName = context.name.Text,
-                IsPartial = context.op.Type == kgbnfLexer.PARTIAL_ASSIGN
+                IsPartial = context.op.Type == kgbnfLexer.PARTIAL_ASSIGN,
+                Clause = Array.FindLast(this.clauseComments, comment => comment.Line < context.Start.Line).Clause
             };
 
             rule.Alternatives.AddRange((IEnumerable<GraphicalAlternatives>)this.Visit(context.rule_body));

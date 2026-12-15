@@ -14,5 +14,9 @@ namespace SysML2.NET.CodeGenerator.Grammar.Model
     /// </summary>
     public class GraphicalImageElement : GraphicalRuleElement
     {
+        /// <summary>
+        /// Gets or sets the file name of the image without its extension, which identifies the shape
+        /// </summary>
+        public string ImageName { get; set; }
     }
 }
