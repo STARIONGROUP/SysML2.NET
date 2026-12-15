@@ -355,6 +355,12 @@ namespace SySML2.NET.REST.Tests
 
             await Assert.ThatAsync(() => this.client.GetElementByProjectCommitIdAsync(ProjectId, CommitId, RootNamespaceId), Throws.TypeOf<InvalidOperationException>());
 
+            const string externalData = """{"@type":"ExternalData","@id":"864d5403-c87b-4679-9d3a-b09c7fde1dd9","resourceIdentifier":"urn:example:resource"}""";
+
+            this.mockHttp.Expect(HttpMethod.Get, elementUri).Respond(JsonMediaType, externalData);
+
+            await Assert.ThatAsync(() => this.client.GetElementByProjectCommitIdAsync(ProjectId, CommitId, RootNamespaceId), Throws.InstanceOf<JsonException>());
+
             this.mockHttp.Expect(HttpMethod.Get, elementUri).Respond(HttpStatusCode.NotFound, JsonMediaType, ErrorPayload);
 
             await Assert.ThatAsync(() => this.client.GetElementByProjectCommitIdAsync(ProjectId, CommitId, RootNamespaceId),
