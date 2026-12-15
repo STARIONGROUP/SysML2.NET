@@ -557,11 +557,16 @@ namespace SysML2.NET.Serializer.Json
                 throw new SerializationException("The @type Json property is not available, the DeSerializer cannot be used to deserialize this JsonElement");
             }
 
-            if (serializationTargetKind == SerializationTargetKind.PSM && ApiDeSerializationProvider.IsTypeSupported(typeName))
+            if (serializationTargetKind == SerializationTargetKind.PSM)
             {
-                using var document = JsonDocument.ParseValue(ref reader);
+                if (ApiDeSerializationProvider.IsTypeSupported(typeName))
+                {
+                    using var document = JsonDocument.ParseValue(ref reader);
 
-                return ApiDeSerializationProvider.Provide(typeName)(document.RootElement, serializationModeKind, deserializeDerivedProperties, this.loggerFactory);
+                    return ApiDeSerializationProvider.Provide(typeName)(document.RootElement, serializationModeKind, deserializeDerivedProperties, this.loggerFactory);
+                }
+
+                return PsmDeSerializationDispatcher.ReadData(ref reader, serializationModeKind, deserializeDerivedProperties, this.loggerFactory);
             }
 
             var func = DeSerializationProvider.Provide(typeName);

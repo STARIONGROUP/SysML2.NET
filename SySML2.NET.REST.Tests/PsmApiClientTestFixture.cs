@@ -21,6 +21,7 @@ namespace SySML2.NET.REST.Tests
 
     using RichardSzalay.MockHttp;
 
+    using SysML2.NET.Common;
     using SysML2.NET.Core.DTO.Kernel.Functions;
     using SysML2.NET.Core.DTO.Root.Namespaces;
     using SysML2.NET.PSM;
@@ -413,24 +414,47 @@ namespace SySML2.NET.REST.Tests
         }
 
         [Test]
+        public async Task VerifyGetQueryResultsByProjectIdQueryIdAsync()
+        {
+            var queryId = Guid.NewGuid();
+            var uri = $"{BaseAddress}projects/{ProjectId}/queries/{queryId}/results";
+            this.mockHttp.Expect(HttpMethod.Get, uri).Respond(JsonMediaType, ReadPayload("query-results.json"));
+
+            var results = await this.client.GetQueryResultsByProjectIdQueryIdAsync(ProjectId, queryId);
+            AssertQueryResults(results.Records);
+
+            this.mockHttp.Expect(HttpMethod.Get, uri).Respond(HttpStatusCode.NotFound, JsonMediaType, ErrorPayload);
+            await Assert.ThatAsync(() => this.client.GetQueryResultsByProjectIdQueryIdAsync(ProjectId, queryId),
+                Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.NotFound));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task VerifyGetQueryResultsByProjectIdQueryAsync()
+        {
+            await Assert.ThatAsync(() => this.client.GetQueryResultsByProjectIdQueryAsync(ProjectId, null), Throws.TypeOf<ArgumentNullException>());
+            this.mockHttp.Expect(HttpMethod.Get, $"{BaseAddress}projects/{ProjectId}/query-results").Respond(JsonMediaType, ReadPayload("query-results.json"));
+
+            var results = await this.client.GetQueryResultsByProjectIdQueryAsync(ProjectId, new QueryRequest { Name = "the query name" });
+            AssertQueryResults(results.Records);
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
         public async Task VerifyGetQueryResultsByProjectIdQueryPostAsync()
         {
             var queryResultsUri = $"{BaseAddress}projects/{ProjectId}/query-results";
             var queryRequest = new QueryRequest { Name = "the query name" };
 
             this.mockHttp.Expect(HttpMethod.Post, queryResultsUri)
-                .WithExactQueryString($"page[size]=2&commitId={CommitId}")
+                .WithExactQueryString($"page[size]=4&commitId={CommitId}")
                 .With(request => request.Content.ReadAsStringAsync().GetAwaiter().GetResult().Contains("the query name"))
-                .Respond(JsonMediaType, ReadPayload("roots.json"));
+                .Respond(JsonMediaType, ReadPayload("query-results.json"));
 
-            var results = await this.client.GetQueryResultsByProjectIdQueryPostAsync(ProjectId, queryRequest, CommitId, new QueryParameters { PageSize = 2 });
+            var results = await this.client.GetQueryResultsByProjectIdQueryPostAsync(ProjectId, queryRequest, CommitId, new QueryParameters { PageSize = 4 });
 
-            using (Assert.EnterMultipleScope())
-            {
-                Assert.That(results.Records, Has.Count.EqualTo(2));
-                Assert.That(results.Records[0], Is.TypeOf<Namespace>());
-                Assert.That(results.Next, Is.Null);
-            }
+            AssertQueryResults(results.Records);
+            Assert.That(results.Next, Is.Null);
 
             this.mockHttp.Expect(HttpMethod.Post, queryResultsUri)
                 .With(request => string.IsNullOrWhiteSpace(request.RequestUri.Query))
@@ -667,6 +691,19 @@ namespace SySML2.NET.REST.Tests
             }
 
             this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        private static void AssertQueryResults(IReadOnlyList<IData> records)
+        {
+            Assert.That(records, Has.Count.EqualTo(4));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(records[0], Is.TypeOf<Namespace>());
+                Assert.That(records[1], Is.TypeOf<ExternalData>());
+                Assert.That(records[2], Is.TypeOf<ExternalRelationship>());
+                Assert.That(records[3], Is.TypeOf<ProjectUsage>());
+            }
         }
     }
 }

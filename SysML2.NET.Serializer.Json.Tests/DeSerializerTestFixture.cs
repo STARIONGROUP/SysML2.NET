@@ -29,6 +29,8 @@ namespace SysML2.NET.Serializer.Json.Tests
     using SysML2.NET.PIM.DTO;
     using SysML2.NET.Serializer.Json;
 
+    using Wire = SysML2.NET.PSM.DTO;
+
     /// <summary>
     /// Suite of tests for the <see cref="DeSerializer"/>
     /// </summary>
@@ -281,6 +283,35 @@ namespace SysML2.NET.Serializer.Json.Tests
                 Assert.That(branch.Description, Is.Null);
                 Assert.That(branch.Head, Is.EqualTo(Guid.Parse("6d7ad9fd-6520-4ff2-885b-8c5c129e6c27")));
                 Assert.That(branch.Created, Is.EqualTo(DateTime.Parse("2023-03-13T17:53:50.188295-04:00", CultureInfo.InvariantCulture)));
+            }
+        }
+
+        [Test]
+        public void DeSerialize_WithPsmQueryResults_ReadsOnlyDataVariants()
+        {
+            using var invalid = new MemoryStream("""[{"@type":"Query","@id":"ec7612ec-4c64-4cfb-a10e-616b81abe941"}]"""u8.ToArray());
+            Assert.That(() => this.deSerializer.DeSerialize(invalid, SerializationModeKind.JSON, SerializationTargetKind.PSM, false), Throws.TypeOf<SerializationException>());
+
+            using var stream = File.OpenRead(Path.Combine(TestContext.CurrentContext.TestDirectory, "Data", "query-results.json"));
+            var records = this.deSerializer.DeSerialize(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, false).ToList();
+            Assert.That(records, Has.Count.EqualTo(4));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(records[0], Is.TypeOf<SysML2.NET.Core.DTO.Root.Namespaces.Namespace>());
+                Assert.That(records[1], Is.TypeOf<Wire.ExternalData>());
+                Assert.That(records[2], Is.TypeOf<Wire.ExternalRelationship>());
+                Assert.That(records[3], Is.TypeOf<Wire.ProjectUsage>());
+            }
+
+            var relationship = (Wire.ExternalRelationship)records[2];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(relationship.ElementEnd, Is.EqualTo(records[0].Id));
+                Assert.That(relationship.ExternalDataEnd, Is.EqualTo(records[1].Id));
+                Assert.That(((Wire.ExternalData)records[1]).ResourceIdentifier, Is.EqualTo(new Uri("urn:example:resource")));
+                Assert.That(((Wire.ProjectUsage)records[3]).UsedCommit, Is.EqualTo(Guid.Parse("6d7ad9fd-6520-4ff2-885b-8c5c129e6c27")));
             }
         }
 
