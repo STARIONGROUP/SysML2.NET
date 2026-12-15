@@ -18,6 +18,8 @@ namespace SysML2.NET.Dal
     using System.Collections.Concurrent;
     using System.Collections.Generic;
 
+    using Microsoft.Extensions.Logging;
+
     /// <summary>
     /// A static class that provides extension methods for the <see cref="Core.POCO.Root.Elements.IElement"/> class
     /// </summary>
@@ -1093,6 +1095,207 @@ namespace SysML2.NET.Dal
                 default:
                     throw new NotSupportedException($"{poco.GetType().Name} not yet supported");
             }
+        }
+
+        /// <summary>
+        /// Creates the DTO of the concrete metaclass of the <see cref="Core.POCO.Root.Elements.IElement"/>.
+        /// </summary>
+        /// <param name="poco">
+        /// The <see cref="Core.POCO.Root.Elements.IElement"/> from which a DTO is to be created
+        /// </param>
+        /// <param name="includeDerivedProperties">
+        /// Asserts that derived properties should also be mapped during the creation of the DTO
+        /// </param>
+        /// <param name="logger">
+        /// The optional <see cref="ILogger"/> that reports a derived property whose derivation is not supported
+        /// </param>
+        /// <returns>
+        /// The <see cref="Core.DTO.Root.Elements.IElement"/> whose concrete type matches that of the <paramref name="poco"/>
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when the <paramref name="poco"/> is null
+        /// </exception>
+        /// <exception cref="NotSupportedException">
+        /// Thrown when the concrete type of the <paramref name="poco"/> is not a generated metaclass
+        /// </exception>
+        public static Core.DTO.Root.Elements.IElement ToDto(this Core.POCO.Root.Elements.IElement poco, bool includeDerivedProperties = false, ILogger logger = null)
+        {
+            if (poco == null)
+            {
+                throw new ArgumentNullException(nameof(poco), $"the {nameof(poco)} may not be null");
+            }
+
+            return poco switch
+            {
+                Core.POCO.Systems.Actions.AcceptActionUsage acceptActionUsagePoco => acceptActionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.ActionDefinition actionDefinitionPoco => actionDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.ActionUsage actionUsagePoco => actionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.ActorMembership actorMembershipPoco => actorMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Allocations.AllocationDefinition allocationDefinitionPoco => allocationDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Allocations.AllocationUsage allocationUsagePoco => allocationUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.AnalysisCases.AnalysisCaseDefinition analysisCaseDefinitionPoco => analysisCaseDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.AnalysisCases.AnalysisCaseUsage analysisCaseUsagePoco => analysisCaseUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Annotations.AnnotatingElement annotatingElementPoco => annotatingElementPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Annotations.Annotation annotationPoco => annotationPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Constraints.AssertConstraintUsage assertConstraintUsagePoco => assertConstraintUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.AssignmentActionUsage assignmentActionUsagePoco => assignmentActionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Associations.Association associationPoco => associationPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Associations.AssociationStructure associationStructurePoco => associationStructurePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Attributes.AttributeDefinition attributeDefinitionPoco => attributeDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Attributes.AttributeUsage attributeUsagePoco => attributeUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Behaviors.Behavior behaviorPoco => behaviorPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Connectors.BindingConnector bindingConnectorPoco => bindingConnectorPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Connections.BindingConnectorAsUsage bindingConnectorAsUsagePoco => bindingConnectorAsUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Functions.BooleanExpression booleanExpressionPoco => booleanExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Calculations.CalculationDefinition calculationDefinitionPoco => calculationDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Calculations.CalculationUsage calculationUsagePoco => calculationUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Cases.CaseDefinition caseDefinitionPoco => caseDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Cases.CaseUsage caseUsagePoco => caseUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Classes.Class classPoco => classPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Classifiers.Classifier classifierPoco => classifierPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.CollectExpression collectExpressionPoco => collectExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Annotations.Comment commentPoco => commentPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.ConcernDefinition concernDefinitionPoco => concernDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.ConcernUsage concernUsagePoco => concernUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Ports.ConjugatedPortDefinition conjugatedPortDefinitionPoco => conjugatedPortDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Ports.ConjugatedPortTyping conjugatedPortTypingPoco => conjugatedPortTypingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Types.Conjugation conjugationPoco => conjugationPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Connections.ConnectionDefinition connectionDefinitionPoco => connectionDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Connections.ConnectionUsage connectionUsagePoco => connectionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Connectors.Connector connectorPoco => connectorPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Constraints.ConstraintDefinition constraintDefinitionPoco => constraintDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Constraints.ConstraintUsage constraintUsagePoco => constraintUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.ConstructorExpression constructorExpressionPoco => constructorExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.CrossSubsetting crossSubsettingPoco => crossSubsettingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.DataTypes.DataType dataTypePoco => dataTypePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.DecisionNode decisionNodePoco => decisionNodePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.DefinitionAndUsage.Definition definitionPoco => definitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Dependencies.Dependency dependencyPoco => dependencyPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Types.Differencing differencingPoco => differencingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Types.Disjoining disjoiningPoco => disjoiningPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Annotations.Documentation documentationPoco => documentationPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Packages.ElementFilterMembership elementFilterMembershipPoco => elementFilterMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.EndFeatureMembership endFeatureMembershipPoco => endFeatureMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Enumerations.EnumerationDefinition enumerationDefinitionPoco => enumerationDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Enumerations.EnumerationUsage enumerationUsagePoco => enumerationUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Occurrences.EventOccurrenceUsage eventOccurrenceUsagePoco => eventOccurrenceUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.States.ExhibitStateUsage exhibitStateUsagePoco => exhibitStateUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Functions.Expression expressionPoco => expressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.Feature featurePoco => featurePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.FeatureChainExpression featureChainExpressionPoco => featureChainExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.FeatureChaining featureChainingPoco => featureChainingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.FeatureInverting featureInvertingPoco => featureInvertingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Types.FeatureMembership featureMembershipPoco => featureMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.FeatureReferenceExpression featureReferenceExpressionPoco => featureReferenceExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.FeatureTyping featureTypingPoco => featureTypingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.FeatureValues.FeatureValue featureValuePoco => featureValuePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Interactions.Flow flowPoco => flowPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Flows.FlowDefinition flowDefinitionPoco => flowDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Interactions.FlowEnd flowEndPoco => flowEndPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Flows.FlowUsage flowUsagePoco => flowUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.ForkNode forkNodePoco => forkNodePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.ForLoopActionUsage forLoopActionUsagePoco => forLoopActionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.FramedConcernMembership framedConcernMembershipPoco => framedConcernMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Functions.Function functionPoco => functionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.IfActionUsage ifActionUsagePoco => ifActionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.UseCases.IncludeUseCaseUsage includeUseCaseUsagePoco => includeUseCaseUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.IndexExpression indexExpressionPoco => indexExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Interactions.Interaction interactionPoco => interactionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Interfaces.InterfaceDefinition interfaceDefinitionPoco => interfaceDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Interfaces.InterfaceUsage interfaceUsagePoco => interfaceUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Types.Intersecting intersectingPoco => intersectingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Functions.Invariant invariantPoco => invariantPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.InvocationExpression invocationExpressionPoco => invocationExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Items.ItemDefinition itemDefinitionPoco => itemDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Items.ItemUsage itemUsagePoco => itemUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.JoinNode joinNodePoco => joinNodePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Packages.LibraryPackage libraryPackagePoco => libraryPackagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.LiteralBoolean literalBooleanPoco => literalBooleanPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.LiteralExpression literalExpressionPoco => literalExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.LiteralInfinity literalInfinityPoco => literalInfinityPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.LiteralInteger literalIntegerPoco => literalIntegerPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.LiteralRational literalRationalPoco => literalRationalPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.LiteralString literalStringPoco => literalStringPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Namespaces.Membership membershipPoco => membershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Views.MembershipExpose membershipExposePoco => membershipExposePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Namespaces.MembershipImport membershipImportPoco => membershipImportPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.MergeNode mergeNodePoco => mergeNodePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Metadata.Metaclass metaclassPoco => metaclassPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.MetadataAccessExpression metadataAccessExpressionPoco => metadataAccessExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Metadata.MetadataDefinition metadataDefinitionPoco => metadataDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Metadata.MetadataFeature metadataFeaturePoco => metadataFeaturePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Metadata.MetadataUsage metadataUsagePoco => metadataUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Types.Multiplicity multiplicityPoco => multiplicityPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Multiplicities.MultiplicityRange multiplicityRangePoco => multiplicityRangePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Namespaces.Namespace namespacePoco => namespacePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Views.NamespaceExpose namespaceExposePoco => namespaceExposePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Namespaces.NamespaceImport namespaceImportPoco => namespaceImportPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.NullExpression nullExpressionPoco => nullExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Cases.ObjectiveMembership objectiveMembershipPoco => objectiveMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Occurrences.OccurrenceDefinition occurrenceDefinitionPoco => occurrenceDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Occurrences.OccurrenceUsage occurrenceUsagePoco => occurrenceUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.OperatorExpression operatorExpressionPoco => operatorExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Namespaces.OwningMembership owningMembershipPoco => owningMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Packages.Package packagePoco => packagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Behaviors.ParameterMembership parameterMembershipPoco => parameterMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Parts.PartDefinition partDefinitionPoco => partDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Parts.PartUsage partUsagePoco => partUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Interactions.PayloadFeature payloadFeaturePoco => payloadFeaturePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.PerformActionUsage performActionUsagePoco => performActionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Ports.PortConjugation portConjugationPoco => portConjugationPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Ports.PortDefinition portDefinitionPoco => portDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Ports.PortUsage portUsagePoco => portUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Functions.Predicate predicatePoco => predicatePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.Redefinition redefinitionPoco => redefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.ReferenceSubsetting referenceSubsettingPoco => referenceSubsettingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.DefinitionAndUsage.ReferenceUsage referenceUsagePoco => referenceUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Views.RenderingDefinition renderingDefinitionPoco => renderingDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Views.RenderingUsage renderingUsagePoco => renderingUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.RequirementConstraintMembership requirementConstraintMembershipPoco => requirementConstraintMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.RequirementDefinition requirementDefinitionPoco => requirementDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.RequirementUsage requirementUsagePoco => requirementUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.VerificationCases.RequirementVerificationMembership requirementVerificationMembershipPoco => requirementVerificationMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Functions.ResultExpressionMembership resultExpressionMembershipPoco => resultExpressionMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Functions.ReturnParameterMembership returnParameterMembershipPoco => returnParameterMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.SatisfyRequirementUsage satisfyRequirementUsagePoco => satisfyRequirementUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Expressions.SelectExpression selectExpressionPoco => selectExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.SendActionUsage sendActionUsagePoco => sendActionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Types.Specialization specializationPoco => specializationPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.StakeholderMembership stakeholderMembershipPoco => stakeholderMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.States.StateDefinition stateDefinitionPoco => stateDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.States.StateSubactionMembership stateSubactionMembershipPoco => stateSubactionMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.States.StateUsage stateUsagePoco => stateUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Behaviors.Step stepPoco => stepPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Structures.Structure structurePoco => structurePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Classifiers.Subclassification subclassificationPoco => subclassificationPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Requirements.SubjectMembership subjectMembershipPoco => subjectMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.Subsetting subsettingPoco => subsettingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Connectors.Succession successionPoco => successionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Connections.SuccessionAsUsage successionAsUsagePoco => successionAsUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Kernel.Interactions.SuccessionFlow successionFlowPoco => successionFlowPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Flows.SuccessionFlowUsage successionFlowUsagePoco => successionFlowUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.TerminateActionUsage terminateActionUsagePoco => terminateActionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Root.Annotations.TextualRepresentation textualRepresentationPoco => textualRepresentationPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.States.TransitionFeatureMembership transitionFeatureMembershipPoco => transitionFeatureMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.States.TransitionUsage transitionUsagePoco => transitionUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.TriggerInvocationExpression triggerInvocationExpressionPoco => triggerInvocationExpressionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Types.Type typePoco => typePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Features.TypeFeaturing typeFeaturingPoco => typeFeaturingPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Core.Types.Unioning unioningPoco => unioningPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.DefinitionAndUsage.Usage usagePoco => usagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.UseCases.UseCaseDefinition useCaseDefinitionPoco => useCaseDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.UseCases.UseCaseUsage useCaseUsagePoco => useCaseUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.DefinitionAndUsage.VariantMembership variantMembershipPoco => variantMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.VerificationCases.VerificationCaseDefinition verificationCaseDefinitionPoco => verificationCaseDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.VerificationCases.VerificationCaseUsage verificationCaseUsagePoco => verificationCaseUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Views.ViewDefinition viewDefinitionPoco => viewDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Views.ViewpointDefinition viewpointDefinitionPoco => viewpointDefinitionPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Views.ViewpointUsage viewpointUsagePoco => viewpointUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Views.ViewRenderingMembership viewRenderingMembershipPoco => viewRenderingMembershipPoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Views.ViewUsage viewUsagePoco => viewUsagePoco.ToDto(includeDerivedProperties, logger),
+                Core.POCO.Systems.Actions.WhileLoopActionUsage whileLoopActionUsagePoco => whileLoopActionUsagePoco.ToDto(includeDerivedProperties, logger),
+                _ => throw new NotSupportedException($"{poco.GetType().Name} not yet supported")
+            };
         }
     }
 }
