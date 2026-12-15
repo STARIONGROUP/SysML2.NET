@@ -194,7 +194,7 @@ namespace SySML2.NET.REST
             }
 
             var readGeneration = this.generation;
-            var versions = await PageReader.ReadAllAsync((parameters, token) => client.GetChangesByProjectCommitAsync(projectId, commitId, parameters, token),
+            var versions = await PageReader.ReadAllAsync((parameters, token) => client.GetChangesByProjectCommitAsync(projectId, commitId, parameters, cancellationToken: token),
                 cancellationToken: cancellationToken);
 
             if (this.generation != readGeneration || this.loadedCommit != loaded)
@@ -401,7 +401,7 @@ namespace SySML2.NET.REST
         {
             try
             {
-                return await PageReader.ReadAllAsync((parameters, token) => client.DiffAsync(projectId, baseCommitId, compareCommitId, parameters, token),
+                return await PageReader.ReadAllAsync((parameters, token) => client.DiffAsync(projectId, baseCommitId, compareCommitId, parameters, cancellationToken: token),
                     cancellationToken: cancellationToken).ConfigureAwait(false);
             }
             catch (Exception exception) when (exception is PsmApiException or HttpRequestException or JsonException or SerializationException
