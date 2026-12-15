@@ -132,24 +132,8 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(this.assembler.Cache, Is.Empty);
             }
 
-            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects")
-                .With(request => !request.Headers.Contains(PreferenceHeaders.Prefer))
-                .Respond(JsonMediaType, "[]");
-
-            await this.session.Open(new Uri("http://localhost/api"), null, CancellationToken.None);
-
-            Assert.That(this.session.Client, Is.Not.Null);
-
-            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects")
-                .WithHeaders(PreferenceHeaders.Prefer, PreferenceHeaders.IncludeDerived)
-                .Respond(JsonMediaType, "[]");
-
-            await this.session.Open(new Uri("http://localhost/api"), new PsmApiClientOptions { RequestDerivedProperties = true }, CancellationToken.None);
-
-            Assert.That(this.session.Client, Is.Not.Null);
-
             this.mockHttp.VerifyNoOutstandingExpectation();
-            this.httpClientFactory.Verify(factory => factory.CreateClient(nameof(Session)), Times.Exactly(5));
+            this.httpClientFactory.Verify(factory => factory.CreateClient(nameof(Session)), Times.Exactly(3));
         }
 
         [Test]

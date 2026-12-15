@@ -41,6 +41,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -50,11 +53,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<PagedResult<Tag>> GetTagsByProjectAsync(Guid projectId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<Tag>> GetTagsByProjectAsync(Guid projectId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder(queryParameters);
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/tags{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/tags{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -70,6 +73,9 @@ namespace SySML2.NET.REST
         /// <param name="requestBody">
         /// The payload sent as the body of the request
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -82,14 +88,14 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<Tag> PostTagByProjectAsync(Guid projectId, TagRequest requestBody, CancellationToken cancellationToken = default)
+        public async Task<Tag> PostTagByProjectAsync(Guid projectId, TagRequest requestBody, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             ThrowIfNull(requestBody, nameof(requestBody));
 
             var query = new QueryStringBuilder();
 
-            using var content = await this.CreateContentAsync(requestBody, cancellationToken);
-            using var response = await this.SendAsync(HttpMethod.Post, $"projects/{Escape(projectId)}/tags{query}", content, cancellationToken);
+            using var content = await this.CreateContentAsync(requestBody, requestOptions, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Post, $"projects/{Escape(projectId)}/tags{query}", content, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -105,6 +111,9 @@ namespace SySML2.NET.REST
         /// <param name="tagId">
         /// ID of the tag
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -114,11 +123,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<Tag> GetTagByProjectAndIdAsync(Guid projectId, Guid tagId, CancellationToken cancellationToken = default)
+        public async Task<Tag> GetTagByProjectAndIdAsync(Guid projectId, Guid tagId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder();
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/tags/{Escape(tagId)}{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/tags/{Escape(tagId)}{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -134,6 +143,9 @@ namespace SySML2.NET.REST
         /// <param name="tagId">
         /// ID of the tag
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -143,11 +155,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<Tag> DeleteTagByProjectAndIdAsync(Guid projectId, Guid tagId, CancellationToken cancellationToken = default)
+        public async Task<Tag> DeleteTagByProjectAndIdAsync(Guid projectId, Guid tagId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder();
 
-            using var response = await this.SendAsync(HttpMethod.Delete, $"projects/{Escape(projectId)}/tags/{Escape(tagId)}{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Delete, $"projects/{Escape(projectId)}/tags/{Escape(tagId)}{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 

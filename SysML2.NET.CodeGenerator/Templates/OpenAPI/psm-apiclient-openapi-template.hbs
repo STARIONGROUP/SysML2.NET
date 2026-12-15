@@ -82,10 +82,10 @@ namespace SySML2.NET.REST
             {{/each}}
 
             {{#if Operation.RequestBody}}
-            using var content = await this.CreateContentAsync(requestBody, cancellationToken);
-            using var response = await this.SendAsync(HttpMethod.{{OpenApi.HttpMethod HttpMethod}}, $"{{{String.Replace (String.Replace (String.Substring Path 1) '{' '{Escape(') '}' ')}'}}}{query}", content, cancellationToken);
+            using var content = await this.CreateContentAsync(requestBody, requestOptions, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.{{OpenApi.HttpMethod HttpMethod}}, $"{{{String.Replace (String.Replace (String.Substring Path 1) '{' '{Escape(') '}' ')}'}}}{query}", content, requestOptions, cancellationToken);
             {{else}}
-            using var response = await this.SendAsync(HttpMethod.{{OpenApi.HttpMethod HttpMethod}}, $"{{{String.Replace (String.Replace (String.Substring Path 1) '{' '{Escape(') '}' ')}'}}}{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.{{OpenApi.HttpMethod HttpMethod}}, $"{{{String.Replace (String.Replace (String.Substring Path 1) '{' '{Escape(') '}' ')}'}}}{query}", null, requestOptions, cancellationToken);
             {{/if}}
             {{#if ThrowsMergeConflict}}
 

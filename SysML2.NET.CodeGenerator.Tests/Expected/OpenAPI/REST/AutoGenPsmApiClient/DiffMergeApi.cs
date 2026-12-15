@@ -47,6 +47,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -56,12 +59,12 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<PagedResult<DataDifference>> DiffAsync(Guid projectId, Guid baseCommitId, Guid compareCommitId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<DataDifference>> DiffAsync(Guid projectId, Guid baseCommitId, Guid compareCommitId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder(queryParameters);
             query.Add("baseCommitId", baseCommitId);
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits/{Escape(compareCommitId)}/diff{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits/{Escape(compareCommitId)}/diff{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -89,6 +92,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -107,7 +113,7 @@ namespace SySML2.NET.REST
         /// <exception cref="MergeConflictException">
         /// Thrown when the server reports conflicting data
         /// </exception>
-        public async Task<Commit> MergeAsync(Guid projectId, IEnumerable<Guid> sourceCommitId, Guid targetBranchId, IEnumerable<IData> requestBody = null, string description = null, QueryParameters queryParameters = null, CancellationToken cancellationToken = default)
+        public async Task<Commit> MergeAsync(Guid projectId, IEnumerable<Guid> sourceCommitId, Guid targetBranchId, IEnumerable<IData> requestBody = null, string description = null, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             ThrowIfNullOrEmpty(sourceCommitId, nameof(sourceCommitId));
 
@@ -115,8 +121,8 @@ namespace SySML2.NET.REST
             query.Add("sourceCommitId", sourceCommitId);
             query.Add("description", description);
 
-            using var content = await this.CreateContentAsync(requestBody, cancellationToken);
-            using var response = await this.SendAsync(HttpMethod.Post, $"projects/{Escape(projectId)}/branches/{Escape(targetBranchId)}/merge{query}", content, cancellationToken);
+            using var content = await this.CreateContentAsync(requestBody, requestOptions, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Post, $"projects/{Escape(projectId)}/branches/{Escape(targetBranchId)}/merge{query}", content, requestOptions, cancellationToken);
 
             await this.ThrowOnConflictAsync(response, cancellationToken);
 
