@@ -91,6 +91,10 @@ namespace SysML2.NET.Serializer.Json
         /// <returns>
         /// an <see cref="IEnumerable{IIdentified}"/>
         /// </returns>
+        /// <exception cref="NotSupportedException">Thrown when the payload declares an unknown <c>@type</c></exception>
+        /// <exception cref="SerializationException">
+        /// Thrown when the PSM dispatcher encounters a response type that cannot be read as <c>Data</c>, such as <c>Query</c> or <c>Error</c>.
+        /// </exception>
         public IEnumerable<IIdentified> DeSerialize(Stream stream, SerializationModeKind serializationModeKind, SerializationTargetKind serializationTargetKind, bool deserializeDerivedProperties)
         {
             var sw = Stopwatch.StartNew();
@@ -133,6 +137,10 @@ namespace SysML2.NET.Serializer.Json
         /// <returns>
         /// an <see cref="IEnumerable{IIdentified}"/>
         /// </returns>
+        /// <exception cref="NotSupportedException">Thrown when the payload declares an unknown <c>@type</c></exception>
+        /// <exception cref="SerializationException">
+        /// Thrown when the PSM dispatcher encounters a response type that cannot be read as <c>Data</c>, such as <c>Query</c> or <c>Error</c>.
+        /// </exception>
         public async Task<IEnumerable<IIdentified>> DeSerializeAsync(Stream stream, SerializationModeKind serializationModeKind, SerializationTargetKind serializationTargetKind, bool deserializeDerivedProperties, CancellationToken cancellationToken)
         {
             var sw = Stopwatch.StartNew();
@@ -166,7 +174,11 @@ namespace SysML2.NET.Serializer.Json
         /// <param name="deserializeDerivedProperties">Asserts that the deserializer should deserialize derived properties if present or if they are ignored</param>
         /// <param name="cancellationToken">The <see cref="CancellationToken"/> used to cancel the operation</param>
         /// <returns>an <see cref="IEnumerable{T}"/></returns>
-        /// <exception cref="JsonException">Thrown when the payload is not valid JSON, declares an unknown <c>@type</c>, or holds an item that is not a <typeparamref name="T"/></exception>
+        /// <exception cref="JsonException">Thrown when the payload is not valid JSON or holds an item that is not a <typeparamref name="T"/></exception>
+        /// <exception cref="NotSupportedException">Thrown when the payload declares an unknown <c>@type</c></exception>
+        /// <exception cref="SerializationException">
+        /// Thrown when the PSM dispatcher encounters a response type that cannot be read as <c>Data</c>, such as <c>Query</c> or <c>Error</c>.
+        /// </exception>
         public async Task<IEnumerable<T>> DeSerializeAsync<T>(Stream stream, SerializationModeKind serializationModeKind, SerializationTargetKind serializationTargetKind, bool deserializeDerivedProperties, CancellationToken cancellationToken) where T : IIdentified
         {
             var data = await this.DeSerializeAsync(stream, serializationModeKind, serializationTargetKind, deserializeDerivedProperties, cancellationToken);
@@ -557,11 +569,16 @@ namespace SysML2.NET.Serializer.Json
                 throw new SerializationException("The @type Json property is not available, the DeSerializer cannot be used to deserialize this JsonElement");
             }
 
-            if (serializationTargetKind == SerializationTargetKind.PSM && ApiDeSerializationProvider.IsTypeSupported(typeName))
+            if (serializationTargetKind == SerializationTargetKind.PSM)
             {
-                using var document = JsonDocument.ParseValue(ref reader);
+                if (ApiDeSerializationProvider.IsTypeSupported(typeName))
+                {
+                    using var document = JsonDocument.ParseValue(ref reader);
 
-                return ApiDeSerializationProvider.Provide(typeName)(document.RootElement, serializationModeKind, deserializeDerivedProperties, this.loggerFactory);
+                    return ApiDeSerializationProvider.Provide(typeName)(document.RootElement, serializationModeKind, deserializeDerivedProperties, this.loggerFactory);
+                }
+
+                return PsmDeSerializationDispatcher.ReadData(ref reader, serializationModeKind, deserializeDerivedProperties, this.loggerFactory);
             }
 
             var func = DeSerializationProvider.Provide(typeName);

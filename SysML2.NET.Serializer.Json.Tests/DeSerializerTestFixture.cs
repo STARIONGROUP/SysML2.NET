@@ -29,6 +29,8 @@ namespace SysML2.NET.Serializer.Json.Tests
     using SysML2.NET.PIM.DTO;
     using SysML2.NET.Serializer.Json;
 
+    using Wire = SysML2.NET.PSM.DTO;
+
     /// <summary>
     /// Suite of tests for the <see cref="DeSerializer"/>
     /// </summary>
@@ -67,6 +69,18 @@ namespace SysML2.NET.Serializer.Json.Tests
             Guid.Parse("1e4c2a06-0f2f-4a3c-9d64-0f4b2f6d9a11"),
             Guid.Parse("2b7d5e18-6a4f-4d1e-8c32-7d5a1c8e4b22")
         ];
+
+        private const string QueryResults = """
+            [
+              {"@type":"Namespace","@id":"864d5403-c87b-4679-9d3a-b09c7fde1dd9","elementId":"864d5403-c87b-4679-9d3a-b09c7fde1dd9"},
+              {"@type":"ExternalData","@id":"503b56bc-0f18-477a-8186-b5a3f67357ed","resourceIdentifier":"urn:example:resource"},
+              {"@type":"ExternalRelationship","@id":"66ae82bd-c800-4225-bfb7-43cbdd91ef55",
+               "elementEnd":{"@id":"864d5403-c87b-4679-9d3a-b09c7fde1dd9"},"externalDataEnd":{"@id":"503b56bc-0f18-477a-8186-b5a3f67357ed"},
+               "language":null,"specification":null},
+              {"@type":"ProjectUsage","@id":"3839a8f3-2752-400f-9720-4b752a42be3a",
+               "usedProject":{"@id":"76231fc4-a36e-429c-b7e8-0d42ef598d01"},"usedCommit":{"@id":"6d7ad9fd-6520-4ff2-885b-8c5c129e6c27"}}
+            ]
+            """;
 
         private DeSerializer deSerializer;
 
@@ -281,6 +295,35 @@ namespace SysML2.NET.Serializer.Json.Tests
                 Assert.That(branch.Description, Is.Null);
                 Assert.That(branch.Head, Is.EqualTo(Guid.Parse("6d7ad9fd-6520-4ff2-885b-8c5c129e6c27")));
                 Assert.That(branch.Created, Is.EqualTo(DateTime.Parse("2023-03-13T17:53:50.188295-04:00", CultureInfo.InvariantCulture)));
+            }
+        }
+
+        [Test]
+        public void DeSerialize_WithPsmQueryResults_ReadsOnlyDataVariants()
+        {
+            using var invalid = new MemoryStream("""[{"@type":"Query","@id":"ec7612ec-4c64-4cfb-a10e-616b81abe941"}]"""u8.ToArray());
+            Assert.That(() => this.deSerializer.DeSerialize(invalid, SerializationModeKind.JSON, SerializationTargetKind.PSM, false), Throws.TypeOf<SerializationException>());
+
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(QueryResults));
+            var records = this.deSerializer.DeSerialize(stream, SerializationModeKind.JSON, SerializationTargetKind.PSM, false).ToList();
+            Assert.That(records, Has.Count.EqualTo(4));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(records[0], Is.TypeOf<SysML2.NET.Core.DTO.Root.Namespaces.Namespace>());
+                Assert.That(records[1], Is.TypeOf<Wire.ExternalData>());
+                Assert.That(records[2], Is.TypeOf<Wire.ExternalRelationship>());
+                Assert.That(records[3], Is.TypeOf<Wire.ProjectUsage>());
+            }
+
+            var relationship = (Wire.ExternalRelationship)records[2];
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(relationship.ElementEnd, Is.EqualTo(records[0].Id));
+                Assert.That(relationship.ExternalDataEnd, Is.EqualTo(records[1].Id));
+                Assert.That(((Wire.ExternalData)records[1]).ResourceIdentifier, Is.EqualTo(new Uri("urn:example:resource")));
+                Assert.That(((Wire.ProjectUsage)records[3]).UsedCommit, Is.EqualTo(Guid.Parse("6d7ad9fd-6520-4ff2-885b-8c5c129e6c27")));
             }
         }
 

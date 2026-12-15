@@ -43,6 +43,10 @@ namespace SysML2.NET.Serializer.Json
         /// <returns>
         /// an <see cref="IEnumerable{IIdentified}"/>
         /// </returns>
+        /// <exception cref="NotSupportedException">Thrown when the payload declares an unknown <c>@type</c></exception>
+        /// <exception cref="SerializationException">
+        /// Thrown when the PSM dispatcher encounters a response type that cannot be read as <c>Data</c>, such as <c>Query</c> or <c>Error</c>.
+        /// </exception>
         IEnumerable<IIdentified> DeSerialize(Stream stream, SerializationModeKind serializationModeKind, SerializationTargetKind serializationTargetKind, bool deserializeDerivedProperties);
 
         /// <summary>
@@ -64,6 +68,10 @@ namespace SysML2.NET.Serializer.Json
         /// <returns>
         /// an <see cref="IEnumerable{IIdentified}"/>
         /// </returns>
+        /// <exception cref="NotSupportedException">Thrown when the payload declares an unknown <c>@type</c></exception>
+        /// <exception cref="SerializationException">
+        /// Thrown when the PSM dispatcher encounters a response type that cannot be read as <c>Data</c>, such as <c>Query</c> or <c>Error</c>.
+        /// </exception>
         Task<IEnumerable<IIdentified>> DeSerializeAsync(Stream stream, SerializationModeKind serializationModeKind, SerializationTargetKind serializationTargetKind, bool deserializeDerivedProperties, CancellationToken cancellationToken);
 
         /// <summary>
@@ -76,7 +84,11 @@ namespace SysML2.NET.Serializer.Json
         /// <param name="deserializeDerivedProperties">Asserts that the deserializer should deserialize derived properties if present or if they are ignored</param>
         /// <param name="cancellationToken">The <see cref="CancellationToken"/> used to cancel the operation</param>
         /// <returns>an <see cref="IEnumerable{T}"/></returns>
-        /// <exception cref="JsonException">Thrown when the payload is not valid JSON, declares an unknown <c>@type</c>, or holds an item that is not a <typeparamref name="T"/></exception>
+        /// <exception cref="JsonException">Thrown when the payload is not valid JSON or holds an item that is not a <typeparamref name="T"/></exception>
+        /// <exception cref="NotSupportedException">Thrown when the payload declares an unknown <c>@type</c></exception>
+        /// <exception cref="SerializationException">
+        /// Thrown when the PSM dispatcher encounters a response type that cannot be read as <c>Data</c>, such as <c>Query</c> or <c>Error</c>.
+        /// </exception>
         Task<IEnumerable<T>> DeSerializeAsync<T>(Stream stream, SerializationModeKind serializationModeKind, SerializationTargetKind serializationTargetKind, bool deserializeDerivedProperties, CancellationToken cancellationToken) where T : IIdentified;
 
         /// <summary>
