@@ -173,9 +173,13 @@ namespace SysML2.NET.Dal
         /// Synchronizes PIM data versions after validating the complete sequence.
         /// </summary>
         /// <param name="versions">The data versions whose null payloads identify deletions.</param>
+        /// <remarks>
+        /// Validation failures leave the cache and its elements unchanged.
+        /// </remarks>
         /// <exception cref="ArgumentNullException">The version sequence is null.</exception>
         /// <exception cref="ArgumentException">A version has a missing, empty, duplicate or mismatched identity.</exception>
         /// <exception cref="NotSupportedException">A payload is not a core element DTO.</exception>
+        /// <exception cref="InvalidOperationException">Assembly failed after validation and the cache may be partially updated.</exception>
         public void Synchronize(IEnumerable<PIM.DTO.DataVersion> versions)
         {
             versions = versions ?? throw new ArgumentNullException(nameof(versions));
@@ -206,8 +210,15 @@ namespace SysML2.NET.Dal
                 }
             }
 
-            this.Synchronize(changes.Select(version => version.Payload).OfType<Core.DTO.Root.Elements.IElement>(),
-                changes.Where(version => version.Payload == null).Select(version => version.Identity.Id));
+            try
+            {
+                this.Synchronize(changes.Select(version => version.Payload).OfType<Core.DTO.Root.Elements.IElement>(),
+                    changes.Where(version => version.Payload == null).Select(version => version.Identity.Id));
+            }
+            catch (Exception exception) when (exception is ArgumentException or NotSupportedException)
+            {
+                throw new InvalidOperationException("Assembly failed after version validation.", exception);
+            }
         }
 
         /// <summary>

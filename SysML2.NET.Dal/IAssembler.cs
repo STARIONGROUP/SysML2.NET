@@ -47,9 +47,14 @@ namespace SysML2.NET.Dal
         /// Synchronizes element versions, deleting the identities whose payloads are null.
         /// </summary>
         /// <param name="versions">The PIM data versions for one update.</param>
+        /// <remarks>
+        /// Implementations must validate the entire batch before modifying the cache or its elements.
+        /// <see cref="ArgumentException"/> and <see cref="NotSupportedException"/> signal rejection without mutation.
+        /// </remarks>
         /// <exception cref="ArgumentNullException">The version sequence is null.</exception>
         /// <exception cref="ArgumentException">A version has a missing, empty, duplicate or mismatched identity.</exception>
         /// <exception cref="NotSupportedException">A payload is not a core element DTO.</exception>
+        /// <exception cref="InvalidOperationException">Assembly failed after validation and the cache may be partially updated.</exception>
         void Synchronize(IEnumerable<PIM.DTO.DataVersion> versions);
     }
 }
