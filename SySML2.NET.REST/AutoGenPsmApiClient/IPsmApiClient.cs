@@ -40,6 +40,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -49,13 +52,16 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<Project>> GetProjectsAsync(QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<Project>> GetProjectsAsync(QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Create project
         /// </summary>
         /// <param name="requestBody">
         /// The payload sent as the body of the request
+        /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
         /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
@@ -66,13 +72,16 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Project> PostProjectAsync(ProjectRequest requestBody = null, CancellationToken cancellationToken = default);
+        Task<Project> PostProjectAsync(ProjectRequest requestBody = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get project by ID
         /// </summary>
         /// <param name="projectId">
         /// ID of the project
+        /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
         /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
@@ -83,7 +92,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Project> GetProjectByIdAsync(Guid projectId, CancellationToken cancellationToken = default);
+        Task<Project> GetProjectByIdAsync(Guid projectId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Update project by ID
@@ -94,6 +103,9 @@ namespace SySML2.NET.REST
         /// <param name="requestBody">
         /// The payload sent as the body of the request
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -103,13 +115,16 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Project> PutProjectByIdAsync(Guid projectId, ProjectRequest requestBody = null, CancellationToken cancellationToken = default);
+        Task<Project> PutProjectByIdAsync(Guid projectId, ProjectRequest requestBody = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Delete project by ID
         /// </summary>
         /// <param name="projectId">
         /// ID of the project
+        /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
         /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
@@ -120,7 +135,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Project> DeleteProjectByIdAsync(Guid projectId, CancellationToken cancellationToken = default);
+        Task<Project> DeleteProjectByIdAsync(Guid projectId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get branches by project
@@ -131,6 +146,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -140,7 +158,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<Branch>> GetBranchesByProjectAsync(Guid projectId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<Branch>> GetBranchesByProjectAsync(Guid projectId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Create branch by project
@@ -150,6 +168,9 @@ namespace SySML2.NET.REST
         /// </param>
         /// <param name="requestBody">
         /// The payload sent as the body of the request
+        /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
         /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
@@ -163,7 +184,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Branch> PostBranchByProjectAsync(Guid projectId, BranchRequest requestBody, CancellationToken cancellationToken = default);
+        Task<Branch> PostBranchByProjectAsync(Guid projectId, BranchRequest requestBody, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get branch by project and ID
@@ -174,6 +195,9 @@ namespace SySML2.NET.REST
         /// <param name="branchId">
         /// ID of the branch
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -183,7 +207,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Branch> GetBranchesByProjectAndIdAsync(Guid projectId, Guid branchId, CancellationToken cancellationToken = default);
+        Task<Branch> GetBranchesByProjectAndIdAsync(Guid projectId, Guid branchId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Delete branch by project and ID
@@ -194,6 +218,9 @@ namespace SySML2.NET.REST
         /// <param name="branchId">
         /// ID of the branch
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -203,7 +230,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Branch> DeleteBranchByProjectAndIdAsync(Guid projectId, Guid branchId, CancellationToken cancellationToken = default);
+        Task<Branch> DeleteBranchByProjectAndIdAsync(Guid projectId, Guid branchId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get tags by project
@@ -214,6 +241,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -223,7 +253,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<Tag>> GetTagsByProjectAsync(Guid projectId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<Tag>> GetTagsByProjectAsync(Guid projectId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Create tag by project
@@ -233,6 +263,9 @@ namespace SySML2.NET.REST
         /// </param>
         /// <param name="requestBody">
         /// The payload sent as the body of the request
+        /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
         /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
@@ -246,7 +279,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Tag> PostTagByProjectAsync(Guid projectId, TagRequest requestBody, CancellationToken cancellationToken = default);
+        Task<Tag> PostTagByProjectAsync(Guid projectId, TagRequest requestBody, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get tag by project and ID
@@ -257,6 +290,9 @@ namespace SySML2.NET.REST
         /// <param name="tagId">
         /// ID of the tag
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -266,7 +302,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Tag> GetTagByProjectAndIdAsync(Guid projectId, Guid tagId, CancellationToken cancellationToken = default);
+        Task<Tag> GetTagByProjectAndIdAsync(Guid projectId, Guid tagId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Delete tag by project and ID
@@ -277,6 +313,9 @@ namespace SySML2.NET.REST
         /// <param name="tagId">
         /// ID of the tag
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -286,7 +325,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Tag> DeleteTagByProjectAndIdAsync(Guid projectId, Guid tagId, CancellationToken cancellationToken = default);
+        Task<Tag> DeleteTagByProjectAndIdAsync(Guid projectId, Guid tagId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get commits by project
@@ -297,6 +336,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -306,7 +348,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<Commit>> GetCommitsByProjectAsync(Guid projectId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<Commit>> GetCommitsByProjectAsync(Guid projectId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Create commit by project
@@ -320,6 +362,9 @@ namespace SySML2.NET.REST
         /// <param name="branchId">
         /// ID of the branch - project's default branch if unspecified
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -332,7 +377,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Commit> PostCommitByProjectAsync(Guid projectId, CommitRequest requestBody, Guid? branchId = null, CancellationToken cancellationToken = default);
+        Task<Commit> PostCommitByProjectAsync(Guid projectId, CommitRequest requestBody, Guid? branchId = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get commit by project and ID
@@ -343,6 +388,9 @@ namespace SySML2.NET.REST
         /// <param name="commitId">
         /// ID of the commit
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -352,7 +400,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Commit> GetCommitByProjectAndIdAsync(Guid projectId, Guid commitId, CancellationToken cancellationToken = default);
+        Task<Commit> GetCommitByProjectAndIdAsync(Guid projectId, Guid commitId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get changes by project and commit
@@ -366,6 +414,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -375,7 +426,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<DataVersion>> GetChangesByProjectCommitAsync(Guid projectId, Guid commitId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<DataVersion>> GetChangesByProjectCommitAsync(Guid projectId, Guid commitId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get change by project, commit and ID
@@ -389,6 +440,9 @@ namespace SySML2.NET.REST
         /// <param name="changeId">
         /// ID of the change (DataVersion)
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -398,7 +452,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<DataVersion> GetChangeByProjectCommitIdAsync(Guid projectId, Guid commitId, Guid changeId, CancellationToken cancellationToken = default);
+        Task<DataVersion> GetChangeByProjectCommitIdAsync(Guid projectId, Guid commitId, Guid changeId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get elements by project and commit
@@ -415,6 +469,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -424,7 +481,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<IElement>> GetElementsByProjectCommitAsync(Guid projectId, Guid commitId, bool? excludeUsed = null, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<IElement>> GetElementsByProjectCommitAsync(Guid projectId, Guid commitId, bool? excludeUsed = null, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get element by project, commit and ID
@@ -441,6 +498,9 @@ namespace SySML2.NET.REST
         /// <param name="excludeUsed">
         /// Exclude Data from ProjectUsages
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -450,7 +510,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<IElement> GetElementByProjectCommitIdAsync(Guid projectId, Guid commitId, Guid elementId, bool? excludeUsed = null, CancellationToken cancellationToken = default);
+        Task<IElement> GetElementByProjectCommitIdAsync(Guid projectId, Guid commitId, Guid elementId, bool? excludeUsed = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get ProjectUsage that originates the provided element
@@ -464,6 +524,9 @@ namespace SySML2.NET.REST
         /// <param name="elementId">
         /// ID of the element
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -473,7 +536,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<ProjectUsage> GetProjectUsageByProjectCommitElementAsync(Guid projectId, Guid commitId, Guid elementId, CancellationToken cancellationToken = default);
+        Task<ProjectUsage> GetProjectUsageByProjectCommitElementAsync(Guid projectId, Guid commitId, Guid elementId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get root elements by project and commit
@@ -490,6 +553,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -499,7 +565,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<IElement>> GetRootsByProjectCommitAsync(Guid projectId, Guid commitId, bool? excludeUsed = null, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<IElement>> GetRootsByProjectCommitAsync(Guid projectId, Guid commitId, bool? excludeUsed = null, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get relationships by project, commit, and related element
@@ -522,6 +588,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -531,7 +600,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<IRelationship>> GetRelationshipsByProjectCommitRelatedElementAsync(Guid projectId, Guid commitId, Guid relatedElementId, Direction? direction = null, bool? excludeUsed = null, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<IRelationship>> GetRelationshipsByProjectCommitRelatedElementAsync(Guid projectId, Guid commitId, Guid relatedElementId, Direction? direction = null, bool? excludeUsed = null, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Diff a base commit and compare commit
@@ -548,6 +617,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -557,7 +629,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<DataDifference>> DiffAsync(Guid projectId, Guid baseCommitId, Guid compareCommitId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<DataDifference>> DiffAsync(Guid projectId, Guid baseCommitId, Guid compareCommitId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Merge source commit(s) into a target branch
@@ -580,6 +652,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -598,7 +673,7 @@ namespace SySML2.NET.REST
         /// <exception cref="MergeConflictException">
         /// Thrown when the server reports conflicting data
         /// </exception>
-        Task<Commit> MergeAsync(Guid projectId, IEnumerable<Guid> sourceCommitId, Guid targetBranchId, IEnumerable<IData> requestBody = null, string description = null, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<Commit> MergeAsync(Guid projectId, IEnumerable<Guid> sourceCommitId, Guid targetBranchId, IEnumerable<IData> requestBody = null, string description = null, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get queries by project
@@ -609,6 +684,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -618,7 +696,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<Query>> GetQueriesByProjectAsync(Guid projectId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<Query>> GetQueriesByProjectAsync(Guid projectId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Create query by project
@@ -628,6 +706,9 @@ namespace SySML2.NET.REST
         /// </param>
         /// <param name="requestBody">
         /// The payload sent as the body of the request
+        /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
         /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
@@ -641,7 +722,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Query> PostQueryByProjectAsync(Guid projectId, QueryRequest requestBody, CancellationToken cancellationToken = default);
+        Task<Query> PostQueryByProjectAsync(Guid projectId, QueryRequest requestBody, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get query by project and ID
@@ -652,6 +733,9 @@ namespace SySML2.NET.REST
         /// <param name="queryId">
         /// ID of the query
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -661,7 +745,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Query> GetQueryByProjectAndIdAsync(Guid projectId, Guid queryId, CancellationToken cancellationToken = default);
+        Task<Query> GetQueryByProjectAndIdAsync(Guid projectId, Guid queryId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Update project by project and ID
@@ -675,6 +759,9 @@ namespace SySML2.NET.REST
         /// <param name="requestBody">
         /// The payload sent as the body of the request
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -687,7 +774,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Query> PutQueryByProjectAndIdAsync(Guid projectId, Guid queryId, QueryRequest requestBody, CancellationToken cancellationToken = default);
+        Task<Query> PutQueryByProjectAndIdAsync(Guid projectId, Guid queryId, QueryRequest requestBody, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Delete query by project and ID
@@ -698,6 +785,9 @@ namespace SySML2.NET.REST
         /// <param name="queryId">
         /// ID of the query
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -707,7 +797,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<Query> DeleteQueryByProjectAndIdAsync(Guid projectId, Guid queryId, CancellationToken cancellationToken = default);
+        Task<Query> DeleteQueryByProjectAndIdAsync(Guid projectId, Guid queryId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get query results by project and query
@@ -724,6 +814,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -733,7 +826,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<IData>> GetQueryResultsByProjectIdQueryIdAsync(Guid projectId, Guid queryId, Guid? commitId = null, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<IData>> GetQueryResultsByProjectIdQueryIdAsync(Guid projectId, Guid queryId, Guid? commitId = null, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get query results by project and query definition
@@ -750,6 +843,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -762,7 +858,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<IData>> GetQueryResultsByProjectIdQueryAsync(Guid projectId, QueryRequest requestBody, Guid? commitId = null, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<IData>> GetQueryResultsByProjectIdQueryAsync(Guid projectId, QueryRequest requestBody, Guid? commitId = null, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get query results by project and query definition via POST
@@ -779,6 +875,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -791,13 +890,16 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<IData>> GetQueryResultsByProjectIdQueryPostAsync(Guid projectId, QueryRequest requestBody, Guid? commitId = null, QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<IData>> GetQueryResultsByProjectIdQueryPostAsync(Guid projectId, QueryRequest requestBody, Guid? commitId = null, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get datatypes
         /// </summary>
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
+        /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
         /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
@@ -808,13 +910,16 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<PagedResult<JsonDocument>> GetDatatypesAsync(QueryParameters queryParameters = null, CancellationToken cancellationToken = default);
+        Task<PagedResult<JsonDocument>> GetDatatypesAsync(QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get datatype by ID
         /// </summary>
         /// <param name="datatypeId">
         /// ID of the datatype
+        /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
         /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
@@ -831,7 +936,7 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        Task<JsonDocument> GetDatatypeByIdAsync(string datatypeId, CancellationToken cancellationToken = default);
+        Task<JsonDocument> GetDatatypeByIdAsync(string datatypeId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default);
     }
 }
 

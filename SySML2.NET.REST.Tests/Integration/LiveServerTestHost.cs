@@ -123,7 +123,7 @@ namespace SySML2.NET.REST.Tests.Integration
                 }
             }
 
-            this.Client = new PsmApiClient(this.httpClient, new DeSerializer(), new Serializer(), this.loggerFactory, new PsmApiClientOptions { SerializeDerivedProperties = true });
+            this.Client = new PsmApiClient(this.httpClient, new DeSerializer(), new Serializer(), this.loggerFactory);
         }
 
         /// <summary>

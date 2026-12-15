@@ -105,14 +105,6 @@ namespace SySML2.NET.REST.Tests
             return [new KeyValuePair<string, string>("Link", link)];
         }
 
-        private PsmApiClient CreateClient(PsmApiClientOptions options)
-        {
-            var httpClient = this.mockHttp.ToHttpClient();
-            httpClient.BaseAddress = BaseAddress;
-
-            return new PsmApiClient(httpClient, new DeSerializer(), new Serializer(), options: options);
-        }
-
         [Test]
         public void VerifyConstructor()
         {
@@ -124,7 +116,6 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(() => new PsmApiClient(httpClient, null, new Serializer()), Throws.TypeOf<ArgumentNullException>());
                 Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), null), Throws.TypeOf<ArgumentNullException>());
                 Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), new Serializer()), Throws.Nothing);
-                Assert.That(() => new PsmApiClient(httpClient, new DeSerializer(), new Serializer(), null, new PsmApiClientOptions { SerializeDerivedProperties = true, RequestDerivedProperties = true }), Throws.Nothing);
             }
         }
 
@@ -252,6 +243,38 @@ namespace SySML2.NET.REST.Tests
                 Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.BadRequest));
 
             await Assert.ThatAsync(() => this.client.PostCommitByProjectAsync(ProjectId, null), Throws.ArgumentNullException);
+
+            var namespaceChange = new DataVersionRequest { Identity = new DataIdentityRequest { Id = RootNamespaceId }, Payload = new Namespace { Id = RootNamespaceId } };
+            var namespaceCommitRequest = new CommitRequest { Change = [namespaceChange] };
+            string commitBody = null;
+
+            this.mockHttp.Expect(HttpMethod.Post, commitsUri)
+                .With(request =>
+                {
+                    commitBody = request.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    return true;
+                })
+                .Respond(HttpStatusCode.Created, JsonMediaType, ReadPayload("commit.json"));
+
+            await this.client.PostCommitByProjectAsync(ProjectId, namespaceCommitRequest);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(commitBody, Does.Contain(RootNamespaceId.ToString()));
+                Assert.That(commitBody, Does.Not.Contain("\"qualifiedName\""));
+            }
+
+            this.mockHttp.Expect(HttpMethod.Post, commitsUri)
+                .With(request =>
+                {
+                    commitBody = request.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                    return true;
+                })
+                .Respond(HttpStatusCode.Created, JsonMediaType, ReadPayload("commit.json"));
+
+            await this.client.PostCommitByProjectAsync(ProjectId, namespaceCommitRequest, requestOptions: new PsmRequestOptions { SerializeDerivedProperties = true });
+
+            Assert.That(commitBody, Does.Contain("\"qualifiedName\""));
 
             this.mockHttp.VerifyNoOutstandingExpectation();
         }
@@ -549,8 +572,6 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(hasPreferHeader, Is.False);
             }
 
-            var serializingClient = this.CreateClient(new PsmApiClientOptions { SerializeDerivedProperties = true });
-
             this.mockHttp.Expect(HttpMethod.Post, mergeUri)
                 .WithExactQueryString($"sourceCommitId={CommitId}")
                 .With(request =>
@@ -561,7 +582,8 @@ namespace SySML2.NET.REST.Tests
                 })
                 .Respond(HttpStatusCode.Created, JsonMediaType, ReadPayload("commit.json"));
 
-            mergeCommit = await serializingClient.MergeAsync(ProjectId, [CommitId], BranchId, [new Namespace { Id = RootNamespaceId }]);
+            mergeCommit = await this.client.MergeAsync(ProjectId, [CommitId], BranchId, [new Namespace { Id = RootNamespaceId }],
+                requestOptions: new PsmRequestOptions { SerializeDerivedProperties = true });
 
             using (Assert.EnterMultipleScope())
             {
@@ -571,8 +593,6 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(mergeBody, Does.Contain("\"membership\""));
                 Assert.That(hasPreferHeader, Is.False);
             }
-
-            var requestingClient = this.CreateClient(new PsmApiClientOptions { RequestDerivedProperties = true });
 
             this.mockHttp.Expect(HttpMethod.Post, mergeUri)
                 .WithExactQueryString($"sourceCommitId={CommitId}")
@@ -584,7 +604,8 @@ namespace SySML2.NET.REST.Tests
                 })
                 .Respond(HttpStatusCode.Created, JsonMediaType, ReadPayload("commit.json"));
 
-            mergeCommit = await requestingClient.MergeAsync(ProjectId, [CommitId], BranchId, [new Namespace { Id = RootNamespaceId }]);
+            mergeCommit = await this.client.MergeAsync(ProjectId, [CommitId], BranchId, [new Namespace { Id = RootNamespaceId }],
+                requestOptions: new PsmRequestOptions { RequestDerivedProperties = true });
 
             using (Assert.EnterMultipleScope())
             {

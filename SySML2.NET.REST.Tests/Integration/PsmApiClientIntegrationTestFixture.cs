@@ -54,6 +54,8 @@ namespace SySML2.NET.REST.Tests.Integration
 
         private static readonly string[] SelectedProperties = ["@id", "@type"];
 
+        private static readonly PsmRequestOptions SerializingRequest = new() { SerializeDerivedProperties = true };
+
         private readonly List<Guid> createdProjectIds = [];
 
         private LiveServerTestHost host;
@@ -90,7 +92,7 @@ namespace SySML2.NET.REST.Tests.Integration
                 this.seed = SeedModel.Default;
                 this.projectId = project.Id;
                 this.defaultBranchId = project.DefaultBranch;
-                this.seedCommitId = (await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateCommitRequest(), this.defaultBranchId)).Id;
+                this.seedCommitId = (await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateCommitRequest(), this.defaultBranchId, requestOptions: SerializingRequest)).Id;
             }
 
             await TestContext.Out.WriteLineAsync($"Testing on project {this.projectId}, seed commit {this.seedCommitId}");
@@ -194,7 +196,7 @@ namespace SySML2.NET.REST.Tests.Integration
             this.host.Require(ConformancePoint.ProjectDataVersioningService);
 
             var branch = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "diff", Head = this.seedCommitId });
-            var renameCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Truck"), branch.Id);
+            var renameCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Truck"), branch.Id, requestOptions: SerializingRequest);
 
             var differences = await SupportedAsync(() => this.client.DiffAsync(this.projectId, this.seedCommitId, renameCommit.Id));
             var noDifferences = await this.client.DiffAsync(this.projectId, this.seedCommitId, this.seedCommitId);
@@ -641,7 +643,7 @@ namespace SySML2.NET.REST.Tests.Integration
             }
 
             var branch = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "load-commit", Head = this.seedCommitId });
-            var renameCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Truck"), branch.Id);
+            var renameCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Truck"), branch.Id, requestOptions: SerializingRequest);
 
             await session.LoadCommit(this.projectId, renameCommit.Id, CancellationToken.None);
 
@@ -665,7 +667,7 @@ namespace SySML2.NET.REST.Tests.Integration
 
             var source = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "merge-source", Head = this.seedCommitId });
             var target = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "merge-target", Head = this.seedCommitId });
-            var sourceCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Bicycle"), source.Id);
+            var sourceCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Bicycle"), source.Id, requestOptions: SerializingRequest);
 
             var merge = await SupportedAsync(() => this.client.MergeAsync(this.projectId, [sourceCommit.Id], target.Id, description: "merge"));
 
@@ -679,8 +681,8 @@ namespace SySML2.NET.REST.Tests.Integration
                 Assert.That(mergedPartDefinition, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo("Bicycle"));
             }
 
-            await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Boat"), source.Id);
-            var conflictingCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Plane"), target.Id);
+            await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Boat"), source.Id, requestOptions: SerializingRequest);
+            var conflictingCommit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Plane"), target.Id, requestOptions: SerializingRequest);
 
             MergeConflictException conflict = null;
 
@@ -729,7 +731,7 @@ namespace SySML2.NET.REST.Tests.Integration
 
             var branch = await this.client.PostBranchByProjectAsync(this.projectId, new BranchRequest { Name = "rename", Head = this.seedCommitId });
 
-            var commit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Car"), branch.Id);
+            var commit = await this.client.PostCommitByProjectAsync(this.projectId, this.seed.CreateRenameRequest("Car"), branch.Id, requestOptions: SerializingRequest);
 
             var committedBranch = await this.client.GetBranchesByProjectAndIdAsync(this.projectId, branch.Id);
             var renamed = await this.client.GetElementByProjectCommitIdAsync(this.projectId, commit.Id, this.seed.PartDefinitionId);
@@ -744,7 +746,7 @@ namespace SySML2.NET.REST.Tests.Integration
                 Assert.That(original, Is.TypeOf<PartDefinition>().With.Property(nameof(PartDefinition.DeclaredName)).EqualTo(SeedModel.PartDefinitionName));
             }
 
-            await Assert.ThatAsync(() => this.client.PostCommitByProjectAsync(UnknownId, this.seed.CreateRenameRequest("Car")), ThrowsClientError());
+            await Assert.ThatAsync(() => this.client.PostCommitByProjectAsync(UnknownId, this.seed.CreateRenameRequest("Car"), requestOptions: SerializingRequest), ThrowsClientError());
         }
 
         [Test]

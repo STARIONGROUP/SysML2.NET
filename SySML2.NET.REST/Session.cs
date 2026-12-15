@@ -245,7 +245,7 @@ namespace SySML2.NET.REST
             var client = this.QueryOpenClient();
             var readGeneration = this.generation;
 
-            var branch = await client.GetBranchesByProjectAndIdAsync(projectId, branchId, cancellationToken);
+            var branch = await client.GetBranchesByProjectAndIdAsync(projectId, branchId, cancellationToken: cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
 
@@ -355,30 +355,7 @@ namespace SySML2.NET.REST
         /// <exception cref="ArgumentException">
         /// Thrown when <paramref name="baseAddress"/> is not absolute
         /// </exception>
-        public Task<PagedResult<Project>> Open(Uri baseAddress, CancellationToken cancellationToken) => this.Open(baseAddress, null, cancellationToken);
-
-        /// <summary>
-        /// Opens a connection to the server with the specified client options, replacing any open connection, and reads the first page of its projects
-        /// </summary>
-        /// <param name="baseAddress">
-        /// The absolute base address of the server
-        /// </param>
-        /// <param name="clientOptions">
-        /// The <see cref="PsmApiClientOptions"/> of the connection, or <c>null</c> to use the defaults
-        /// </param>
-        /// <param name="cancellationToken">
-        /// The <see cref="CancellationToken"/> that cancels the operation
-        /// </param>
-        /// <returns>
-        /// The first page of the projects of the server
-        /// </returns>
-        /// <exception cref="ArgumentNullException">
-        /// Thrown when <paramref name="baseAddress"/> is <c>null</c>
-        /// </exception>
-        /// <exception cref="ArgumentException">
-        /// Thrown when <paramref name="baseAddress"/> is not absolute
-        /// </exception>
-        public async Task<PagedResult<Project>> Open(Uri baseAddress, PsmApiClientOptions clientOptions, CancellationToken cancellationToken)
+        public async Task<PagedResult<Project>> Open(Uri baseAddress, CancellationToken cancellationToken)
         {
 #if NET6_0_OR_GREATER
             ArgumentNullException.ThrowIfNull(baseAddress);
@@ -401,7 +378,7 @@ namespace SySML2.NET.REST
             // a relative request URI drops the last path segment of a base address that does not end with a slash
             httpClient.BaseAddress = baseAddress.AbsoluteUri.EndsWith('/') ? baseAddress : new Uri($"{baseAddress.AbsoluteUri}/");
 
-            var client = new PsmApiClient(httpClient, this.deSerializer, this.serializer, this.loggerFactory, clientOptions);
+            var client = new PsmApiClient(httpClient, this.deSerializer, this.serializer, this.loggerFactory);
 
             var projects = await client.GetProjectsAsync(cancellationToken: cancellationToken);
 

@@ -40,6 +40,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -49,11 +52,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<PagedResult<Project>> GetProjectsAsync(QueryParameters queryParameters = null, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<Project>> GetProjectsAsync(QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder(queryParameters);
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"projects{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"projects{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -66,6 +69,9 @@ namespace SySML2.NET.REST
         /// <param name="requestBody">
         /// The payload sent as the body of the request
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -75,12 +81,12 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<Project> PostProjectAsync(ProjectRequest requestBody = null, CancellationToken cancellationToken = default)
+        public async Task<Project> PostProjectAsync(ProjectRequest requestBody = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder();
 
-            using var content = await this.CreateContentAsync(requestBody, cancellationToken);
-            using var response = await this.SendAsync(HttpMethod.Post, $"projects{query}", content, cancellationToken);
+            using var content = await this.CreateContentAsync(requestBody, requestOptions, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Post, $"projects{query}", content, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -93,6 +99,9 @@ namespace SySML2.NET.REST
         /// <param name="projectId">
         /// ID of the project
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -102,11 +111,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<Project> GetProjectByIdAsync(Guid projectId, CancellationToken cancellationToken = default)
+        public async Task<Project> GetProjectByIdAsync(Guid projectId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder();
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -122,6 +131,9 @@ namespace SySML2.NET.REST
         /// <param name="requestBody">
         /// The payload sent as the body of the request
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -131,12 +143,12 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<Project> PutProjectByIdAsync(Guid projectId, ProjectRequest requestBody = null, CancellationToken cancellationToken = default)
+        public async Task<Project> PutProjectByIdAsync(Guid projectId, ProjectRequest requestBody = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder();
 
-            using var content = await this.CreateContentAsync(requestBody, cancellationToken);
-            using var response = await this.SendAsync(HttpMethod.Put, $"projects/{Escape(projectId)}{query}", content, cancellationToken);
+            using var content = await this.CreateContentAsync(requestBody, requestOptions, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Put, $"projects/{Escape(projectId)}{query}", content, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -149,6 +161,9 @@ namespace SySML2.NET.REST
         /// <param name="projectId">
         /// ID of the project
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -158,11 +173,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<Project> DeleteProjectByIdAsync(Guid projectId, CancellationToken cancellationToken = default)
+        public async Task<Project> DeleteProjectByIdAsync(Guid projectId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder();
 
-            using var response = await this.SendAsync(HttpMethod.Delete, $"projects/{Escape(projectId)}{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Delete, $"projects/{Escape(projectId)}{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 

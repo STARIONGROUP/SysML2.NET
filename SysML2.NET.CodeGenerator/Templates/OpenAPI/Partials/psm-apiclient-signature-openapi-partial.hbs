@@ -31,4 +31,4 @@ Task<
 {{~#unless Required}}{{> parametertype}} {{Name}} = null, {{/unless~}}
 {{~/each~}}
 {{~#if IsPaged}}QueryParameters queryParameters = null, {{/if~}}
-CancellationToken cancellationToken = default)
+PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)

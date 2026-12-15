@@ -41,6 +41,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -50,11 +53,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<PagedResult<Commit>> GetCommitsByProjectAsync(Guid projectId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<Commit>> GetCommitsByProjectAsync(Guid projectId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder(queryParameters);
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -73,6 +76,9 @@ namespace SySML2.NET.REST
         /// <param name="branchId">
         /// ID of the branch - project's default branch if unspecified
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -85,15 +91,15 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<Commit> PostCommitByProjectAsync(Guid projectId, CommitRequest requestBody, Guid? branchId = null, CancellationToken cancellationToken = default)
+        public async Task<Commit> PostCommitByProjectAsync(Guid projectId, CommitRequest requestBody, Guid? branchId = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             ThrowIfNull(requestBody, nameof(requestBody));
 
             var query = new QueryStringBuilder();
             query.Add("branchId", branchId);
 
-            using var content = await this.CreateContentAsync(requestBody, cancellationToken);
-            using var response = await this.SendAsync(HttpMethod.Post, $"projects/{Escape(projectId)}/commits{query}", content, cancellationToken);
+            using var content = await this.CreateContentAsync(requestBody, requestOptions, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Post, $"projects/{Escape(projectId)}/commits{query}", content, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -109,6 +115,9 @@ namespace SySML2.NET.REST
         /// <param name="commitId">
         /// ID of the commit
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -118,11 +127,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<Commit> GetCommitByProjectAndIdAsync(Guid projectId, Guid commitId, CancellationToken cancellationToken = default)
+        public async Task<Commit> GetCommitByProjectAndIdAsync(Guid projectId, Guid commitId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder();
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits/{Escape(commitId)}{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits/{Escape(commitId)}{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -141,6 +150,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -150,11 +162,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<PagedResult<DataVersion>> GetChangesByProjectCommitAsync(Guid projectId, Guid commitId, QueryParameters queryParameters = null, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<DataVersion>> GetChangesByProjectCommitAsync(Guid projectId, Guid commitId, QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder(queryParameters);
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits/{Escape(commitId)}/changes{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits/{Escape(commitId)}/changes{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -173,6 +185,9 @@ namespace SySML2.NET.REST
         /// <param name="changeId">
         /// ID of the change (DataVersion)
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -182,11 +197,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<DataVersion> GetChangeByProjectCommitIdAsync(Guid projectId, Guid commitId, Guid changeId, CancellationToken cancellationToken = default)
+        public async Task<DataVersion> GetChangeByProjectCommitIdAsync(Guid projectId, Guid commitId, Guid changeId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder();
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits/{Escape(commitId)}/changes/{Escape(changeId)}{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"projects/{Escape(projectId)}/commits/{Escape(commitId)}/changes/{Escape(changeId)}{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 

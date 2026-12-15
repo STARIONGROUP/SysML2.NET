@@ -38,6 +38,9 @@ namespace SySML2.NET.REST
         /// <param name="queryParameters">
         /// The page of the result to request, or <c>null</c> to let the server choose
         /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
+        /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
         /// </param>
@@ -47,11 +50,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<PagedResult<JsonDocument>> GetDatatypesAsync(QueryParameters queryParameters = null, CancellationToken cancellationToken = default)
+        public async Task<PagedResult<JsonDocument>> GetDatatypesAsync(QueryParameters queryParameters = null, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             var query = new QueryStringBuilder(queryParameters);
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"meta/datatypes{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"meta/datatypes{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
@@ -63,6 +66,9 @@ namespace SySML2.NET.REST
         /// </summary>
         /// <param name="datatypeId">
         /// ID of the datatype
+        /// </param>
+        /// <param name="requestOptions">
+        /// The <see cref="PsmRequestOptions"/> of this request, or <c>null</c> to use the defaults
         /// </param>
         /// <param name="cancellationToken">
         /// The <see cref="CancellationToken"/> that cancels the request
@@ -79,13 +85,13 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">
         /// Thrown when the server responds with an error status code
         /// </exception>
-        public async Task<JsonDocument> GetDatatypeByIdAsync(string datatypeId, CancellationToken cancellationToken = default)
+        public async Task<JsonDocument> GetDatatypeByIdAsync(string datatypeId, PsmRequestOptions requestOptions = null, CancellationToken cancellationToken = default)
         {
             ThrowIfNullOrWhiteSpace(datatypeId, nameof(datatypeId));
 
             var query = new QueryStringBuilder();
 
-            using var response = await this.SendAsync(HttpMethod.Get, $"meta/datatypes/{Escape(datatypeId)}{query}", null, cancellationToken);
+            using var response = await this.SendAsync(HttpMethod.Get, $"meta/datatypes/{Escape(datatypeId)}{query}", null, requestOptions, cancellationToken);
 
             await this.EnsureSuccessAsync(response, cancellationToken);
 
