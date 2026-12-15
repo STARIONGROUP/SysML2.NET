@@ -222,6 +222,7 @@ namespace SySML2.NET.REST.Tests
 
             Assert.That(this.assembler.Cache[FunctionId].Value, Is.SameAs(function));
 
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").WithQueryString("baseCommitId", CommitId.ToString()).Respond(HttpStatusCode.NotImplemented);
             this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements").Respond(JsonMediaType, $"[{functionElement}]");
 
             await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
@@ -234,6 +235,7 @@ namespace SySML2.NET.REST.Tests
             }
 
             var repeatingLink = new KeyValuePair<string, string>("Link", $"<{ElementsUri}{LoopingCommitId}/elements?page[after]=again>; rel=\"next\"");
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{LoopingCommitId}/diff").Respond(HttpStatusCode.NotImplemented);
             this.mockHttp.When(HttpMethod.Get, $"{ElementsUri}{LoopingCommitId}/elements").Respond(HttpStatusCode.OK, [repeatingLink], JsonMediaType, "[]");
 
             using (Assert.EnterMultipleScope())
@@ -242,6 +244,7 @@ namespace SySML2.NET.REST.Tests
                 Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
             }
 
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/diff").Respond(HttpStatusCode.NotImplemented);
             this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(_ =>
             {
                 this.session.Close();
@@ -381,6 +384,417 @@ namespace SySML2.NET.REST.Tests
             }
             this.mockHttp.VerifyNoOutstandingExpectation();
         }
+
+        [Test]
+        public async Task LoadBranchHead_WithPagedDifferences_MatchesFullLoadAndPreservesIdentity()
+        {
+            await this.OpenLoadedBranchAsync();
+            var original = this.assembler.Cache[RootNamespaceId].Value;
+            var addedId = Guid.NewGuid();
+            var updated = Element(RootNamespaceId, "updated");
+            var added = Element(addedId, "added");
+            var diffUri = $"{ElementsUri}{OtherCommitId}/diff";
+            var update = Difference(Version(RootNamespaceId, Element(RootNamespaceId, "initial")), Version(RootNamespaceId, updated));
+            var next = new KeyValuePair<string, string>("Link", $"<{diffUri}?page%5Bafter%5D=second>; rel=\"next\"");
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{BranchId}")
+                .Respond(JsonMediaType, ReadPayload("branch.json").Replace(CommitId.ToString(), OtherCommitId.ToString(), StringComparison.OrdinalIgnoreCase));
+            this.mockHttp.Expect(HttpMethod.Get, diffUri).WithExactQueryString($"baseCommitId={CommitId}")
+                .Respond(HttpStatusCode.OK, [next], JsonMediaType, $"[{update}]");
+            this.mockHttp.Expect(HttpMethod.Get, diffUri).WithQueryString("baseCommitId", CommitId.ToString()).WithQueryString("page[after]", "second")
+                .Respond(JsonMediaType, $"[{Difference("null", Version(addedId, added))},{Difference(Version(FunctionId, "null"), "null")}]");
+
+            await this.session.LoadBranchHead(ProjectId, BranchId, CancellationToken.None);
+
+            var full = new Session(this.httpClientFactory.Object, new DeSerializer(), new Serializer(), new Assembler());
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(JsonMediaType, "[]");
+            await full.Open(new Uri("http://localhost/api/"), CancellationToken.None);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements").Respond(JsonMediaType, $"[{updated},{added}]");
+            await full.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+                Assert.That(this.session.CurrentCommit, Is.EqualTo(full.CurrentCommit));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(full.Assembler.Cache.Keys));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value, Is.SameAs(original));
+                Assert.That(original.DeclaredName, Is.EqualTo(full.Assembler.Cache[RootNamespaceId].Value.DeclaredName));
+                Assert.That(this.assembler.Cache[addedId].Value.DeclaredName, Is.EqualTo("added"));
+                Assert.That(this.assembler.Cache.ContainsKey(FunctionId), Is.False);
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithDeletedSubtree_RemovesEveryDeletedIdentity()
+        {
+            var membership = Guid.NewGuid();
+            var child = Guid.NewGuid();
+            var root = $$$"""{"@type":"Namespace","@id":"{{{RootNamespaceId}}}","ownedRelationship":[{"@id":"{{{membership}}}"}]}""";
+            var link = $$$"""
+                {"@type":"OwningMembership","@id":"{{{membership}}}","owningRelatedElement":{"@id":"{{{RootNamespaceId}}}"},
+                 "ownedRelatedElement":[{"@id":"{{{child}}}"}]}
+                """;
+            var member = $$$"""{"@type":"Package","@id":"{{{child}}}","owningRelationship":{"@id":"{{{membership}}}"}}""";
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(JsonMediaType, "[]");
+            await this.session.Open(new Uri("http://localhost/api/"), CancellationToken.None);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, $"[{root},{link},{member}]");
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+            var owner = this.assembler.Cache[RootNamespaceId].Value;
+            Assert.That(owner.OwnedRelationship, Has.Count.EqualTo(1));
+            var detached = Difference(Version(RootNamespaceId, root), Version(RootNamespaceId, Element(RootNamespaceId, "retained")));
+            var removedLink = Difference(Version(membership, link), "null");
+            var removedChild = Difference(Version(child, member), "null");
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(JsonMediaType, $"[{detached},{removedLink},{removedChild}]");
+
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo([RootNamespaceId]));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value, Is.SameAs(owner));
+                Assert.That(owner.OwnedRelationship, Is.Empty);
+                Assert.That(this.session.CurrentBranch, Is.Null);
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithAnotherProject_ReplacesTheModelWithoutDiff()
+        {
+            await this.OpenLoadedBranchAsync();
+            var project = Guid.NewGuid();
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{project}/commits/{CommitId}/elements").Respond(JsonMediaType, "[]");
+
+            await this.session.LoadCommit(project, CommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((project, CommitId)));
+                Assert.That(this.session.CurrentBranch, Is.Null);
+                Assert.That(this.assembler.Cache, Is.Empty);
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithUnusableDiff_ReloadsWithoutApplyingPartialChanges()
+        {
+            await this.OpenLoadedBranchAsync();
+            var original = this.assembler.Cache[RootNamespaceId].Value;
+            var bad = Difference("null", Version(Guid.NewGuid(), "null"));
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(JsonMediaType, $"[{bad}]");
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements").Respond(HttpStatusCode.ServiceUnavailable);
+            await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None), Throws.TypeOf<PsmApiException>());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value, Is.SameAs(original));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithDuplicateOrMissingParents_LeavesTheModelUntouched()
+        {
+            await this.OpenLoadedBranchAsync();
+            var original = this.assembler.Cache[RootNamespaceId].Value;
+            var duplicate = await this.session.ApplyCommit(ProjectId, CommitId, [], CancellationToken.None);
+            var gap = await this.session.ApplyCommit(ProjectId, OtherCommitId, [Guid.NewGuid()], CancellationToken.None);
+            var merge = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId, Guid.NewGuid()], CancellationToken.None);
+            var initial = await this.session.ApplyCommit(ProjectId, OtherCommitId, [], CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(duplicate, Is.EqualTo(CommitApplication.AlreadyApplied));
+                Assert.That(gap, Is.EqualTo(CommitApplication.CatchUpRequired));
+                Assert.That(merge, Is.EqualTo(CommitApplication.CatchUpRequired));
+                Assert.That(initial, Is.EqualTo(CommitApplication.CatchUpRequired));
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value, Is.SameAs(original));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithPagedSuccessors_AdvancesTheNativeCacheOnce()
+        {
+            await this.OpenLoadedBranchAsync();
+            var original = this.assembler.Cache[RootNamespaceId].Value;
+            var changesUri = $"{ElementsUri}{OtherCommitId}/changes";
+            var next = new KeyValuePair<string, string>("Link", $"<{changesUri}?page%5Bafter%5D=last>; rel=\"next\"");
+            this.mockHttp.Expect(HttpMethod.Get, changesUri).WithExactQueryString(string.Empty)
+                .Respond(HttpStatusCode.OK, [next], JsonMediaType, $"[{Version(RootNamespaceId, Element(RootNamespaceId, "changed"))}]");
+            this.mockHttp.Expect(HttpMethod.Get, changesUri).WithQueryString("page[after]", "last").Respond(JsonMediaType, $"[{Version(FunctionId, "null")}]");
+
+            var result = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
+            var duplicate = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
+            var previous = await this.session.ApplyCommit(ProjectId, CommitId, [], CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(result, Is.EqualTo(CommitApplication.Applied));
+                Assert.That(duplicate, Is.EqualTo(CommitApplication.AlreadyApplied));
+                Assert.That(previous, Is.EqualTo(CommitApplication.AlreadyApplied));
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo([RootNamespaceId]));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value, Is.SameAs(original));
+                Assert.That(original.DeclaredName, Is.EqualTo("changed"));
+            }
+
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+            Assert.That(this.session.CurrentBranch, Is.Null);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/diff").WithQueryString("baseCommitId", OtherCommitId.ToString())
+                .Respond(JsonMediaType, $"[{Difference("null", Version(RootNamespaceId, Element(RootNamespaceId, "restored")))}]");
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+            Assert.That(original.DeclaredName, Is.EqualTo("restored"));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithEmptyBranch_AcceptsOnlyAnInitialCommit()
+        {
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(JsonMediaType, "[]");
+            await this.session.Open(new Uri("http://localhost/api/"), CancellationToken.None);
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{EmptyBranchId}")
+                .Respond(JsonMediaType, $$$"""{"@type":"Branch","@id":"{{{EmptyBranchId}}}","head":null}""");
+            await this.session.LoadBranchHead(ProjectId, EmptyBranchId, CancellationToken.None);
+            var gap = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/changes").Respond(JsonMediaType, $"[{Version(RootNamespaceId, Element(RootNamespaceId, "initial"))}]");
+            var applied = await this.session.ApplyCommit(ProjectId, CommitId, [], CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(gap, Is.EqualTo(CommitApplication.CatchUpRequired));
+                Assert.That(applied, Is.EqualTo(CommitApplication.Applied));
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, EmptyBranchId)));
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value.DeclaredName, Is.EqualTo("initial"));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithInvalidTarget_RejectsBeforeRetrieval()
+        {
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, CommitId, [], CancellationToken.None), Throws.TypeOf<InvalidOperationException>());
+            await this.OpenLoadedBranchAsync();
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, null, CancellationToken.None), Throws.TypeOf<ArgumentNullException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(Guid.Empty, OtherCommitId, [], CancellationToken.None), Throws.TypeOf<ArgumentException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, Guid.Empty, [], CancellationToken.None), Throws.TypeOf<ArgumentException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [Guid.Empty], CancellationToken.None), Throws.TypeOf<ArgumentException>());
+            await Assert.ThatAsync(() => this.session.ApplyCommit(Guid.NewGuid(), OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<InvalidOperationException>());
+            Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithFailedLastPage_RetainsTheHeadAndAllowsRetry()
+        {
+            await this.OpenLoadedBranchAsync();
+            var uri = $"{ElementsUri}{OtherCommitId}/changes";
+            var first = $"[{Version(FunctionId, "null")}]";
+            var link = new KeyValuePair<string, string>("Link", $"<{uri}?page%5Bafter%5D=last>; rel=\"next\"");
+            this.mockHttp.Expect(HttpMethod.Get, uri).Respond(HttpStatusCode.OK, [link], JsonMediaType, first);
+            this.mockHttp.Expect(HttpMethod.Get, uri).WithQueryString("page[after]", "last").Respond(HttpStatusCode.ServiceUnavailable);
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<PsmApiException>());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
+            }
+
+            this.mockHttp.Expect(HttpMethod.Get, uri).Respond(JsonMediaType, first);
+            var retry = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(retry, Is.EqualTo(CommitApplication.Applied));
+                Assert.That(this.assembler.Cache.ContainsKey(FunctionId), Is.False);
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithInvalidBatch_DoesNotAdvanceOrConsumeTheCommit()
+        {
+            await this.OpenLoadedBranchAsync();
+            var uri = $"{ElementsUri}{OtherCommitId}/changes";
+            var deletion = Version(FunctionId, "null");
+            this.mockHttp.Expect(HttpMethod.Get, uri).Respond(JsonMediaType, $"[{deletion},{deletion}]");
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<ArgumentException>());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
+            }
+
+            this.mockHttp.Expect(HttpMethod.Get, uri).Respond(JsonMediaType, $"[{deletion}]");
+            var retry = await this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None);
+            Assert.That(retry, Is.EqualTo(CommitApplication.Applied));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithRetiredResponse_DoesNotAdvanceTheReopenedSession()
+        {
+            await this.OpenLoadedBranchAsync();
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/changes").Respond(async _ =>
+            {
+                this.session.Close();
+                await this.OpenLoadedBranchAsync();
+                return JsonResponse($"[{Version(FunctionId, "null")}]");
+            });
+
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None), Throws.TypeOf<InvalidOperationException>());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithCancelledDiff_DoesNotAttemptAFullLoad()
+        {
+            await this.OpenLoadedBranchAsync();
+            using var cancellation = new CancellationTokenSource();
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(async _ =>
+            {
+                await cancellation.CancelAsync();
+                return JsonResponse("[]");
+            });
+
+            await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, OtherCommitId, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithRetiredDiff_DoesNotFallbackOnTheNewConnection()
+        {
+            await this.OpenLoadedBranchAsync();
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(async _ =>
+            {
+                this.session.Close();
+                await this.OpenLoadedBranchAsync();
+                return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+            });
+
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithDuplicateDiffIdentities_ReloadsTheCompleteTarget()
+        {
+            await this.OpenLoadedBranchAsync();
+            var removal = Difference(Version(FunctionId, "null"), "null");
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(JsonMediaType, $"[{removal},{removal}]");
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements").Respond(JsonMediaType, $"[{Element(RootNamespaceId, "target")}]");
+
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo([RootNamespaceId]));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value.DeclaredName, Is.EqualTo("target"));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithCancelledRetrieval_PreservesTheLoadedBranch()
+        {
+            await this.OpenLoadedBranchAsync();
+            using var cancellation = new CancellationTokenSource();
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/changes").Respond(async _ =>
+            {
+                await cancellation.CancelAsync();
+                return JsonResponse($"[{Version(FunctionId, "null")}]");
+            });
+
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, BranchId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithInterruptedAssembly_InvalidatesTheCachedRevision()
+        {
+            var assembler = new Mock<IAssembler>(MockBehavior.Strict);
+            assembler.SetupGet(target => target.Cache).Returns(this.assembler.Cache);
+            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>>(), It.IsAny<IEnumerable<Guid>>()))
+                .Callback<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>, IEnumerable<Guid>>(this.assembler.Synchronize);
+            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
+                .Callback<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>(versions =>
+                {
+                    this.assembler.Synchronize(versions);
+                    throw new InvalidOperationException("Interrupted assembly");
+                });
+            this.session = new Session(this.httpClientFactory.Object, new DeSerializer(), new Serializer(), assembler.Object);
+            await this.OpenLoadedBranchAsync();
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/changes").Respond(JsonMediaType, $"[{Version(FunctionId, "null")}]");
+
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, OtherCommitId, [CommitId], CancellationToken.None),
+                Throws.TypeOf<InvalidOperationException>().With.Message.EqualTo("Interrupted assembly"));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.Null);
+                Assert.That(this.session.CurrentBranch, Is.Null);
+                Assert.That(this.assembler.Cache.ContainsKey(FunctionId), Is.False);
+            }
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, ReadPayload("roots.json"));
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+            Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        private static string Difference(string before, string after) => $$$"""{"@type":"DataDifference","baseData":{{{before}}},"compareData":{{{after}}}}""";
+
+        private static string Element(Guid id, string name) => $$$"""{"@type":"Namespace","@id":"{{{id}}}","elementId":"{{{id}}}","declaredName":"{{{name}}}"}""";
+
+        private static string Version(Guid id, string payload) =>
+            $$$"""{"@type":"DataVersion","@id":"{{{Guid.NewGuid()}}}","identity":{"@type":"DataIdentity","@id":"{{{id}}}"},"payload":{{{payload}}}}""";
 
         private async Task OpenLoadedBranchAsync()
         {

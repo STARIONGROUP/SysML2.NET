@@ -10,6 +10,7 @@
 namespace SySML2.NET.REST
 {
     using System;
+    using System.Collections.Generic;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -39,6 +40,21 @@ namespace SySML2.NET.REST
         /// Gets the project and commit whose element model the session holds, or <c>null</c> when it holds none
         /// </summary>
         (Guid ProjectId, Guid CommitId)? CurrentCommit { get; }
+
+        /// <summary>
+        /// Applies a direct successor to the loaded model without navigating across missing commits.
+        /// </summary>
+        /// <param name="projectId">The loaded project identifier.</param>
+        /// <param name="commitId">The commit to apply.</param>
+        /// <param name="parents">The parent identifiers, empty for an initial commit.</param>
+        /// <param name="cancellationToken">The token that cancels retrieval.</param>
+        /// <returns>Whether the commit was applied, already represented or requires catch-up.</returns>
+        /// <exception cref="ArgumentNullException">The parent collection is null.</exception>
+        /// <exception cref="ArgumentException">An identifier is empty or the changes have invalid identities.</exception>
+        /// <exception cref="InvalidOperationException">The project is not loaded, the connection changes or a cursor repeats.</exception>
+        /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
+        /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
+        Task<CommitApplication> ApplyCommit(Guid projectId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken);
 
         /// <summary>
         /// Loads the element model of the head of a branch into the <see cref="Assembler"/>, leaving it empty when the branch has no commit

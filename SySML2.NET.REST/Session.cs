@@ -13,6 +13,8 @@ namespace SySML2.NET.REST
     using System.Collections.Generic;
     using System.Linq;
     using System.Net.Http;
+    using System.Runtime.Serialization;
+    using System.Text.Json;
     using System.Threading;
     using System.Threading.Tasks;
 
@@ -22,7 +24,10 @@ namespace SySML2.NET.REST
     using SysML2.NET.Dal;
     using SysML2.NET.PSM;
     using SysML2.NET.PSM.DTO;
+    using SysML2.NET.REST.Exceptions;
     using SysML2.NET.Serializer.Json;
+
+    using PimDataVersion = SysML2.NET.PIM.DTO.DataVersion;
 
     /// <summary>
     /// The <see cref="Session"/> holds the connection to a server of the Systems Modeling API and Services and the element model of its current commit
@@ -51,6 +56,11 @@ namespace SySML2.NET.REST
         /// The <see cref="ILoggerFactory"/> handed to each <see cref="PsmApiClient"/>
         /// </summary>
         private readonly ILoggerFactory loggerFactory;
+
+        /// <summary>
+        /// Identifiers applied since the last explicit model navigation.
+        /// </summary>
+        private readonly HashSet<Guid> appliedCommits = [];
 
         /// <summary>
         /// The project, commit and optional branch loaded in the <see cref="Assembler"/>, or <c>null</c> when no model is loaded.
@@ -113,12 +123,78 @@ namespace SySML2.NET.REST
         public (Guid ProjectId, Guid CommitId)? CurrentCommit => this.loadedCommit is { CommitId: { } commitId } loaded ? (loaded.ProjectId, commitId) : null;
 
         /// <summary>
+        /// Reads all changes of a direct successor and advances the current commit without changing the branch.
+        /// </summary>
+        /// <param name="projectId">The loaded project identifier.</param>
+        /// <param name="commitId">The commit to apply.</param>
+        /// <param name="parents">The parent identifiers, empty for an initial commit.</param>
+        /// <param name="cancellationToken">The token that cancels retrieval.</param>
+        /// <returns>Whether the commit was applied, already represented or requires catch-up.</returns>
+        /// <exception cref="ArgumentNullException">The parent collection is null.</exception>
+        /// <exception cref="ArgumentException">An identifier is empty or the changes have invalid identities.</exception>
+        /// <exception cref="InvalidOperationException">The project is not loaded, the connection changes or a cursor repeats.</exception>
+        /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
+        /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
+        public async Task<CommitApplication> ApplyCommit(Guid projectId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken)
+        {
+            parents = parents ?? throw new ArgumentNullException(nameof(parents));
+
+            if (projectId == Guid.Empty)
+            {
+                throw new ArgumentException("A project identifier is required.", nameof(projectId));
+            }
+
+            if (commitId == Guid.Empty)
+            {
+                throw new ArgumentException("A commit identifier is required.", nameof(commitId));
+            }
+
+            if (parents.Contains(Guid.Empty))
+            {
+                throw new ArgumentException("A parent identifier cannot be empty.", nameof(parents));
+            }
+
+            var client = this.QueryOpenClient();
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (this.loadedCommit is not { } loaded || loaded.ProjectId != projectId)
+            {
+                throw new InvalidOperationException("The commit's project is not loaded.");
+            }
+
+            if (this.appliedCommits.Contains(commitId))
+            {
+                return CommitApplication.AlreadyApplied;
+            }
+
+            if (loaded.CommitId is { } head ? parents.Count != 1 || parents[0] != head : parents.Count != 0)
+            {
+                return CommitApplication.CatchUpRequired;
+            }
+
+            var readGeneration = this.generation;
+            var versions = await PageReader.ReadAllAsync((parameters, token) => client.GetChangesByProjectCommitAsync(projectId, commitId, parameters, token),
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+
+            if (this.generation != readGeneration || this.loadedCommit != loaded)
+            {
+                throw new InvalidOperationException("The loaded model changed while reading commit changes.");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            this.SynchronizeChanges(versions.Select(version => version.ToPim()));
+            this.loadedCommit = loaded with { CommitId = commitId };
+            this.appliedCommits.Add(commitId);
+            return CommitApplication.Applied;
+        }
+
+        /// <summary>
         /// Closes the connection to the server and drops the element model it read
         /// </summary>
         public void Close()
         {
             this.generation++;
-            this.loadedCommit = null;
+            this.SetLoadedCommit(null);
             this.Assembler.Synchronize([], this.Assembler.Cache.Keys.ToList());
             this.Client = null;
         }
@@ -206,8 +282,30 @@ namespace SySML2.NET.REST
 
             if (this.CurrentCommit == (projectId, commitId))
             {
-                this.loadedCommit = this.loadedCommit.Value with { BranchId = branchId };
+                if (this.loadedCommit.Value.BranchId != branchId)
+                {
+                    this.SetLoadedCommit((projectId, commitId, branchId));
+                }
+
                 return;
+            }
+
+            if (this.CurrentCommit is { } current && current.ProjectId == projectId)
+            {
+                var differences = await ReadDifferencesAsync(client, projectId, current.CommitId, commitId, cancellationToken).ConfigureAwait(false);
+
+                if (readGeneration != this.generation)
+                {
+                    return;
+                }
+
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (differences != null && this.TryApplyDifferences(differences))
+                {
+                    this.SetLoadedCommit((projectId, commitId, branchId));
+                    return;
+                }
             }
 
             var elements = await ReadElementsAsync(client, projectId, commitId, cancellationToken);
@@ -290,6 +388,31 @@ namespace SySML2.NET.REST
         }
 
         /// <summary>
+        /// Reads every difference before changing the model, returning null when a full load is needed.
+        /// </summary>
+        /// <param name="client">The client that started the load.</param>
+        /// <param name="projectId">The common project identifier.</param>
+        /// <param name="baseCommitId">The loaded commit identifier.</param>
+        /// <param name="compareCommitId">The target commit identifier.</param>
+        /// <param name="cancellationToken">The token that cancels retrieval.</param>
+        /// <returns>The complete diff, or null if the server cannot provide it.</returns>
+        private static async Task<IReadOnlyList<DataDifference>> ReadDifferencesAsync(IPsmApiClient client, Guid projectId, Guid baseCommitId, Guid compareCommitId,
+            CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await PageReader.ReadAllAsync((parameters, token) => client.DiffAsync(projectId, baseCommitId, compareCommitId, parameters, token),
+                    cancellationToken: cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is PsmApiException or HttpRequestException or JsonException or SerializationException
+                or InvalidOperationException or NotSupportedException or OperationCanceledException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return null;
+            }
+        }
+
+        /// <summary>
         /// Reads every page of the elements of a commit
         /// </summary>
         /// <param name="client">
@@ -336,8 +459,19 @@ namespace SySML2.NET.REST
             }
 
             var keptIdentifiers = elements.Select(element => element.Id).ToHashSet();
-            this.Assembler.Synchronize(elements, this.Assembler.Cache.Keys.Where(identifier => !keptIdentifiers.Contains(identifier)).ToList());
-            this.loadedCommit = commit;
+            var deleted = this.Assembler.Cache.Keys.Where(identifier => !keptIdentifiers.Contains(identifier)).ToList();
+
+            try
+            {
+                this.Assembler.Synchronize(elements, deleted);
+            }
+            catch
+            {
+                this.SetLoadedCommit(null);
+                throw;
+            }
+
+            this.SetLoadedCommit(commit);
         }
 
         /// <summary>
@@ -350,5 +484,63 @@ namespace SySML2.NET.REST
         /// Thrown when the session is closed
         /// </exception>
         private IPsmApiClient QueryOpenClient() => this.Client ?? throw new InvalidOperationException("The session is closed");
+
+        /// <summary>
+        /// Starts a new application sequence at the loaded revision or clears it when the graph is unavailable.
+        /// </summary>
+        /// <param name="commit">The project, head and optional branch, or null when no model is loaded.</param>
+        private void SetLoadedCommit((Guid ProjectId, Guid? CommitId, Guid? BranchId)? commit)
+        {
+            this.appliedCommits.Clear();
+
+            if (commit?.CommitId is { } head)
+            {
+                this.appliedCommits.Add(head);
+            }
+
+            this.loadedCommit = commit;
+        }
+
+        /// <summary>
+        /// Applies versions through the native assembler and invalidates the revision if assembly is interrupted.
+        /// </summary>
+        /// <param name="versions">The PIM changes to apply.</param>
+        private void SynchronizeChanges(IEnumerable<PimDataVersion> versions)
+        {
+            try
+            {
+                this.Assembler.Synchronize(versions);
+            }
+            catch (Exception exception) when (exception is not (ArgumentException { ParamName: "versions" } or NotSupportedException))
+            {
+                this.SetLoadedCommit(null);
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Applies comparison versions, using the base identity for a deletion with no comparison version.
+        /// </summary>
+        /// <param name="differences">The complete REST diff.</param>
+        /// <returns>False when the diff cannot describe a valid element update.</returns>
+        private bool TryApplyDifferences(IReadOnlyList<DataDifference> differences)
+        {
+            if (differences.Any(difference => difference.CompareData is { Payload: null }
+                || difference is { BaseData: not null, CompareData: not null } && difference.BaseData.Identity?.Id != difference.CompareData.Identity?.Id))
+            {
+                return false;
+            }
+
+            try
+            {
+                this.SynchronizeChanges(differences.Select(difference => difference.CompareData?.ToPim()
+                    ?? new PimDataVersion { Identity = difference.BaseData?.Identity?.ToPim() }));
+                return true;
+            }
+            catch (Exception exception) when (exception is ArgumentException { ParamName: "versions" } or NotSupportedException)
+            {
+                return false;
+            }
+        }
     }
 }
