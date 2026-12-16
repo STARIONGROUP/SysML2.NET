@@ -18,6 +18,7 @@ namespace SySML2.NET.REST.Tests
     using NUnit.Framework;
 
     using SysML2.NET.PSM;
+    using SysML2.NET.REST.Exceptions;
 
     [TestFixture]
     public class PageReaderTestFixture
@@ -70,12 +71,12 @@ namespace SySML2.NET.REST.Tests
                 return Task.FromResult(new PagedResult<int> { Next = cursor });
             }
 
-            await Assert.ThatAsync(() => PageReader.ReadAllAsync(ReadPage), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("already returned"));
+            await Assert.ThatAsync(() => PageReader.ReadAllAsync(ReadPage), Throws.TypeOf<RepeatedPageCursorException>().With.Message.Contains("already returned"));
             Assert.That(calls, Is.EqualTo(2));
 
             calls = 0;
             await Assert.ThatAsync(() => PageReader.ReadAllAsync(ReadPage, new QueryParameters { PageAfter = cursor }),
-                Throws.TypeOf<InvalidOperationException>().With.Message.Contains("already returned"));
+                Throws.TypeOf<RepeatedPageCursorException>().With.Message.Contains("already returned"));
             Assert.That(calls, Is.EqualTo(1));
         }
 

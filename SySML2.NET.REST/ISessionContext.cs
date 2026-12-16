@@ -15,6 +15,7 @@ namespace SySML2.NET.REST
     using System.Threading.Tasks;
 
     using SysML2.NET.Dal;
+    using SysML2.NET.REST.Exceptions;
 
     /// <summary>
     /// Definition of the <see cref="ISessionContext"/> that reads from the connection of a session and loads its element model, without opening or closing it
@@ -53,9 +54,10 @@ namespace SySML2.NET.REST
         /// <exception cref="ArgumentNullException">The parent collection is null.</exception>
         /// <exception cref="ArgumentException">An identifier is empty or the changes have invalid identities.</exception>
         /// <exception cref="InvalidOperationException">
-        /// The session is closed, the project is not loaded, a cursor repeats or assembly fails after validation.
+        /// The session is closed, the project is not loaded or assembly fails after validation.
         /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading changes, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
         /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
         Task<CommitApplication> ApplyCommit(Guid projectId, Guid branchId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken);
@@ -76,9 +78,10 @@ namespace SySML2.NET.REST
         /// An awaitable <see cref="Task"/>
         /// </returns>
         /// <exception cref="InvalidOperationException">
-        /// The session is closed, the server links a previously returned page of elements or diff assembly fails after validation.
+        /// The session is closed or diff assembly fails after validation.
         /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         Task LoadBranchHead(Guid projectId, Guid branchId, CancellationToken cancellationToken);
 
@@ -98,9 +101,10 @@ namespace SySML2.NET.REST
         /// An awaitable <see cref="Task"/>
         /// </returns>
         /// <exception cref="InvalidOperationException">
-        /// The session is closed, the server links a previously returned page of elements or diff assembly fails after validation.
+        /// The session is closed or diff assembly fails after validation.
         /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken);
     }

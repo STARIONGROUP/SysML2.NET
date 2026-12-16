@@ -226,7 +226,7 @@ namespace SySML2.NET.REST.Tests
 
             using (Assert.EnterMultipleScope())
             {
-                await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, LoopingCommitId, CancellationToken.None), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("already returned"));
+                await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, LoopingCommitId, CancellationToken.None), Throws.TypeOf<RepeatedPageCursorException>());
                 Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
             }
 
@@ -783,6 +783,18 @@ namespace SySML2.NET.REST.Tests
 
             VerifyFallbackWarning<PsmApiException>(logger);
             Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
+
+            var diffUri = $"{ElementsUri}{CommitId}/diff";
+            var next = new KeyValuePair<string, string>("Link", $"<{diffUri}?page[after]=again>; rel=\"next\"");
+            this.mockHttp.Expect(HttpMethod.Get, diffUri).WithQueryString("baseCommitId", OtherCommitId.ToString()).Respond(HttpStatusCode.OK, [next], JsonMediaType, "[]");
+            this.mockHttp.Expect(HttpMethod.Get, diffUri).WithQueryString("page[after]", "again").Respond(HttpStatusCode.OK, [next], JsonMediaType, "[]");
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, ReadPayload("roots.json"));
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            VerifyFallbackWarning<RepeatedPageCursorException>(logger);
+            Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+            Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
             this.mockHttp.VerifyNoOutstandingExpectation();
         }
 

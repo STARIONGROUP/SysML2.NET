@@ -15,6 +15,7 @@ namespace SySML2.NET.REST
     using System.Threading.Tasks;
 
     using SysML2.NET.PSM;
+    using SysML2.NET.REST.Exceptions;
 
     /// <summary>
     /// Reads paginated REST responses in cursor order.
@@ -30,7 +31,7 @@ namespace SySML2.NET.REST
         /// <param name="cancellationToken">The token that cancels traversal and requests.</param>
         /// <returns>The records in response order after every page succeeds.</returns>
         /// <exception cref="ArgumentNullException">The request delegate is null.</exception>
-        /// <exception cref="InvalidOperationException">A cursor repeats.</exception>
+        /// <exception cref="RepeatedPageCursorException">The server links to a cursor already used in this traversal.</exception>
         /// <exception cref="OperationCanceledException">The operation is cancelled.</exception>
         public static async Task<IReadOnlyList<T>> ReadAllAsync<T>(Func<QueryParameters, CancellationToken, Task<PagedResult<T>>> readPage,
             QueryParameters queryParameters = null, CancellationToken cancellationToken = default)
@@ -61,7 +62,7 @@ namespace SySML2.NET.REST
 
                 if (!readCursors.Add(next.Token))
                 {
-                    throw new InvalidOperationException("The server linked a page that it already returned.");
+                    throw new RepeatedPageCursorException("The server linked a page that it already returned.");
                 }
 
                 parameters = new QueryParameters { PageSize = pageSize, PageAfter = next };
