@@ -144,6 +144,11 @@ namespace SysML2.NET.Extensions.Tests.Core.POCO
                 Assert.That(engine.OwnedRelationship, Is.EqualTo([engineTyping]));
             }
 
+            var originalName = vehicle.name;
+            var originalQualifiedName = vehicle.qualifiedName;
+            var originalOwningNamespace = vehicle.owningNamespace;
+            var originalPackageMembers = package.ownedMember.ToList();
+
             var deepClone = vehicle.Clone(true);
             var clonedEngineDefinition = deepClone.OwnedRelationship[0].OwnedRelatedElement[0];
             var clonedEngine = deepClone.OwnedRelationship[1].OwnedRelatedElement[0];
@@ -165,17 +170,25 @@ namespace SysML2.NET.Extensions.Tests.Core.POCO
                 Assert.That(clonedFrontWheelTyping.TypedFeature, Is.SameAs(clonedFrontWheel));
                 Assert.That(engineTyping.Type, Is.SameAs(engineDefinition));
                 Assert.That(engineTyping.TypedFeature, Is.SameAs(engine));
-                Assert.That(deepClone.owningNamespace, Is.SameAs(package));
-                Assert.That(package.ownedMember, Is.EquivalentTo([vehicle, wheel]));
+                Assert.That(vehicle.name, Is.EqualTo(originalName));
+                Assert.That(vehicle.qualifiedName, Is.EqualTo(originalQualifiedName));
+                Assert.That(vehicle.owningNamespace, Is.SameAs(originalOwningNamespace));
+                Assert.That(package.ownedMember, Is.EqualTo(originalPackageMembers));
+                Assert.That(deepClone.name, Is.EqualTo(vehicle.name));
+                Assert.That(deepClone.owningNamespace, Is.SameAs(vehicle.owningNamespace));
+                Assert.That(deepClone.qualifiedName, Is.Null);
+                Assert.That(clonedEngine.qualifiedName, Is.Null);
             }
 
             deepClone.DeclaredName = "Car";
 
             using (Assert.EnterMultipleScope())
             {
+                Assert.That(vehicle.name, Is.EqualTo(originalName));
+                Assert.That(vehicle.qualifiedName, Is.EqualTo(originalQualifiedName));
+                Assert.That(vehicle.owningNamespace, Is.SameAs(originalOwningNamespace));
+                Assert.That(package.ownedMember, Is.EqualTo(originalPackageMembers));
                 Assert.That(deepClone.name, Is.EqualTo("Car"));
-                Assert.That(vehicle.name, Is.EqualTo("Vehicle"));
-                Assert.That(vehicle.qualifiedName, Is.EqualTo("Vehicle"));
                 Assert.That(deepClone.qualifiedName, Is.Null);
             }
         }
