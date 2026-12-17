@@ -141,9 +141,10 @@ namespace SySML2.NET.REST
         /// <exception cref="ArgumentNullException">The parent collection is null.</exception>
         /// <exception cref="ArgumentException">An identifier is empty or the changes have invalid identities.</exception>
         /// <exception cref="InvalidOperationException">
-        /// The session is closed, the project is not loaded, a cursor repeats or assembly fails after validation.
+        /// The session is closed, the project is not loaded or assembly fails after validation.
         /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading changes, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
         /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
         public async Task<CommitApplication> ApplyCommit(Guid projectId, Guid branchId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken)
@@ -236,9 +237,10 @@ namespace SySML2.NET.REST
         /// An awaitable <see cref="Task"/>
         /// </returns>
         /// <exception cref="InvalidOperationException">
-        /// The session is closed, the server links a previously returned page of elements or diff assembly fails after validation.
+        /// The session is closed or diff assembly fails after validation.
         /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         public async Task LoadBranchHead(Guid projectId, Guid branchId, CancellationToken cancellationToken)
         {
@@ -275,9 +277,10 @@ namespace SySML2.NET.REST
         /// An awaitable <see cref="Task"/>
         /// </returns>
         /// <exception cref="InvalidOperationException">
-        /// The session is closed, the server links a previously returned page of elements or diff assembly fails after validation.
+        /// The session is closed or diff assembly fails after validation.
         /// In the last case, the session invalidates the loaded revision and <see cref="CurrentCommit"/> is <c>null</c>.
         /// </exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
         public async Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken)
         {
@@ -436,8 +439,8 @@ namespace SySML2.NET.REST
         /// <returns>
         /// The elements of the commit
         /// </returns>
-        /// <exception cref="InvalidOperationException">
-        /// Thrown when the server links a page whose cursor it already returned
+        /// <exception cref="RepeatedPageCursorException">
+        /// Thrown when the server repeats a cursor while reading elements
         /// </exception>
         private static async Task<IReadOnlyList<IElement>> ReadElementsAsync(IPsmApiClient client, Guid projectId, Guid commitId, CancellationToken cancellationToken)
         {
