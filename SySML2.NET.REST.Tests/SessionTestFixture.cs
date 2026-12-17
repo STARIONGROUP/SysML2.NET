@@ -783,18 +783,35 @@ namespace SySML2.NET.REST.Tests
 
             VerifyFallbackWarning<PsmApiException>(logger);
             Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
 
-            var diffUri = $"{ElementsUri}{CommitId}/diff";
+        [Test]
+        public async Task LoadCommit_WithRepeatedDiffCursor_ReloadsAllElements()
+        {
+            var logger = this.UseSessionLogger();
+            await this.OpenLoadedBranchAsync();
+            using var roots = JsonDocument.Parse(ReadPayload("roots.json"));
+            var functionElement = roots.RootElement[1].GetRawText();
+            var diffUri = $"{ElementsUri}{OtherCommitId}/diff";
             var next = new KeyValuePair<string, string>("Link", $"<{diffUri}?page[after]=again>; rel=\"next\"");
-            this.mockHttp.Expect(HttpMethod.Get, diffUri).WithQueryString("baseCommitId", OtherCommitId.ToString()).Respond(HttpStatusCode.OK, [next], JsonMediaType, "[]");
-            this.mockHttp.Expect(HttpMethod.Get, diffUri).WithQueryString("page[after]", "again").Respond(HttpStatusCode.OK, [next], JsonMediaType, "[]");
-            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, ReadPayload("roots.json"));
+            this.mockHttp.Expect(HttpMethod.Get, diffUri).WithExactQueryString($"baseCommitId={CommitId}")
+                .Respond(HttpStatusCode.OK, [next], JsonMediaType, "[]");
+            this.mockHttp.Expect(HttpMethod.Get, diffUri).WithQueryString("baseCommitId", CommitId.ToString()).WithQueryString("page[after]", "again")
+                .Respond(HttpStatusCode.OK, [next], JsonMediaType, "[]");
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements")
+                .Respond(JsonMediaType, $"[{Element(RootNamespaceId, "reloaded")},{functionElement}]");
 
-            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
+                Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
+                Assert.That(this.assembler.Cache[RootNamespaceId].Value.DeclaredName, Is.EqualTo("reloaded"));
+            }
 
             VerifyFallbackWarning<RepeatedPageCursorException>(logger);
-            Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
-            Assert.That(this.assembler.Cache.Keys, Is.EquivalentTo(RootIds));
             this.mockHttp.VerifyNoOutstandingExpectation();
         }
 
