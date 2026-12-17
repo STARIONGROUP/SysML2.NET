@@ -3,7 +3,7 @@
   <PropertyGroup>
       <TargetFrameworks>netstandard2.1;net10.0</TargetFrameworks>
       <LangVersion>14.0</LangVersion>
-      <Version>0.31.0</Version>
+      <Version>0.32.0</Version>
       <Description>A .NET implementation of the OMG SysML v2 REST/HTTP PSM Client</Description>
       <PackageId>SysML2.NET.REST</PackageId>
       <Company>Starion Group S.A.</Company>
@@ -14,9 +14,9 @@
       <Authors>Sam Gerené</Authors>
       <RequireLicenseAcceptance>true</RequireLicenseAcceptance>
       <PackageReleaseNotes>
-          [Add] ISessionContext.ApplyCommit applies a direct successor on the loaded branch and returns a CommitApplication result for duplicates, gaps and stale reads (#447)
-          [Update] Breaking change: custom ISessionContext and ISession implementations must implement ApplyCommit(projectId, branchId, commitId, parents, cancellationToken) (#447)
-          [Update] LoadBranchHead and LoadCommit use paged diffs within a project and fall back to a full load when the diff is unavailable or invalid (#447)
+          [Update] Breaking change: PsmApiClient and Session.Open no longer accept PsmApiClientOptions. Use PsmRequestOptions per request to configure derived properties (#474)
+          [Update] IPsmApiClient methods take requestOptions before cancellationToken. Update implementations and positional calls, then recompile (#474)
+          [Add] PageReader throws RepeatedPageCursorException when a page cursor repeats. Existing InvalidOperationException handlers still catch it (#517)
       </PackageReleaseNotes>
       <GenerateDocumentationFile>true</GenerateDocumentationFile>
       <GenerateSBOM>true</GenerateSBOM>
