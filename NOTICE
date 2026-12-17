@@ -1,2 +1,11 @@
 SysML2.NET
 Copyright 2022-2025 Starion Group S.A.
+
+This product includes the file SySML2.NET.REST.Conformance.Tests/Servers/Flexo/cluster.trig, taken from
+Flexo MMS SysML v2 Microservice (https://github.com/Open-MBEE/flexo-mms-sysmlv2), commit 6fbd8c42,
+licensed under the Apache License, Version 2.0.
+
+This product includes files of the Apollo 11 SysML v2 Model (https://github.com/airbus/apollo-11-sysml-v2),
+release 1.0.0, commit ab921aeb, Copyright (c) 2026 AIRBUS and its affiliates, in the folder
+SySML2.NET.REST.Conformance.Tests/Scenarios/Data/Apollo11. They are licensed under the Mozilla Public License,
+Version 2.0, and not under the Apache License, Version 2.0. See LICENSE.md and README.md in that folder.
