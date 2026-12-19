@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+      <TargetFramework>net10.0</TargetFramework>
+      <LangVersion>14.0</LangVersion>
+      <Company>Starion Group S.A.</Company>
+      <Authors>Sam Gerene</Authors>
+      <Description>Conformance test suite that verifies SySML2.NET.REST against the Systems Modeling API</Description>
+      <Copyright>Copyright © Starion Group S.A.</Copyright>
+      <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+      <RepositoryUrl>https://github.com/STARIONGROUP/SysML2.NET.git</RepositoryUrl>
+      <RepositoryType>Git</RepositoryType>
+      <ImplicitUsings>false</ImplicitUsings>
+      <Nullable>disable</Nullable>
+      <IsPackable>false</IsPackable>
+      <SatelliteResourceLanguages>en-US</SatelliteResourceLanguages>
+      <NoWarn>$(NoWarn);CTJ001</NoWarn>
+  </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Corvus.Text.Json.Validator" />
+        <PackageReference Include="Microsoft.NET.Test.Sdk" />
+        <PackageReference Include="NUnit" />
+        <PackageReference Include="NUnit.Console" />
+        <PackageReference Include="NUnit3TestAdapter" />
+        <PackageReference Include="RichardSzalay.MockHttp" />
+        <PackageReference Include="Testcontainers" />
+
+        <PackageReference Include="coverlet.collector" />
+        <PackageReference Include="coverlet.msbuild" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <None Include="..\Resources\ptc-25-02-30.json" Link="Resources\ptc-25-02-30.json" CopyToOutputDirectory="PreserveNewest" />
+      <None Update="Scenarios\Data\Apollo11\*" CopyToOutputDirectory="PreserveNewest" />
+      <None Update="Scenarios\Data\seed.sysml" CopyToOutputDirectory="PreserveNewest" />
+      <None Update="Servers\Flexo\cluster.trig" CopyToOutputDirectory="PreserveNewest" />
+      <EmbeddedResource Include="Contract\**\*.cs;Reporting\**\*.cs;Scenarios\**\*.cs" LogicalName="%(Identity)" />
+    </ItemGroup>
+
+    <ItemGroup>
+      <ProjectReference Include="..\SySML2.NET.REST\SySML2.NET.REST.csproj" />
+    </ItemGroup>
+
+</Project>
