@@ -60,6 +60,7 @@ namespace SySML2.NET.REST
         /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading changes, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
         /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
+        /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is applied; its references into used projects stay unresolved.</exception>
         Task<CommitApplication> ApplyCommit(Guid projectId, Guid branchId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken);
 
         /// <summary>
@@ -83,6 +84,7 @@ namespace SySML2.NET.REST
         /// </exception>
         /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
+        /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is loaded; its references into used projects stay unresolved.</exception>
         Task LoadBranchHead(Guid projectId, Guid branchId, CancellationToken cancellationToken);
 
         /// <summary>
@@ -106,6 +108,19 @@ namespace SySML2.NET.REST
         /// </exception>
         /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
+        /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is loaded; its references into used projects stay unresolved.</exception>
         Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Resolves the direct references of used elements on request, reading only the missing targets; the targets read stay shallow
+        /// </summary>
+        /// <param name="elementIds">The identifiers of the used elements whose own references are resolved, each taken from the first used commit of the loaded commit that stores it</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The used POCOs whose references were applied; identifiers not stored are skipped</returns>
+        /// <exception cref="ArgumentNullException">The identifier sequence is null.</exception>
+        /// <exception cref="InvalidOperationException">The session is closed or holds no commit.</exception>
+        /// <exception cref="PsmApiException">A request fails other than as an unsupported operation.</exception>
+        /// <exception cref="OperationCanceledException">Resolution is cancelled.</exception>
+        Task<IReadOnlyList<SysML2.NET.Core.POCO.Root.Elements.IElement>> ResolveAsync(IEnumerable<Guid> elementIds, CancellationToken cancellationToken);
     }
 }

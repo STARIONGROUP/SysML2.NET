@@ -12,6 +12,7 @@ namespace SySML2.NET.REST
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Net;
     using System.Net.Http;
     using System.Runtime.Serialization;
     using System.Text.Json;
@@ -25,6 +26,7 @@ namespace SySML2.NET.REST
     using SysML2.NET.Dal;
     using SysML2.NET.PSM;
     using SysML2.NET.PSM.DTO;
+    using SysML2.NET.PSM.Enumerations;
     using SysML2.NET.REST.Exceptions;
     using SysML2.NET.Serializer.Json;
 
@@ -38,6 +40,14 @@ namespace SySML2.NET.REST
     /// </remarks>
     public class Session : ISession
     {
+        /// <summary>
+        /// The status codes that identify an unsupported operation, the only failures answered by a fallback request
+        /// </summary>
+        /// <remarks>
+        /// A 400 is excluded: it cannot be told apart from a malformed query, which a fallback would hide.
+        /// </remarks>
+        private static readonly HashSet<HttpStatusCode> UnsupportedQueryStatusCodes = [HttpStatusCode.MethodNotAllowed, HttpStatusCode.NotImplemented];
+
         /// <summary>
         /// The <see cref="IHttpClientFactory"/> that creates a new <see cref="HttpClient"/> for each opened connection
         /// </summary>
@@ -67,6 +77,31 @@ namespace SySML2.NET.REST
         /// Identifiers applied since the last explicit model navigation.
         /// </summary>
         private readonly HashSet<Guid> appliedCommits = [];
+
+        /// <summary>
+        /// The project usages read per commit on the open connection; a commit is immutable (Systems Modeling API and Services §7.1.2), so they are read once
+        /// </summary>
+        private readonly Dictionary<Guid, IReadOnlyList<ProjectUsage>> usagesByCommit = [];
+
+        /// <summary>
+        /// The project of each used commit known on the open connection, which every request for its elements or usages needs
+        /// </summary>
+        private readonly Dictionary<Guid, Guid> usedProjects = [];
+
+        /// <summary>
+        /// The commits searched after each used commit when its elements are explicitly resolved, as found by walking its usages
+        /// </summary>
+        private readonly Dictionary<Guid, IReadOnlyList<Guid>> usedSearchOrders = [];
+
+        /// <summary>
+        /// The owner of the pins on the used elements the loaded commit references, or <c>null</c> when none are pinned
+        /// </summary>
+        private Guid? pinOwner;
+
+        /// <summary>
+        /// Whether the resolution of the loaded commit's used elements ran to completion, so that only an interrupted one is resumed by a same-commit reload
+        /// </summary>
+        private bool usedElementsResolved;
 
         /// <summary>
         /// The project, commit and optional branch loaded in the <see cref="Assembler"/>, or <c>null</c> when no model is loaded.
@@ -147,6 +182,7 @@ namespace SySML2.NET.REST
         /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading changes, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
         /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
+        /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is applied; its references into used projects stay unresolved.</exception>
         public async Task<CommitApplication> ApplyCommit(Guid projectId, Guid branchId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken)
         {
             parents = parents ?? throw new ArgumentNullException(nameof(parents));
@@ -186,6 +222,11 @@ namespace SySML2.NET.REST
 
             if (this.appliedCommits.Contains(commitId))
             {
+                if (loaded.CommitId == commitId && !this.usedElementsResolved)
+                {
+                    await this.ResolveUsedElementsAsync(client, projectId, commitId, this.generation, cancellationToken);
+                }
+
                 return CommitApplication.AlreadyApplied;
             }
 
@@ -204,9 +245,10 @@ namespace SySML2.NET.REST
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            this.SynchronizeChanges(versions.Select(version => version.ToPim()));
+            this.SynchronizeChanges(versions.Select(version => version.ToPim()).Where(version => version.Payload is not ProjectUsage));
             this.loadedCommit = loaded with { CommitId = commitId };
             this.appliedCommits.Add(commitId);
+            await this.ResolveUsedElementsAsync(client, projectId, commitId, readGeneration, cancellationToken);
             return CommitApplication.Applied;
         }
 
@@ -218,6 +260,11 @@ namespace SySML2.NET.REST
             this.generation++;
             this.SetLoadedCommit(null);
             this.Assembler.Synchronize([], this.Assembler.Cache.Keys.ToList());
+            this.Assembler.ClearUsedElements();
+            this.pinOwner = null;
+            this.usagesByCommit.Clear();
+            this.usedProjects.Clear();
+            this.usedSearchOrders.Clear();
             this.Client = null;
         }
 
@@ -242,6 +289,7 @@ namespace SySML2.NET.REST
         /// </exception>
         /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
+        /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is loaded; its references into used projects stay unresolved.</exception>
         public async Task LoadBranchHead(Guid projectId, Guid branchId, CancellationToken cancellationToken)
         {
             var client = this.QueryOpenClient();
@@ -258,6 +306,7 @@ namespace SySML2.NET.REST
             else
             {
                 this.Load((projectId, null, branchId), [], readGeneration);
+                await this.ResolveUsedElementsAsync(client, projectId, null, readGeneration, cancellationToken);
             }
         }
 
@@ -282,6 +331,7 @@ namespace SySML2.NET.REST
         /// </exception>
         /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
+        /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is loaded; its references into used projects stay unresolved.</exception>
         public async Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken)
         {
             await this.LoadCommitAsync(this.QueryOpenClient(), projectId, commitId, null, this.generation, cancellationToken);
@@ -313,6 +363,15 @@ namespace SySML2.NET.REST
                     this.SetLoadedCommit((projectId, commitId, branchId));
                 }
 
+                if (this.usedElementsResolved)
+                {
+                    this.PinReferencedUsedElements();
+                }
+                else
+                {
+                    await this.ResolveUsedElementsAsync(client, projectId, commitId, readGeneration, cancellationToken);
+                }
+
                 return;
             }
 
@@ -330,6 +389,7 @@ namespace SySML2.NET.REST
                 if (differences != null && this.TryApplyDifferences(differences))
                 {
                     this.SetLoadedCommit((projectId, commitId, branchId));
+                    await this.ResolveUsedElementsAsync(client, projectId, commitId, readGeneration, cancellationToken);
                     return;
                 }
             }
@@ -338,6 +398,7 @@ namespace SySML2.NET.REST
 
             cancellationToken.ThrowIfCancellationRequested();
             this.Load((projectId, commitId, branchId), elements, readGeneration);
+            await this.ResolveUsedElementsAsync(client, projectId, commitId, readGeneration, cancellationToken);
         }
 
         /// <summary>
@@ -391,6 +452,52 @@ namespace SySML2.NET.REST
         }
 
         /// <summary>
+        /// Resolves the direct references of used elements on request, reading only the missing targets; the targets read stay shallow
+        /// </summary>
+        /// <param name="elementIds">The identifiers of the used elements whose own references are resolved, each taken from the first used commit of the loaded commit that stores it</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The used POCOs whose references were applied; identifiers not stored are skipped</returns>
+        /// <exception cref="ArgumentNullException">The identifier sequence is null.</exception>
+        /// <exception cref="InvalidOperationException">The session is closed or holds no commit.</exception>
+        /// <exception cref="PsmApiException">A request fails other than as an unsupported operation.</exception>
+        /// <exception cref="OperationCanceledException">Resolution is cancelled.</exception>
+        public async Task<IReadOnlyList<SysML2.NET.Core.POCO.Root.Elements.IElement>> ResolveAsync(IEnumerable<Guid> elementIds, CancellationToken cancellationToken)
+        {
+            elementIds = elementIds ?? throw new ArgumentNullException(nameof(elementIds));
+
+            var client = this.QueryOpenClient();
+
+            if (this.CurrentCommit == null)
+            {
+                throw new InvalidOperationException("The session holds no commit");
+            }
+
+            var readGeneration = this.generation;
+            var resolved = new List<SysML2.NET.Core.POCO.Root.Elements.IElement>();
+
+            var requested = elementIds.Distinct()
+                .Select(elementId => (UsedCommitId: this.Assembler.UsedCommitIds.FirstOrDefault(usedCommitId => this.Assembler.UsedElements.TryGetElement(usedCommitId, elementId, out _)), ElementId: elementId))
+                .Where(key => key.UsedCommitId != Guid.Empty)
+                .GroupBy(key => key.UsedCommitId, key => key.ElementId)
+                .ToList();
+
+            foreach (var group in requested)
+            {
+                var elements = await this.ResolveUsedCommitAsync(client, group.Key, [.. group], readGeneration, cancellationToken);
+
+                if (elements == null)
+                {
+                    return [];
+                }
+
+                resolved.AddRange(elements);
+            }
+
+            this.PinReferencedUsedElements();
+            return resolved;
+        }
+
+        /// <summary>
         /// Reads every difference before changing the model, returning null when a full load is needed.
         /// </summary>
         /// <param name="client">The client that started the load.</param>
@@ -422,6 +529,18 @@ namespace SySML2.NET.REST
         }
 
         /// <summary>
+        /// Creates a query whose single primitive constraint compares <paramref name="property"/> with <paramref name="values"/>
+        /// </summary>
+        /// <param name="property">The compared property</param>
+        /// <param name="constraintOperator">The comparison operator</param>
+        /// <param name="values">The compared values</param>
+        /// <returns>The query</returns>
+        private static QueryRequest CreateQuery(string property, PrimitiveConstraintRequestOperator constraintOperator, List<ConstraintValue> values)
+        {
+            return new QueryRequest { Where = new PrimitiveConstraintRequest { Property = property, Operator = constraintOperator, Value = values } };
+        }
+
+        /// <summary>
         /// Reads every page of the elements of a commit
         /// </summary>
         /// <param name="client">
@@ -444,7 +563,7 @@ namespace SySML2.NET.REST
         /// </exception>
         private static async Task<IReadOnlyList<IElement>> ReadElementsAsync(IPsmApiClient client, Guid projectId, Guid commitId, CancellationToken cancellationToken)
         {
-            return await PageReader.ReadAllAsync((parameters, token) => client.GetElementsByProjectCommitAsync(projectId, commitId, queryParameters: parameters, cancellationToken: token),
+            return await PageReader.ReadAllAsync((parameters, token) => client.GetElementsByProjectCommitAsync(projectId, commitId, excludeUsed: true, queryParameters: parameters, cancellationToken: token),
                 cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 
@@ -484,6 +603,56 @@ namespace SySML2.NET.REST
         }
 
         /// <summary>
+        /// Pins the used elements the loaded commit references under a new owner, then releases the pins of the previous owner
+        /// </summary>
+        private void PinReferencedUsedElements()
+        {
+            var owner = Guid.NewGuid();
+
+            this.Assembler.PinReferencedUsedElements(owner);
+
+            if (this.pinOwner is { } previousOwner)
+            {
+                this.Assembler.ReleaseUsedElements(previousOwner);
+            }
+
+            this.pinOwner = owner;
+        }
+
+        /// <summary>
+        /// Reads, one element at a time, the project usages that originate the <paramref name="elementIds"/> at a commit whose server declines the usage query
+        /// </summary>
+        /// <param name="client">The connection that started the load</param>
+        /// <param name="projectId">The project of the commit</param>
+        /// <param name="commitId">The commit</param>
+        /// <param name="elementIds">The identifiers of the missing elements</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The project usages found</returns>
+        private async Task<IReadOnlyList<ProjectUsage>> ProbeUsagesAsync(IPsmApiClient client, Guid projectId, Guid commitId, IEnumerable<Guid> elementIds, CancellationToken cancellationToken)
+        {
+            var usages = new List<ProjectUsage>();
+
+            foreach (var elementId in elementIds)
+            {
+                try
+                {
+                    usages.Add(await client.GetProjectUsageByProjectCommitElementAsync(projectId, commitId, elementId, cancellationToken: cancellationToken));
+                }
+                catch (PsmApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+                {
+                    this.logger.LogDebug(exception, "No project usage originates the element {ElementId} at commit {CommitId}", elementId, commitId);
+                }
+                catch (PsmApiException exception) when (UnsupportedQueryStatusCodes.Contains(exception.StatusCode))
+                {
+                    this.logger.LogWarning(exception, "The server declines project usage lookups at commit {CommitId}; the elements it uses stay unresolved.", commitId);
+                    break;
+                }
+            }
+
+            return usages;
+        }
+
+        /// <summary>
         /// Queries the <see cref="IPsmApiClient"/> of the open connection
         /// </summary>
         /// <returns>
@@ -495,11 +664,282 @@ namespace SySML2.NET.REST
         private IPsmApiClient QueryOpenClient() => this.Client ?? throw new InvalidOperationException("The session is closed");
 
         /// <summary>
+        /// Queries the identifiers of the elements the loaded commit references but neither it nor its registered used commits hold
+        /// </summary>
+        /// <returns>The identifiers of the missing elements</returns>
+        private HashSet<Guid> QueryMissingElements() => this.Assembler.QueryUnresolvedReferences().Select(reference => reference.TargetId).ToHashSet();
+
+        /// <summary>
+        /// Reads the project usages of a commit with one query, or by probing the usage of each given element when the server does not support the query
+        /// </summary>
+        /// <param name="client">The connection that started the load</param>
+        /// <param name="projectId">The project of the commit</param>
+        /// <param name="commitId">The commit</param>
+        /// <param name="probedElements">The identifiers of the missing and referenced used elements, probed when the server does not support the query</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The project usages of the commit</returns>
+        private async Task<IReadOnlyList<ProjectUsage>> ReadUsagesAsync(IPsmApiClient client, Guid projectId, Guid commitId, IReadOnlyCollection<Guid> probedElements, CancellationToken cancellationToken)
+        {
+            if (this.usagesByCommit.TryGetValue(commitId, out var usages))
+            {
+                return usages;
+            }
+
+            var query = CreateQuery("@type", PrimitiveConstraintRequestOperator.equalto, ["ProjectUsage"]);
+
+            try
+            {
+                var data = await PageReader.ReadAllAsync((parameters, token) => client.GetQueryResultsByProjectIdQueryPostAsync(projectId, query, commitId, parameters, cancellationToken: token),
+                    cancellationToken: cancellationToken);
+
+                usages = [.. data.OfType<ProjectUsage>()];
+                this.usagesByCommit[commitId] = usages;
+                return usages;
+            }
+            catch (PsmApiException exception) when (UnsupportedQueryStatusCodes.Contains(exception.StatusCode))
+            {
+                this.logger.LogWarning(exception, "The server does not support the project usage query at commit {CommitId}; probing the usage of each element.", commitId);
+                return await this.ProbeUsagesAsync(client, projectId, commitId, probedElements, cancellationToken);
+            }
+        }
+
+        /// <summary>
+        /// Reads the <paramref name="missing"/> elements a used commit holds with one query, or one at a time when the server does not support the query
+        /// </summary>
+        /// <param name="client">The connection that started the load</param>
+        /// <param name="usedProjectId">The project of the used commit</param>
+        /// <param name="usedCommitId">The used commit</param>
+        /// <param name="missing">The identifiers of the missing elements</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The missing elements the used commit holds</returns>
+        private async Task<IReadOnlyList<IElement>> ReadUsedElementsAsync(IPsmApiClient client, Guid usedProjectId, Guid usedCommitId, IReadOnlyCollection<Guid> missing, CancellationToken cancellationToken)
+        {
+            var query = CreateQuery("@id", PrimitiveConstraintRequestOperator.@in, [.. missing.Select(identifier => ConstraintValue.From(identifier.ToString()))]);
+
+            try
+            {
+                var data = await PageReader.ReadAllAsync((parameters, token) => client.GetQueryResultsByProjectIdQueryPostAsync(usedProjectId, query, usedCommitId, parameters, cancellationToken: token),
+                    cancellationToken: cancellationToken);
+
+                return [.. data.OfType<IElement>().Where(element => missing.Contains(element.Id))];
+            }
+            catch (PsmApiException exception) when (UnsupportedQueryStatusCodes.Contains(exception.StatusCode))
+            {
+                this.logger.LogWarning(exception, "The server does not support the element query at commit {CommitId}; reading each missing element.", usedCommitId);
+            }
+
+            var elements = new List<IElement>();
+
+            foreach (var identifier in missing)
+            {
+                try
+                {
+                    elements.Add(await client.GetElementByProjectCommitIdAsync(usedProjectId, usedCommitId, identifier, excludeUsed: true, cancellationToken: cancellationToken));
+                }
+                catch (PsmApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+                {
+                    this.logger.LogDebug(exception, "The element {ElementId} is not in commit {CommitId}", identifier, usedCommitId);
+                }
+            }
+
+            return elements;
+        }
+
+        /// <summary>
+        /// Records the project of a used commit, so that its elements and usages can be requested
+        /// </summary>
+        /// <param name="usedProjectId">The project of the used commit</param>
+        /// <param name="usedCommitId">The used commit</param>
+        /// <remarks>
+        /// Every way a used commit enters the session, through a project usage, a browse handle or a whole-project load, records it here.
+        /// </remarks>
+        private void RegisterUsedCommit(Guid usedProjectId, Guid usedCommitId)
+        {
+            this.usedProjects[usedCommitId] = usedProjectId;
+        }
+
+        /// <summary>
+        /// Resolves missing references level by level through the project usages of a commit: each level of used commits is registered, then queried once per commit
+        /// for the missing elements, and the next level is read only while elements are still missing
+        /// </summary>
+        /// <param name="client">The connection that started the operation</param>
+        /// <param name="commit">The project and commit whose usages are walked</param>
+        /// <param name="registerUsedCommits">Registers the used commits found so far, in search order, as the place the references resolve</param>
+        /// <param name="queryMissingElements">Queries the identifiers still missing</param>
+        /// <param name="queryProbedElements">Queries the identifiers whose usage is probed when a server does not support the usage query</param>
+        /// <param name="readGeneration">The connection generation at the start of the operation</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns><c>false</c> when the session was closed meanwhile</returns>
+        private async Task<bool> ResolveLevelsAsync(IPsmApiClient client, (Guid ProjectId, Guid CommitId) commit, Action<IReadOnlyList<Guid>> registerUsedCommits, Func<HashSet<Guid>> queryMissingElements,
+            Func<IReadOnlyCollection<Guid>> queryProbedElements, int readGeneration, CancellationToken cancellationToken)
+        {
+            var usedCommits = new List<Guid>();
+            var visitedCommits = new HashSet<Guid> { commit.CommitId };
+            var missing = queryMissingElements();
+
+            if (this.CurrentCommit is { } loaded)
+            {
+                visitedCommits.Add(loaded.CommitId);
+            }
+
+            IReadOnlyList<(Guid ProjectId, Guid CommitId)> usingCommits = [commit];
+
+            while (usingCommits.Count > 0)
+            {
+                var level = new List<ProjectUsage>();
+                var probedElements = queryProbedElements();
+
+                foreach (var (usingProjectId, usingCommitId) in usingCommits)
+                {
+                    var usages = await this.ReadUsagesAsync(client, usingProjectId, usingCommitId, probedElements, cancellationToken);
+
+                    if (readGeneration != this.generation)
+                    {
+                        return false;
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    level.AddRange(usages.Where(usage => usage.UsedCommit != Guid.Empty && visitedCommits.Add(usage.UsedCommit)));
+                }
+
+                foreach (var usage in level)
+                {
+                    this.RegisterUsedCommit(usage.UsedProject, usage.UsedCommit);
+                }
+
+                usedCommits.AddRange(level.Select(usage => usage.UsedCommit));
+                registerUsedCommits(usedCommits);
+                missing = queryMissingElements();
+
+                foreach (var usage in level.TakeWhile(_ => missing.Count > 0))
+                {
+                    var elements = await this.ReadUsedElementsAsync(client, usage.UsedProject, usage.UsedCommit, missing, cancellationToken);
+
+                    if (readGeneration != this.generation)
+                    {
+                        return false;
+                    }
+
+                    cancellationToken.ThrowIfCancellationRequested();
+                    this.Assembler.SynchronizeUsed(usage.UsedCommit, elements);
+                    missing.ExceptWith(elements.Select(element => element.Id));
+                }
+
+                usingCommits = missing.Count == 0 ? [] : [.. level.Select(usage => (usage.UsedProject, usage.UsedCommit))];
+            }
+
+            if (missing.Count > 0 && this.logger.IsEnabled(LogLevel.Information))
+            {
+                this.logger.LogInformation("{MissingCount} referenced elements are found neither in commit {CommitId} nor in the commits it uses", missing.Count, commit.CommitId);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Resolves the direct references of the <paramref name="elementIds"/> of one used commit: the missing targets are read from that commit first, then level by level from the commits it uses
+        /// </summary>
+        /// <param name="client">The connection that started the operation</param>
+        /// <param name="usedCommitId">The used commit holding the elements</param>
+        /// <param name="elementIds">The identifiers of the used elements to resolve</param>
+        /// <param name="readGeneration">The connection generation at the start of the operation</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The used POCOs whose references were applied, or <c>null</c> when the session was closed meanwhile</returns>
+        private async Task<IReadOnlyList<SysML2.NET.Core.POCO.Root.Elements.IElement>> ResolveUsedCommitAsync(IPsmApiClient client, Guid usedCommitId, IReadOnlyList<Guid> elementIds, int readGeneration,
+            CancellationToken cancellationToken)
+        {
+            var resolved = this.Assembler.ResolveUsedReferences(usedCommitId, elementIds, this.usedSearchOrders.TryGetValue(usedCommitId, out var searchOrder) ? searchOrder : []);
+
+            HashSet<Guid> QueryMissingTargets() => this.Assembler.QueryUnresolvedUsedReferences()
+                .Where(reference => resolved.Any(element => ReferenceEquals(element, reference.Referencing)))
+                .Select(reference => reference.TargetId)
+                .ToHashSet();
+
+            var missing = QueryMissingTargets();
+
+            if (missing.Count == 0)
+            {
+                return resolved;
+            }
+
+            if (!this.usedProjects.TryGetValue(usedCommitId, out var usedProjectId))
+            {
+                this.logger.LogWarning("The project of commit {CommitId} is unknown; the references of its elements stay unresolved.", usedCommitId);
+                return resolved;
+            }
+
+            var ownElements = await this.ReadUsedElementsAsync(client, usedProjectId, usedCommitId, missing, cancellationToken);
+
+            if (readGeneration != this.generation)
+            {
+                return null;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            this.Assembler.SynchronizeUsed(usedCommitId, ownElements);
+
+            if (QueryMissingTargets().Count == 0)
+            {
+                return resolved;
+            }
+
+            void RegisterSearchOrder(IReadOnlyList<Guid> usedCommits)
+            {
+                this.usedSearchOrders[usedCommitId] = [.. usedCommits];
+                this.Assembler.ResolveUsedReferences(usedCommitId, elementIds, usedCommits);
+            }
+
+            var isCompleted = await this.ResolveLevelsAsync(client, (usedProjectId, usedCommitId), RegisterSearchOrder, QueryMissingTargets, QueryMissingTargets, readGeneration, cancellationToken);
+
+            return isCompleted ? resolved : null;
+        }
+
+        /// <summary>
+        /// Resolves the loaded commit's references into its used commits, then pins every used element referenced and marks the resolution as completed
+        /// </summary>
+        /// <param name="client">The connection that started the load</param>
+        /// <param name="projectId">The project of the loaded commit</param>
+        /// <param name="commitId">The loaded commit, or <c>null</c> for a branch without a head</param>
+        /// <param name="readGeneration">The connection generation at the start of the load</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The completion of the resolution</returns>
+        /// <exception cref="PsmApiException">A request fails other than as an unsupported operation; the loaded commit's own model is kept and a same-commit reload resumes the resolution.</exception>
+        /// <exception cref="OperationCanceledException">Resolution is cancelled; the loaded commit's own model is kept and a same-commit reload resumes the resolution.</exception>
+        private async Task ResolveUsedElementsAsync(IPsmApiClient client, Guid projectId, Guid? commitId, int readGeneration, CancellationToken cancellationToken)
+        {
+            if (readGeneration != this.generation)
+            {
+                return;
+            }
+
+            this.usedElementsResolved = false;
+
+            if (commitId is not { } loadedCommitId)
+            {
+                this.Assembler.SetUsedCommits([]);
+            }
+            else if ((this.Assembler.QueryUnresolvedReferences().Count > 0 || this.Assembler.UsedCommitIds.Count > 0)
+                     && !await this.ResolveLevelsAsync(client, (projectId, loadedCommitId), usedCommits => this.Assembler.SetUsedCommits(usedCommits), this.QueryMissingElements,
+                         () => this.QueryMissingElements().Union(this.Assembler.QueryReferencedUsedElements().Select(element => element.ElementId)).ToList(), readGeneration, cancellationToken))
+            {
+                return;
+            }
+
+            this.PinReferencedUsedElements();
+            this.usedElementsResolved = true;
+        }
+
+        /// <summary>
         /// Starts a new application sequence at the loaded revision or clears it when the graph is unavailable.
         /// </summary>
         /// <param name="commit">The project, head and optional branch, or null when no model is loaded.</param>
         private void SetLoadedCommit((Guid ProjectId, Guid? CommitId, Guid? BranchId)? commit)
         {
+            if (commit is not { CommitId: { } loadedCommitId } || this.CurrentCommit != (commit.Value.ProjectId, loadedCommitId))
+            {
+                this.usedElementsResolved = false;
+            }
+
             this.appliedCommits.Clear();
 
             if (commit?.CommitId is { } head)
@@ -534,6 +974,8 @@ namespace SySML2.NET.REST
         /// <returns>False when the diff cannot describe a valid element update.</returns>
         private bool TryApplyDifferences(IReadOnlyList<DataDifference> differences)
         {
+            differences = [.. differences.Where(difference => difference.CompareData?.Payload is not ProjectUsage && difference.BaseData?.Payload is not ProjectUsage)];
+
             if (differences.Any(difference => difference.CompareData is { Payload: null }
                 || difference is { BaseData: not null, CompareData: not null } && difference.BaseData.Identity?.Id != difference.CompareData.Identity?.Id))
             {

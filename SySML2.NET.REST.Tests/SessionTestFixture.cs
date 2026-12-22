@@ -57,7 +57,29 @@ namespace SySML2.NET.REST.Tests
 
         private static readonly string ElementsUri = $"http://localhost/api/projects/{ProjectId}/commits/";
 
+        private static readonly Guid LibraryProjectId = Guid.Parse("3b6f2c1e-8a4d-4f7b-9e2c-5d1a0b9c8e7f");
+
+        private static readonly Guid LibraryCommitId = Guid.Parse("4c7a3d2f-9b5e-4a8c-8f3d-6e2b1c0d9f8a");
+
+        private static readonly Guid KernelProjectId = Guid.Parse("5d8b4e3a-ac6f-4b9d-9a4e-7f3c2d1e0a9b");
+
+        private static readonly Guid KernelCommitId = Guid.Parse("6e9c5f4b-bd7a-4cae-8b5f-8a4d3e2f1bac");
+
+        private static readonly Guid MassValueId = Guid.Parse("7fad6a5c-ce8b-4dbf-9c6a-9b5e4f3a2cbd");
+
+        private static readonly Guid LengthValueId = Guid.Parse("80be7b6d-df9c-4ec0-8d7b-ac6f5a4b3dce");
+
+        private static readonly Guid KernelBaseId = Guid.Parse("91cf8c7e-e0ad-4fd1-9e8c-bd7a6b5c4edf");
+
+        private static readonly Guid FirstDependencyId = Guid.Parse("a2d09d8f-f1be-40e2-8f9d-ce8b7c6d5fe0");
+
+        private static readonly Guid SecondDependencyId = Guid.Parse("b3e1ae90-02cf-41f3-90ae-df9c8d7e60f1");
+
+        private static readonly Guid UsedDependencyId = Guid.Parse("c4f2bfa1-13d0-4204-a1bf-e0ad9e8f7102");
+
         private MockHttpMessageHandler mockHttp;
+
+        private MockedRequest unexpectedQuery;
 
         private Mock<IHttpClientFactory> httpClientFactory;
 
@@ -69,6 +91,7 @@ namespace SySML2.NET.REST.Tests
         public void SetUp()
         {
             this.mockHttp = new MockHttpMessageHandler();
+            this.unexpectedQuery = this.mockHttp.When(HttpMethod.Post, "http://localhost/api/projects/*/query-results").Respond(JsonMediaType, "[]");
             this.httpClientFactory = new Mock<IHttpClientFactory>();
             this.httpClientFactory.Setup(factory => factory.CreateClient(nameof(Session))).Returns(() => this.mockHttp.ToHttpClient());
 
@@ -190,9 +213,10 @@ namespace SySML2.NET.REST.Tests
             this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(JsonMediaType, "[]");
             await this.session.Open(new Uri("http://localhost/api/"), CancellationToken.None);
 
-            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").WithExactQueryString(string.Empty)
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").WithExactQueryString("excludeUsed=true")
                 .Respond(HttpStatusCode.OK, [new KeyValuePair<string, string>("Link", $"<{ElementsUri}{CommitId}/elements?page[after]=second>; rel=\"next\"")], JsonMediaType, $"[{namespaceElement}]");
-            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").WithExactQueryString("page[after]=second").Respond(JsonMediaType, $"[{functionElement}]");
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").WithExactQueryString("excludeUsed=true&page[after]=second").Respond(JsonMediaType, $"[{functionElement}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).Respond(JsonMediaType, "[]");
 
             await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
 
@@ -258,6 +282,7 @@ namespace SySML2.NET.REST.Tests
 
             this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{BranchId}").Respond(JsonMediaType, ReadPayload("branch.json"));
             this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, ReadPayload("roots.json"));
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).Respond(JsonMediaType, "[]");
             this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{BranchId}").Respond(JsonMediaType, ReadPayload("branch.json"));
 
             await this.session.LoadBranchHead(ProjectId, BranchId, CancellationToken.None);
@@ -842,9 +867,9 @@ namespace SySML2.NET.REST.Tests
         [Test]
         public async Task ApplyCommit_AndDiffNavigation_ResumeOnTheCallersScheduler()
         {
-            var assembler = this.UseMockAssembler();
+            var useMockAssembler = this.UseMockAssembler();
             var observed = new List<TaskScheduler>();
-            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
+            useMockAssembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
                 .Callback<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>(versions =>
                 {
                     observed.Add(TaskScheduler.Current);
@@ -874,9 +899,9 @@ namespace SySML2.NET.REST.Tests
         [Test]
         public async Task ApplyCommit_WithAssemblerRejection_PreservesTheRevisionRegardlessOfParameterName()
         {
-            var assembler = this.UseMockAssembler();
-            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
-                .Throws(new ArgumentException("Invalid change", "batch"));
+            var mockAssembler = this.UseMockAssembler();
+            mockAssembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
+                .Throws(CreateRejection([]));
             await this.OpenLoadedBranchAsync();
             this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/changes").Respond(JsonMediaType, $"[{Version(FunctionId, "null")}]");
 
@@ -895,8 +920,8 @@ namespace SySML2.NET.REST.Tests
         [Test]
         public async Task ApplyCommit_WithInterruptedAssembly_InvalidatesTheCachedRevision()
         {
-            var assembler = this.UseMockAssembler();
-            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
+            var mockAssembler = this.UseMockAssembler();
+            mockAssembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>()))
                 .Callback<IEnumerable<SysML2.NET.PIM.DTO.DataVersion>>(versions =>
                 {
                     this.assembler.Synchronize(versions);
@@ -921,9 +946,462 @@ namespace SySML2.NET.REST.Tests
             this.mockHttp.VerifyNoOutstandingExpectation();
         }
 
+        [Test]
+        public async Task LoadCommit_WithReferencesIntoAUsedProject_FetchesOncePerCommitAndPinsWhatIsReferenced()
+        {
+            await this.OpenAsync();
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").WithQueryString("excludeUsed", "true")
+                .Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId, LengthValueId, UsedDependencyId)},{Dependency(SecondDependencyId, MassValueId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).WithPartialContent(LengthValueId.ToString())
+                .Respond(JsonMediaType, $"[{Element(MassValueId, "MassValue")},{Element(LengthValueId, "LengthValue")},{Dependency(UsedDependencyId, MassValueId)}]");
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            var firstDependency = (SysML2.NET.Core.POCO.Root.Dependencies.Dependency)this.assembler.Cache[FirstDependencyId].Value;
+            var secondDependency = (SysML2.NET.Core.POCO.Root.Dependencies.Dependency)this.assembler.Cache[SecondDependencyId].Value;
+            this.assembler.UsedElements.TryGetElement(LibraryCommitId, MassValueId, out var massValue);
+            this.assembler.UsedElements.TryGetElement(LibraryCommitId, LengthValueId, out var lengthValue);
+            this.assembler.UsedElements.TryGetElement(LibraryCommitId, UsedDependencyId, out var usedDependency);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstDependency.Supplier, Is.EqualTo([massValue, lengthValue, usedDependency]));
+                Assert.That(secondDependency.Supplier, Is.EqualTo([massValue]));
+                Assert.That(((SysML2.NET.Core.POCO.Root.Dependencies.Dependency)usedDependency).Supplier, Has.Count.EqualTo(0));
+                Assert.That(this.assembler.QueryUnresolvedReferences(), Has.Count.EqualTo(0));
+                Assert.That(this.assembler.QueryUnresolvedUsedReferences(), Has.Count.EqualTo(0));
+                Assert.That(this.assembler.Cache.ContainsKey(MassValueId), Is.False);
+                Assert.That(this.assembler.UsedElements.IsPinned(LibraryCommitId, MassValueId), Is.True);
+                Assert.That(this.assembler.UsedElements.IsPinned(LibraryCommitId, LengthValueId), Is.True);
+                Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            Assert.That(this.assembler.UsedElements.QueryUnpinned(), Has.Count.EqualTo(0));
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(HttpStatusCode.NotImplemented);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, OtherCommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)}]");
+
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstDependency.Supplier, Is.EqualTo([massValue]));
+                Assert.That(this.assembler.UsedElements.IsPinned(LibraryCommitId, MassValueId), Is.True);
+                Assert.That(this.assembler.UsedElements.QueryUnpinned(), Is.EquivalentTo([(LibraryCommitId, LengthValueId), (LibraryCommitId, UsedDependencyId)]));
+                Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+
+            this.session.Close();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.assembler.UsedElements.Count, Is.EqualTo(0));
+                Assert.That(this.assembler.UsedCommitIds, Has.Count.EqualTo(0));
+            }
+        }
+
+        [Test]
+        public async Task LoadCommit_WithTransitiveCyclicAndDuplicateUsages_ReadsOnlyTheLevelsStillNeeded()
+        {
+            await this.OpenAsync();
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId, KernelBaseId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).WithPartialContent("ProjectUsage")
+                .Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)},{Usage(LibraryProjectId, LibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(KernelBaseId.ToString()).Respond(JsonMediaType, $"[{Element(MassValueId, "MassValue")}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent("ProjectUsage")
+                .Respond(JsonMediaType, $"[{Usage(KernelProjectId, KernelCommitId)},{Usage(ProjectId, CommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(KernelProjectId, KernelCommitId)).WithPartialContent(KernelBaseId.ToString()).Respond(JsonMediaType, $"[{Element(KernelBaseId, "Base")}]");
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            var dependency = (SysML2.NET.Core.POCO.Root.Dependencies.Dependency)this.assembler.Cache[FirstDependencyId].Value;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.assembler.UsedCommitIds, Is.EqualTo([LibraryCommitId, KernelCommitId]));
+                Assert.That(dependency.Supplier, Has.Count.EqualTo(2));
+                Assert.That(dependency.Supplier[0].DeclaredName, Is.EqualTo("MassValue"));
+                Assert.That(dependency.Supplier[1].DeclaredName, Is.EqualTo("Base"));
+                Assert.That(this.assembler.QueryUnresolvedReferences(), Has.Count.EqualTo(0));
+                Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithChangedProjectUsage_RebindsTheUnchangedReferencingElement()
+        {
+            var newerLibraryCommitId = Guid.NewGuid();
+
+            await this.OpenAsync();
+
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{BranchId}").Respond(JsonMediaType, ReadPayload("branch.json"));
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(JsonMediaType, $"[{Element(MassValueId, "older")}]");
+
+            await this.session.LoadBranchHead(ProjectId, BranchId, CancellationToken.None);
+
+            var dependency = (SysML2.NET.Core.POCO.Root.Dependencies.Dependency)this.assembler.Cache[FirstDependencyId].Value;
+
+            Assert.That(dependency.Supplier[0].DeclaredName, Is.EqualTo("older"));
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/changes").Respond(JsonMediaType, $"[{Version(Guid.NewGuid(), Usage(LibraryProjectId, newerLibraryCommitId))}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, OtherCommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, newerLibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, newerLibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(JsonMediaType, $"[{Element(MassValueId, "newer")}]");
+
+            var application = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(application, Is.EqualTo(CommitApplication.Applied));
+                Assert.That(this.assembler.Cache[FirstDependencyId].Value, Is.SameAs(dependency));
+                Assert.That(dependency.Supplier, Has.Count.EqualTo(1));
+                Assert.That(dependency.Supplier[0].DeclaredName, Is.EqualTo("newer"));
+                Assert.That(this.assembler.UsedCommitIds, Is.EqualTo([newerLibraryCommitId]));
+                Assert.That(this.assembler.UsedElements.IsPinned(newerLibraryCommitId, MassValueId), Is.True);
+                Assert.That(this.assembler.UsedElements.IsPinned(LibraryCommitId, MassValueId), Is.False);
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithUnsupportedQueries_FallsBackToSingleRequests()
+        {
+            this.mockHttp.Dispose();
+            this.mockHttp = new MockHttpMessageHandler(BackendDefinitionBehavior.Always);
+
+            await this.OpenAsync();
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId, LengthValueId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).Respond(HttpStatusCode.MethodNotAllowed);
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).Respond(HttpStatusCode.NotImplemented);
+
+            MockedRequest[] singleRequests =
+            [
+                this.mockHttp.When(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements/{MassValueId}/projectUsage").Respond(JsonMediaType, Usage(LibraryProjectId, LibraryCommitId)),
+                this.mockHttp.When(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements/{LengthValueId}/projectUsage").Respond(HttpStatusCode.NotFound),
+                this.mockHttp.When(HttpMethod.Get, $"http://localhost/api/projects/{LibraryProjectId}/commits/{LibraryCommitId}/elements/{MassValueId}").WithQueryString("excludeUsed", "true")
+                    .Respond(JsonMediaType, Element(MassValueId, "MassValue")),
+                this.mockHttp.When(HttpMethod.Get, $"http://localhost/api/projects/{LibraryProjectId}/commits/{LibraryCommitId}/elements/{LengthValueId}").WithQueryString("excludeUsed", "true")
+                    .Respond(JsonMediaType, Element(LengthValueId, "LengthValue"))
+            ];
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            var dependency = (SysML2.NET.Core.POCO.Root.Dependencies.Dependency)this.assembler.Cache[FirstDependencyId].Value;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(dependency.Supplier[0].DeclaredName, Is.EqualTo("MassValue"));
+                Assert.That(dependency.Supplier[1].DeclaredName, Is.EqualTo("LengthValue"));
+                Assert.That(this.assembler.QueryUnresolvedReferences(), Has.Count.EqualTo(0));
+                Assert.That(Array.ConvertAll(singleRequests, this.mockHttp.GetMatchCount), Is.EqualTo([1, 1, 1, 1]));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithFailedResolution_PropagatesItWithoutFallbackAndKeepsTheLoadedModel()
+        {
+            await this.OpenAsync();
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).Respond(HttpStatusCode.Unauthorized);
+
+            using (Assert.EnterMultipleScope())
+            {
+                await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None),
+                    Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.Unauthorized));
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+                Assert.That(this.assembler.Cache.ContainsKey(FirstDependencyId), Is.True);
+            }
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(HttpStatusCode.NotImplemented);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, OtherCommitId)).Respond(HttpStatusCode.TooManyRequests);
+
+            await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None),
+                Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.TooManyRequests));
+
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, OtherCommitId)).Respond(HttpStatusCode.BadRequest);
+
+            await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None),
+                Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.BadRequest));
+
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, OtherCommitId)).Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(HttpStatusCode.BadRequest);
+
+            using (Assert.EnterMultipleScope())
+            {
+                await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None),
+                    Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.BadRequest));
+                Assert.That(this.assembler.UsedElements.Count, Is.EqualTo(0));
+                Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadCommit_WithInterruptedResolution_ResumesOnSameCommitReloadWithoutRetryingMissingElements()
+        {
+            var danglingId = Guid.NewGuid();
+
+            await this.OpenAsync();
+
+            using var cancellation = new CancellationTokenSource();
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId, danglingId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(_ =>
+            {
+                cancellation.Cancel();
+                return JsonResponse("[]");
+            });
+
+            using (Assert.EnterMultipleScope())
+            {
+                await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, CommitId, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, CommitId)));
+            }
+
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(HttpStatusCode.ServiceUnavailable);
+
+            await Assert.ThatAsync(() => this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None),
+                Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.ServiceUnavailable));
+
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(JsonMediaType, $"[{Element(MassValueId, "MassValue")}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, "[]");
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            var dependency = (SysML2.NET.Core.POCO.Root.Dependencies.Dependency)this.assembler.Cache[FirstDependencyId].Value;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(dependency.Supplier[0].DeclaredName, Is.EqualTo("MassValue"));
+                Assert.That(this.assembler.QueryUnresolvedReferences(), Is.EqualTo([new UnresolvedReference(dependency, "supplier", danglingId)]));
+                Assert.That(this.assembler.UsedElements.IsPinned(LibraryCommitId, MassValueId), Is.True);
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.assembler.QueryUnresolvedReferences(), Has.Count.EqualTo(1));
+                Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+            }
+        }
+
+        [Test]
+        public async Task ApplyCommit_WithInterruptedResolution_ResumesItWhenAppliedAgain()
+        {
+            await this.OpenAsync();
+
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{BranchId}").Respond(JsonMediaType, ReadPayload("branch.json"));
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, "[]");
+
+            await this.session.LoadBranchHead(ProjectId, BranchId, CancellationToken.None);
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/changes").Respond(JsonMediaType, $"[{Version(FirstDependencyId, Dependency(FirstDependencyId, MassValueId))}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, OtherCommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(HttpStatusCode.BadGateway);
+
+            await Assert.ThatAsync(() => this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None),
+                Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.BadGateway));
+
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(JsonMediaType, $"[{Element(MassValueId, "MassValue")}]");
+
+            var application = await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None);
+            var dependency = (SysML2.NET.Core.POCO.Root.Dependencies.Dependency)this.assembler.Cache[FirstDependencyId].Value;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(application, Is.EqualTo(CommitApplication.AlreadyApplied));
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
+                Assert.That(dependency.Supplier[0].DeclaredName, Is.EqualTo("MassValue"));
+                Assert.That(this.assembler.QueryUnresolvedReferences(), Has.Count.EqualTo(0));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+
+            Assert.That(await this.session.ApplyCommit(ProjectId, BranchId, OtherCommitId, [CommitId], CancellationToken.None), Is.EqualTo(CommitApplication.AlreadyApplied));
+            Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+        }
+
+        [Test]
+        public async Task LoadCommit_WithProjectUsageChangeInTheDiff_RebindsWithoutAFullLoad()
+        {
+            var newerLibraryCommitId = Guid.NewGuid();
+            var usageId = Guid.NewGuid();
+
+            await this.OpenAsync();
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(JsonMediaType, $"[{Element(MassValueId, "older")}]");
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            var dependency = (SysML2.NET.Core.POCO.Root.Dependencies.Dependency)this.assembler.Cache[FirstDependencyId].Value;
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").WithQueryString("baseCommitId", CommitId.ToString())
+                .Respond(JsonMediaType, $"[{Difference(Version(usageId, Usage(LibraryProjectId, LibraryCommitId)), Version(usageId, Usage(LibraryProjectId, newerLibraryCommitId)))}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, OtherCommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, newerLibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, newerLibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(JsonMediaType, $"[{Element(MassValueId, "newer")}]");
+
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentCommit, Is.EqualTo((ProjectId, OtherCommitId)));
+                Assert.That(this.assembler.Cache[FirstDependencyId].Value, Is.SameAs(dependency));
+                Assert.That(dependency.Supplier[0].DeclaredName, Is.EqualTo("newer"));
+                Assert.That(this.assembler.UsedCommitIds, Is.EqualTo([newerLibraryCommitId]));
+                Assert.That(this.assembler.UsedElements.IsPinned(LibraryCommitId, MassValueId), Is.False);
+                Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task LoadBranchHead_WithEmptyBranchAfterUsedElements_ReleasesThemAndResetsTheUsedCommits()
+        {
+            await this.OpenAsync();
+
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{BranchId}").Respond(JsonMediaType, ReadPayload("branch.json"));
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, MassValueId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).Respond(JsonMediaType, $"[{Element(MassValueId, "MassValue")}]");
+
+            await this.session.LoadBranchHead(ProjectId, BranchId, CancellationToken.None);
+
+            Assert.That(this.assembler.UsedElements.IsPinned(LibraryCommitId, MassValueId), Is.True);
+
+            this.mockHttp.Expect(HttpMethod.Get, $"http://localhost/api/projects/{ProjectId}/branches/{EmptyBranchId}")
+                .Respond(JsonMediaType, $"{{\"@id\":\"{EmptyBranchId}\",\"@type\":\"Branch\",\"created\":\"2023-03-13T17:53:50.188295-04:00\",\"head\":null,\"name\":\"empty\",\"owningProject\":{{\"@id\":\"{ProjectId}\"}},\"referencedCommit\":null}}");
+
+            await this.session.LoadBranchHead(ProjectId, EmptyBranchId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.session.CurrentBranch, Is.EqualTo((ProjectId, EmptyBranchId)));
+                Assert.That(this.assembler.Cache, Is.Empty);
+                Assert.That(this.assembler.UsedCommitIds, Has.Count.EqualTo(0));
+                Assert.That(this.assembler.UsedElements.QueryUnpinned(), Is.EqualTo([(LibraryCommitId, MassValueId)]));
+                Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        [Test]
+        public async Task VerifyResolveAsync()
+        {
+            await Assert.ThatAsync(() => this.session.ResolveAsync(null, CancellationToken.None), Throws.TypeOf<ArgumentNullException>());
+            await Assert.ThatAsync(() => this.session.ResolveAsync([UsedDependencyId], CancellationToken.None), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("closed"));
+
+            await this.OpenAsync();
+
+            await Assert.ThatAsync(() => this.session.ResolveAsync([UsedDependencyId], CancellationToken.None), Throws.TypeOf<InvalidOperationException>().With.Message.Contains("no commit"));
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{CommitId}/elements").Respond(JsonMediaType, $"[{Dependency(FirstDependencyId, UsedDependencyId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, CommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, $"[{Usage(LibraryProjectId, LibraryCommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(UsedDependencyId.ToString())
+                .Respond(JsonMediaType, $"[{Dependency(UsedDependencyId, MassValueId, KernelBaseId)}]");
+
+            await this.session.LoadCommit(ProjectId, CommitId, CancellationToken.None);
+
+            this.assembler.UsedElements.TryGetElement(LibraryCommitId, UsedDependencyId, out var usedElement);
+            var usedDependency = (SysML2.NET.Core.POCO.Root.Dependencies.Dependency)usedElement;
+
+            Assert.That(usedDependency.Supplier, Has.Count.EqualTo(0));
+
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).WithPartialContent(KernelBaseId.ToString())
+                .Respond(HttpStatusCode.BadRequest);
+
+            await Assert.ThatAsync(() => this.session.ResolveAsync([UsedDependencyId], CancellationToken.None),
+                Throws.TypeOf<PsmApiException>().With.Property(nameof(PsmApiException.StatusCode)).EqualTo(HttpStatusCode.BadRequest));
+
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent(MassValueId.ToString()).WithPartialContent(KernelBaseId.ToString())
+                .Respond(JsonMediaType, $"[{Dependency(MassValueId, LengthValueId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(LibraryProjectId, LibraryCommitId)).WithPartialContent("ProjectUsage")
+                .Respond(JsonMediaType, $"[{Usage(KernelProjectId, KernelCommitId)},{Usage(ProjectId, CommitId)}]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(KernelProjectId, KernelCommitId)).WithPartialContent(KernelBaseId.ToString()).Respond(JsonMediaType, $"[{Element(KernelBaseId, "Base")}]");
+
+            var resolved = await this.session.ResolveAsync([UsedDependencyId, UsedDependencyId, Guid.NewGuid()], CancellationToken.None);
+
+            this.assembler.UsedElements.TryGetElement(LibraryCommitId, MassValueId, out var massValue);
+            this.assembler.UsedElements.TryGetElement(KernelCommitId, KernelBaseId, out var kernelBase);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(resolved, Is.EqualTo([usedDependency]));
+                Assert.That(usedDependency.Supplier, Is.EqualTo([massValue, kernelBase]));
+                Assert.That(((SysML2.NET.Core.POCO.Root.Dependencies.Dependency)massValue).Supplier, Has.Count.EqualTo(0));
+                Assert.That(this.assembler.QueryUnresolvedUsedReferences(), Has.Count.EqualTo(0));
+                Assert.That(this.assembler.UsedCommitIds, Is.EqualTo([LibraryCommitId]));
+                Assert.That(this.assembler.UsedElements.IsPinned(LibraryCommitId, UsedDependencyId), Is.True);
+                Assert.That(this.assembler.UsedElements.IsPinned(LibraryCommitId, MassValueId), Is.True);
+                Assert.That(this.assembler.UsedElements.IsPinned(KernelCommitId, KernelBaseId), Is.True);
+                Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+
+            Assert.That(await this.session.ResolveAsync([UsedDependencyId], CancellationToken.None), Is.EqualTo([usedDependency]));
+
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/diff").Respond(HttpStatusCode.NotImplemented);
+            this.mockHttp.Expect(HttpMethod.Get, $"{ElementsUri}{OtherCommitId}/elements").Respond(JsonMediaType, "[]");
+            this.mockHttp.Expect(HttpMethod.Post, UsagesUri(ProjectId, OtherCommitId)).WithPartialContent("ProjectUsage").Respond(JsonMediaType, "[]");
+
+            await this.session.LoadCommit(ProjectId, OtherCommitId, CancellationToken.None);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(usedDependency.Supplier, Is.EqualTo([massValue, kernelBase]));
+                Assert.That(this.assembler.UsedElements.QueryUnpinned(), Is.EquivalentTo([(LibraryCommitId, UsedDependencyId), (LibraryCommitId, MassValueId), (KernelCommitId, KernelBaseId)]));
+                Assert.That(this.mockHttp.GetMatchCount(this.unexpectedQuery), Is.EqualTo(0));
+            }
+
+            this.mockHttp.VerifyNoOutstandingExpectation();
+        }
+
+        private static string Dependency(Guid id, params Guid[] suppliers) =>
+            $$$"""{"@type":"Dependency","@id":"{{{id}}}","elementId":"{{{id}}}","supplier":[{{{string.Join(",", Array.ConvertAll(suppliers, supplier => $$"""{"@id":"{{supplier}}"}"""))}}}]}""";
+
+        private static string Usage(Guid projectId, Guid commitId) =>
+            $$$"""{"@type":"ProjectUsage","@id":"{{{Guid.NewGuid()}}}","usedCommit":{"@id":"{{{commitId}}}"},"usedProject":{"@id":"{{{projectId}}}"}}""";
+
+        private async Task OpenAsync()
+        {
+            this.mockHttp.Expect(HttpMethod.Get, "http://localhost/api/projects").Respond(JsonMediaType, "[]");
+            await this.session.Open(new Uri("http://localhost/api/"), CancellationToken.None);
+        }
+
+        private static string UsagesUri(Guid projectId, Guid commitId) => $"http://localhost/api/projects/{projectId}/query-results?commitId={commitId}";
+
         private static string Difference(string before, string after) => $$$"""{"@type":"DataDifference","baseData":{{{before}}},"compareData":{{{after}}}}""";
 
         private static string Element(Guid id, string name) => $$$"""{"@type":"Namespace","@id":"{{{id}}}","elementId":"{{{id}}}","declaredName":"{{{name}}}"}""";
+
+        private static ArgumentException CreateRejection(IReadOnlyList<Guid> batch) => new($"Invalid change of {batch.Count} elements", nameof(batch));
 
         private static string Version(Guid id, string payload) =>
             $$$"""{"@type":"DataVersion","@id":"{{{Guid.NewGuid()}}}","identity":{"@type":"DataIdentity","@id":"{{{id}}}"},"payload":{{{payload}}}}""";
@@ -936,12 +1414,22 @@ namespace SySML2.NET.REST.Tests
 
         private Mock<IAssembler> UseMockAssembler()
         {
-            var assembler = new Mock<IAssembler>(MockBehavior.Strict);
-            assembler.SetupGet(target => target.Cache).Returns(this.assembler.Cache);
-            assembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>>(), It.IsAny<IEnumerable<Guid>>()))
+            var useMockAssembler = new Mock<IAssembler>(MockBehavior.Strict);
+            useMockAssembler.SetupGet(target => target.Cache).Returns(this.assembler.Cache);
+            useMockAssembler.Setup(target => target.Synchronize(It.IsAny<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>>(), It.IsAny<IEnumerable<Guid>>()))
                 .Callback<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>, IEnumerable<Guid>>(this.assembler.Synchronize);
-            this.session = new Session(this.httpClientFactory.Object, new DeSerializer(), new Serializer(), assembler.Object);
-            return assembler;
+            useMockAssembler.Setup(target => target.QueryUnresolvedReferences()).Returns(this.assembler.QueryUnresolvedReferences);
+            useMockAssembler.SetupGet(target => target.UsedCommitIds).Returns(() => this.assembler.UsedCommitIds);
+            useMockAssembler.Setup(target => target.QueryReferencedUsedElements()).Returns(this.assembler.QueryReferencedUsedElements);
+            useMockAssembler.SetupGet(target => target.UsedElements).Returns(this.assembler.UsedElements);
+            useMockAssembler.Setup(target => target.ClearUsedElements()).Callback(this.assembler.ClearUsedElements);
+            useMockAssembler.Setup(target => target.PinReferencedUsedElements(It.IsAny<Guid>())).Callback<Guid>(this.assembler.PinReferencedUsedElements);
+            useMockAssembler.Setup(target => target.ReleaseUsedElements(It.IsAny<Guid>())).Returns<Guid>(this.assembler.ReleaseUsedElements);
+            useMockAssembler.Setup(target => target.SetUsedCommits(It.IsAny<IEnumerable<Guid>>())).Returns<IEnumerable<Guid>>(this.assembler.SetUsedCommits);
+            useMockAssembler.Setup(target => target.SynchronizeUsed(It.IsAny<Guid>(), It.IsAny<IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>>()))
+                .Returns<Guid, IEnumerable<SysML2.NET.Core.DTO.Root.Elements.IElement>>(this.assembler.SynchronizeUsed);
+            this.session = new Session(this.httpClientFactory.Object, new DeSerializer(), new Serializer(), useMockAssembler.Object);
+            return useMockAssembler;
         }
 
         private Mock<ILogger> UseSessionLogger()

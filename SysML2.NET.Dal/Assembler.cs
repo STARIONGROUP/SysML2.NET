@@ -25,9 +25,44 @@ namespace SysML2.NET.Dal
     public class Assembler : IAssembler
     {
         /// <summary>
+        /// The empty cache searched when resolving the references of used elements, which never point into a loaded commit
+        /// </summary>
+        private static readonly ConcurrentDictionary<Guid, Lazy<Core.POCO.Root.Elements.IElement>> NoLoadedElements = new();
+
+        /// <summary>
         /// The <see cref="ILogger"/> used to log
         /// </summary>
         private readonly ILogger<Assembler> logger;
+
+        /// <summary>
+        /// The loaded commit's elements with at least one unresolved reference, keyed by element identifier
+        /// </summary>
+        private readonly Dictionary<Guid, PendingElement> pendingElements = [];
+
+        /// <summary>
+        /// The explicitly resolved used elements with at least one unresolved reference, keyed by used commit and element identifier
+        /// </summary>
+        private readonly Dictionary<(Guid UsedCommitId, Guid ElementId), PendingElement> pendingUsedElements = [];
+
+        /// <summary>
+        /// The used elements each explicitly resolved used element references, keyed by used commit and element identifier
+        /// </summary>
+        private readonly Dictionary<(Guid UsedCommitId, Guid ElementId), IReadOnlyCollection<(Guid UsedCommitId, Guid ElementId)>> usedElementTargets = [];
+
+        /// <summary>
+        /// The DTO of every stored used element, from which its references are applied once explicitly requested
+        /// </summary>
+        private readonly Dictionary<(Guid UsedCommitId, Guid ElementId), Core.DTO.Root.Elements.IElement> usedElementDtos = [];
+
+        /// <summary>
+        /// The store of the elements of used commits, mutated only by this assembler
+        /// </summary>
+        private readonly UsedElementStore usedElementStore = new();
+
+        /// <summary>
+        /// The loaded commit's elements with at least one reference resolved in a used commit, with their DTO and the used elements they reference, keyed by element identifier
+        /// </summary>
+        private readonly Dictionary<Guid, (Core.DTO.Root.Elements.IElement Dto, IReadOnlyCollection<(Guid UsedCommitId, Guid ElementId)> UsedElements)> usedLinkedElements = [];
 
         /// <summary>
         /// Initializes a new instance of the <see cref="Assembler"/> class.
@@ -43,6 +78,212 @@ namespace SysML2.NET.Dal
         /// Gets the Cache that contains all the <see cref="Core.POCO.Root.Elements.IElement"/>s
         /// </summary>
         public ConcurrentDictionary<Guid, Lazy<Core.POCO.Root.Elements.IElement>> Cache { get; private set; }
+
+        /// <summary>
+        /// Gets the used commits the loaded commit's references resolve against, in search order
+        /// </summary>
+        public IReadOnlyList<Guid> UsedCommitIds { get; private set; } = [];
+
+        /// <summary>
+        /// Gets a read-only view of the store of the elements of used commits
+        /// </summary>
+        /// <remarks>
+        /// The view cannot add, remove or pin elements, but the POCOs it returns stay mutable and are shared by every load that references them.
+        /// </remarks>
+        public IReadOnlyUsedElementStore UsedElements => this.usedElementStore;
+
+        /// <summary>
+        /// Empties the store of used elements and resets the used commits, leaving every reference into them unresolved
+        /// </summary>
+        public void ClearUsedElements()
+        {
+            this.usedElementStore.Clear();
+            this.usedElementDtos.Clear();
+            this.usedElementTargets.Clear();
+            this.pendingUsedElements.Clear();
+            this.UsedCommitIds = [];
+            this.RebindDependents();
+        }
+
+        /// <summary>
+        /// Pins under <paramref name="owner"/> every used element the loaded commit's elements reference, and every used element reached from those through explicitly resolved references
+        /// </summary>
+        /// <param name="owner">The identifier of the pin owner</param>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="owner"/> is empty</exception>
+        public void PinReferencedUsedElements(Guid owner)
+        {
+            if (owner == Guid.Empty)
+            {
+                throw new ArgumentException("A pin owner identifier is required", nameof(owner));
+            }
+
+            var pinned = this.QueryReferencedUsedElements().ToHashSet();
+            var reached = new Queue<(Guid UsedCommitId, Guid ElementId)>(pinned);
+
+            while (reached.Count > 0)
+            {
+                if (this.usedElementTargets.TryGetValue(reached.Dequeue(), out var targets))
+                {
+                    foreach (var target in targets.Where(pinned.Add))
+                    {
+                        reached.Enqueue(target);
+                    }
+                }
+            }
+
+            foreach (var referenced in pinned.GroupBy(element => element.UsedCommitId))
+            {
+                this.usedElementStore.Pin(owner, referenced.Key, referenced.Select(element => element.ElementId));
+            }
+        }
+
+        /// <summary>
+        /// Queries the used elements the loaded commit's elements reference, each listed once
+        /// </summary>
+        /// <returns>The keys of the referenced used elements</returns>
+        public IReadOnlyCollection<(Guid UsedCommitId, Guid ElementId)> QueryReferencedUsedElements() => this.usedLinkedElements.Values.SelectMany(link => link.UsedElements).ToHashSet();
+
+        /// <summary>
+        /// Queries the references of the loaded commit's elements whose target neither the Cache nor the <see cref="UsedCommitIds"/> hold
+        /// </summary>
+        /// <remarks>
+        /// The references of one element keep the order of its DTO.
+        /// </remarks>
+        /// <returns>The unresolved references</returns>
+        public IReadOnlyList<UnresolvedReference> QueryUnresolvedReferences() => [.. this.pendingElements.Values.SelectMany(pending => pending.UnresolvedReferences)];
+
+        /// <summary>
+        /// Queries the references of explicitly resolved used elements whose target the store does not hold, kept apart from <see cref="QueryUnresolvedReferences"/>
+        /// </summary>
+        /// <returns>The unresolved references of used elements</returns>
+        public IReadOnlyList<UnresolvedReference> QueryUnresolvedUsedReferences() => [.. this.pendingUsedElements.Values.SelectMany(pending => pending.UnresolvedReferences)];
+
+        /// <summary>
+        /// Re-applies the references of every element with an unresolved reference whose target is now held
+        /// </summary>
+        /// <remarks>
+        /// References are re-applied from the element's DTO, which keeps the identifiers the POCO cannot hold and the order of its collections.
+        /// </remarks>
+        /// <returns>The POCOs whose references were re-applied</returns>
+        public IReadOnlyList<Core.POCO.Root.Elements.IElement> Relink()
+        {
+            var relinked = new List<Core.POCO.Root.Elements.IElement>();
+            var loadedLookup = new ElementLookup(this.Cache, this.usedElementStore, this.UsedCommitIds);
+
+            foreach (var (elementId, pending) in this.pendingElements.Where(entry => HasResolvableTarget(entry.Value, loadedLookup)).ToList())
+            {
+                if (!this.Cache.TryGetValue(elementId, out var lazyPoco))
+                {
+                    this.pendingElements.Remove(elementId);
+                    continue;
+                }
+
+                this.ApplyReferences(lazyPoco.Value, pending.Dto);
+                relinked.Add(lazyPoco.Value);
+            }
+
+            foreach (var (key, pending) in this.pendingUsedElements.Where(entry => HasResolvableTarget(entry.Value, this.CreateUsedLookup(entry.Key.UsedCommitId, entry.Value.SearchCommitIds))).ToList())
+            {
+                if (!this.usedElementStore.TryGetElement(key.UsedCommitId, key.ElementId, out var poco))
+                {
+                    this.pendingUsedElements.Remove(key);
+                    continue;
+                }
+
+                this.ApplyUsedReferences(key.UsedCommitId, poco, pending.Dto, pending.SearchCommitIds);
+                relinked.Add(poco);
+            }
+
+            return relinked;
+        }
+
+        /// <summary>
+        /// Releases the pins held by <paramref name="owner"/>
+        /// </summary>
+        /// <param name="owner">The identifier of the pin owner</param>
+        /// <returns><c>true</c> when <paramref name="owner"/> held pins</returns>
+        public bool ReleaseUsedElements(Guid owner) => this.usedElementStore.Release(owner);
+
+        /// <summary>
+        /// Applies the references of stored used elements on explicit request, so that they stay linked from then on
+        /// </summary>
+        /// <param name="usedCommitId">The used commit holding the elements</param>
+        /// <param name="elementIds">The identifiers of the used elements to resolve; those not stored are ignored</param>
+        /// <param name="searchCommitIds">The commits searched after <paramref name="usedCommitId"/>, in order, independent of the loaded commit</param>
+        /// <remarks>
+        /// The misses go to <see cref="QueryUnresolvedUsedReferences"/> and are re-linked by <see cref="Relink"/> once their targets are stored.
+        /// </remarks>
+        /// <returns>The used POCOs whose references were applied</returns>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="usedCommitId"/> is empty</exception>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="elementIds"/> or <paramref name="searchCommitIds"/> is null</exception>
+        public IReadOnlyList<Core.POCO.Root.Elements.IElement> ResolveUsedReferences(Guid usedCommitId, IEnumerable<Guid> elementIds, IEnumerable<Guid> searchCommitIds)
+        {
+            if (usedCommitId == Guid.Empty)
+            {
+                throw new ArgumentException("A used commit identifier is required", nameof(usedCommitId));
+            }
+
+            if (elementIds == null)
+            {
+                throw new ArgumentNullException(nameof(elementIds));
+            }
+
+            if (searchCommitIds == null)
+            {
+                throw new ArgumentNullException(nameof(searchCommitIds));
+            }
+
+            var searchOrder = searchCommitIds.Distinct().ToList();
+            var resolved = new List<Core.POCO.Root.Elements.IElement>();
+
+            foreach (var elementId in elementIds.Distinct())
+            {
+                if (this.usedElementStore.TryGetElement(usedCommitId, elementId, out var poco) && this.usedElementDtos.TryGetValue((usedCommitId, elementId), out var dto))
+                {
+                    this.ApplyUsedReferences(usedCommitId, poco, dto, searchOrder);
+                    resolved.Add(poco);
+                }
+            }
+
+            return resolved;
+        }
+
+        /// <summary>
+        /// Replaces the used commits the loaded commit's references resolve against and re-binds the elements that depend on them
+        /// </summary>
+        /// <param name="usedCommitIds">The used commits, in search order</param>
+        /// <remarks>
+        /// Every element with a reference resolved in a used commit, or still unresolved, is re-applied from its DTO, so no reference keeps pointing into a commit left out.
+        /// When commits are only appended, existing resolutions cannot change and only the unresolved references are re-linked.
+        /// </remarks>
+        /// <returns>The POCOs whose references were re-applied; empty when the used commits are unchanged</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="usedCommitIds"/> is null</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="usedCommitIds"/> contains an empty identifier</exception>
+        public IReadOnlyList<Core.POCO.Root.Elements.IElement> SetUsedCommits(IEnumerable<Guid> usedCommitIds)
+        {
+            if (usedCommitIds == null)
+            {
+                throw new ArgumentNullException(nameof(usedCommitIds));
+            }
+
+            var commits = usedCommitIds.Distinct().ToList();
+
+            if (commits.Contains(Guid.Empty))
+            {
+                throw new ArgumentException("A used commit identifier may not be empty", nameof(usedCommitIds));
+            }
+
+            if (commits.SequenceEqual(this.UsedCommitIds))
+            {
+                return [];
+            }
+
+            var isAppended = commits.Count > this.UsedCommitIds.Count && commits.Take(this.UsedCommitIds.Count).SequenceEqual(this.UsedCommitIds);
+
+            this.UsedCommitIds = commits;
+
+            return isAppended ? this.Relink() : this.RebindDependents();
+        }
 
         /// <summary>
         /// Synchronize the Cache based on the provided <paramref name="dtos"/>, deleting nothing
@@ -157,13 +398,15 @@ namespace SysML2.NET.Dal
             {
                 if (this.Cache.TryGetValue(dto.Id, out var lazyPoco))
                 {
-                    lazyPoco.Value.UpdateReferenceProperties(dto, this.Cache);
+                    this.ApplyReferences(lazyPoco.Value, dto);
                 }
             }
 
+            var relinkedCount = this.Relink().Count;
+
             if (this.logger.IsEnabled(LogLevel.Debug))
             {
-                this.logger.LogDebug("POCO reference properties updated in {Elapsed} [ms]", sw.ElapsedMilliseconds);
+                this.logger.LogDebug("POCO reference properties updated and {RelinkedCount} POCOs re-linked in {Elapsed} [ms]", relinkedCount, sw.ElapsedMilliseconds);
             }
 
             sw.Stop();
@@ -222,6 +465,154 @@ namespace SysML2.NET.Dal
         }
 
         /// <summary>
+        /// Stores the elements of a used commit, then re-links the POCOs that were waiting for them
+        /// </summary>
+        /// <param name="usedCommitId">The used commit holding the <paramref name="dtos"/></param>
+        /// <param name="dtos">The elements of the used commit</param>
+        /// <remarks>
+        /// A commit is immutable, so an element already stored for <paramref name="usedCommitId"/> is kept, with any references applied by <see cref="ResolveUsedReferences"/>, and its DTO ignored.
+        /// The references of a new used element stay unresolved, even when their targets are stored, until <see cref="ResolveUsedReferences"/> is called for it.
+        /// </remarks>
+        /// <returns>The POCOs whose references were re-applied</returns>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="usedCommitId"/> is empty</exception>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="dtos"/> is null</exception>
+        public IReadOnlyList<Core.POCO.Root.Elements.IElement> SynchronizeUsed(Guid usedCommitId, IEnumerable<Core.DTO.Root.Elements.IElement> dtos)
+        {
+            if (usedCommitId == Guid.Empty)
+            {
+                throw new ArgumentException("A used commit identifier is required", nameof(usedCommitId));
+            }
+
+            if (dtos == null)
+            {
+                throw new ArgumentNullException(nameof(dtos));
+            }
+
+            var elementFactory = new ElementFactory();
+            var addedCount = 0;
+
+            foreach (var dto in dtos.Where(dto => !this.usedElementStore.TryGetElement(usedCommitId, dto.Id, out _)))
+            {
+                this.usedElementStore.Add(usedCommitId, elementFactory.Create(dto));
+                this.usedElementDtos[(usedCommitId, dto.Id)] = dto;
+                addedCount++;
+            }
+
+            if (this.logger.IsEnabled(LogLevel.Debug))
+            {
+                this.logger.LogDebug("A total of {AddedCount} used elements of commit {UsedCommitId} have been stored", addedCount, usedCommitId);
+            }
+
+            return this.Relink();
+        }
+
+        /// <summary>
+        /// Asserts whether the <paramref name="lookup"/> now holds the target of one of the unresolved references of <paramref name="pending"/>.
+        /// </summary>
+        /// <param name="pending">The element waiting for its targets</param>
+        /// <param name="lookup">The lookup the targets are searched in</param>
+        /// <returns><c>true</c> when at least one target is held</returns>
+        private static bool HasResolvableTarget(PendingElement pending, ElementLookup lookup)
+        {
+            return pending.UnresolvedReferences.Any(unresolved => lookup.TryGetElement(unresolved.TargetId, out _));
+        }
+
+        /// <summary>
+        /// Records the references the <paramref name="lookup"/> could not resolve for an element, or forgets the element when it has none.
+        /// </summary>
+        /// <typeparam name="TKey">The type of the key of the <paramref name="pending"/> elements</typeparam>
+        /// <param name="pending">The elements waiting for their targets</param>
+        /// <param name="key">The key of the element</param>
+        /// <param name="dto">The DTO the element's references were applied from</param>
+        /// <param name="lookup">The lookup the references were applied with</param>
+        /// <param name="searchCommitIds">The commits searched after a used element's own commit, or empty for an element of the loaded commit</param>
+        private static void Track<TKey>(Dictionary<TKey, PendingElement> pending, TKey key, Core.DTO.Root.Elements.IElement dto, ElementLookup lookup, IReadOnlyList<Guid> searchCommitIds)
+        {
+            if (lookup.UnresolvedReferences.Count == 0)
+            {
+                pending.Remove(key);
+                return;
+            }
+
+            pending[key] = new PendingElement(dto, lookup.UnresolvedReferences, searchCommitIds);
+        }
+
+        /// <summary>
+        /// Applies the references of a DTO to a POCO of the loaded commit and records those it could not resolve or resolved in a used commit.
+        /// </summary>
+        /// <param name="poco">The POCO of the loaded commit</param>
+        /// <param name="dto">The DTO of the <paramref name="poco"/></param>
+        private void ApplyReferences(Core.POCO.Root.Elements.IElement poco, Core.DTO.Root.Elements.IElement dto)
+        {
+            var lookup = new ElementLookup(this.Cache, this.usedElementStore, this.UsedCommitIds);
+            poco.UpdateReferenceProperties(dto, lookup);
+            Track(this.pendingElements, poco.Id, dto, lookup, []);
+
+            if (lookup.ResolvedUsedElements.Count > 0)
+            {
+                this.usedLinkedElements[poco.Id] = (dto, lookup.ResolvedUsedElements);
+            }
+            else
+            {
+                this.usedLinkedElements.Remove(poco.Id);
+            }
+        }
+
+        /// <summary>
+        /// Applies the references of a DTO to a used POCO and records those it could not resolve.
+        /// </summary>
+        /// <param name="usedCommitId">The used commit holding the <paramref name="poco"/></param>
+        /// <param name="poco">The used POCO</param>
+        /// <param name="dto">The DTO of the <paramref name="poco"/></param>
+        /// <param name="searchCommitIds">The commits searched after <paramref name="usedCommitId"/>, in order</param>
+        private void ApplyUsedReferences(Guid usedCommitId, Core.POCO.Root.Elements.IElement poco, Core.DTO.Root.Elements.IElement dto, IReadOnlyList<Guid> searchCommitIds)
+        {
+            var lookup = this.CreateUsedLookup(usedCommitId, searchCommitIds);
+            poco.UpdateReferenceProperties(dto, lookup);
+            Track(this.pendingUsedElements, (usedCommitId, poco.Id), dto, lookup, searchCommitIds);
+            this.usedElementTargets[(usedCommitId, poco.Id)] = lookup.ResolvedUsedElements;
+        }
+
+        /// <summary>
+        /// Creates the lookup that resolves the references of an element of <paramref name="usedCommitId"/>.
+        /// </summary>
+        /// <param name="usedCommitId">The used commit holding the element</param>
+        /// <param name="searchCommitIds">The commits searched after <paramref name="usedCommitId"/>, in order</param>
+        /// <returns>A lookup over <paramref name="usedCommitId"/>, then the <paramref name="searchCommitIds"/></returns>
+        private ElementLookup CreateUsedLookup(Guid usedCommitId, IReadOnlyList<Guid> searchCommitIds)
+        {
+            return new ElementLookup(NoLoadedElements, this.usedElementStore, [usedCommitId, .. searchCommitIds]);
+        }
+
+        /// <summary>
+        /// Re-applies every loaded element with a reference resolved in a used commit, or still unresolved, against the current used commits.
+        /// </summary>
+        /// <returns>The POCOs whose references were re-applied</returns>
+        private IReadOnlyList<Core.POCO.Root.Elements.IElement> RebindDependents()
+        {
+            var dependents = this.pendingElements
+                .Where(entry => !this.usedLinkedElements.ContainsKey(entry.Key))
+                .Select(entry => new KeyValuePair<Guid, Core.DTO.Root.Elements.IElement>(entry.Key, entry.Value.Dto))
+                .Concat(this.usedLinkedElements.Select(entry => new KeyValuePair<Guid, Core.DTO.Root.Elements.IElement>(entry.Key, entry.Value.Dto)))
+                .ToList();
+
+            var rebound = new List<Core.POCO.Root.Elements.IElement>();
+
+            foreach (var (elementId, dto) in dependents)
+            {
+                if (this.Cache.TryGetValue(elementId, out var lazyPoco))
+                {
+                    this.ApplyReferences(lazyPoco.Value, dto);
+                    rebound.Add(lazyPoco.Value);
+                }
+            }
+
+            rebound.AddRange(this.Relink());
+
+            return rebound;
+        }
+
+        /// <summary>
         /// Removes the elements identified by <paramref name="deletedIdentifiers"/> from the Cache and from their owners.
         /// </summary>
         /// <param name="deletedIdentifiers">The identifiers of the deleted elements</param>
@@ -232,6 +623,9 @@ namespace SysML2.NET.Dal
 
             foreach (var identifier in deletedIdentifiers)
             {
+                this.pendingElements.Remove(identifier);
+                this.usedLinkedElements.Remove(identifier);
+
                 if (!this.Cache.TryRemove(identifier, out var deletedLazyPoco))
                 {
                     if (this.logger.IsEnabled(LogLevel.Warning))
@@ -252,6 +646,40 @@ namespace SysML2.NET.Dal
             }
 
             return deletedCount;
+        }
+
+        /// <summary>
+        /// An element with unresolved references, with the DTO they are re-applied from.
+        /// </summary>
+        private sealed class PendingElement
+        {
+            /// <summary>
+            /// Initializes a new instance of the <see cref="PendingElement"/> class.
+            /// </summary>
+            /// <param name="dto">The DTO the element's references are re-applied from</param>
+            /// <param name="unresolvedReferences">The references that could not be resolved, in DTO order</param>
+            /// <param name="searchCommitIds">The commits searched after a used element's own commit, or empty for an element of the loaded commit</param>
+            public PendingElement(Core.DTO.Root.Elements.IElement dto, IReadOnlyList<UnresolvedReference> unresolvedReferences, IReadOnlyList<Guid> searchCommitIds)
+            {
+                this.Dto = dto;
+                this.UnresolvedReferences = unresolvedReferences;
+                this.SearchCommitIds = searchCommitIds;
+            }
+
+            /// <summary>
+            /// Gets the commits searched after a used element's own commit, or empty for an element of the loaded commit
+            /// </summary>
+            public IReadOnlyList<Guid> SearchCommitIds { get; }
+
+            /// <summary>
+            /// Gets the DTO the element's references are re-applied from
+            /// </summary>
+            public Core.DTO.Root.Elements.IElement Dto { get; }
+
+            /// <summary>
+            /// Gets the references that could not be resolved, in DTO order
+            /// </summary>
+            public IReadOnlyList<UnresolvedReference> UnresolvedReferences { get; }
         }
     }
 }

@@ -15,7 +15,6 @@
 namespace SysML2.NET.Dal
 {
     using System;
-    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Linq;
 
@@ -75,7 +74,7 @@ namespace SysML2.NET.Dal
 
         /// <summary>
         /// Updates the Reference properties, containment included, of the <see cref="Core.POCO.Root.Namespaces.NamespaceImport"/> using the data (identifiers)
-        /// encapsulated in the DTO and the provided cache to find the referenced object, preserving the order of the DTO.
+        /// encapsulated in the DTO and the provided lookup to find the referenced object, preserving the order of the DTO.
         /// </summary>
         /// <param name="poco">
         /// The <see cref="Core.POCO.Root.Namespaces.NamespaceImport"/> that is to be updated
@@ -83,14 +82,16 @@ namespace SysML2.NET.Dal
         /// <param name="dto">
         /// The DTO that is used to update the <see cref="Core.DTO.Root.Namespaces.NamespaceImport"/> with
         /// </param>
-        /// <param name="cache">
-        /// The <see cref="ConcurrentDictionary{Guid, Lazy}"/> that contains the
-        /// <see cref="Core.POCO.Root.Elements.IElement"/>s that are know and cached.
+        /// <param name="lookup">
+        /// The <see cref="IElementLookup"/> that resolves identifiers and collects those it cannot resolve
         /// </param>
         /// <exception cref="ArgumentNullException">
-        /// Thrown when the <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="cache"/> is null
+        /// Thrown when the <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="lookup"/> is null
         /// </exception>
-        public static void UpdateReferenceProperties(this Core.POCO.Root.Namespaces.NamespaceImport poco, Core.DTO.Root.Namespaces.NamespaceImport dto, ConcurrentDictionary<Guid, Lazy<Core.POCO.Root.Elements.IElement>> cache)
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when an identifier resolves to a POCO of the wrong kind
+        /// </exception>
+        public static void UpdateReferenceProperties(this Core.POCO.Root.Namespaces.NamespaceImport poco, Core.DTO.Root.Namespaces.NamespaceImport dto, IElementLookup lookup)
         {
             if (poco == null)
             {
@@ -102,22 +103,15 @@ namespace SysML2.NET.Dal
                 throw new ArgumentNullException(nameof(dto), $"the {nameof(dto)} may not be null");
             }
 
-            if (cache == null)
+            if (lookup == null)
             {
-                throw new ArgumentNullException(nameof(cache), $"the {nameof(cache)} may not be null");
+                throw new ArgumentNullException(nameof(lookup), $"the {nameof(lookup)} may not be null");
             }
 
-            if (cache.TryGetValue(dto.ImportedNamespace, out var importedNamespacePoco))
-            {
-                poco.ImportedNamespace = (Core.POCO.Root.Namespaces.INamespace)importedNamespacePoco.Value;
-            }
-            else
-            {
-                poco.ImportedNamespace = null;
-            }
+            poco.ImportedNamespace = lookup.Resolve<Core.POCO.Root.Namespaces.INamespace>(poco, "importedNamespace", dto.ImportedNamespace);
 
 
-            poco.UpdateContainment(dto, cache);
+            poco.UpdateContainment(dto, lookup);
         }
 
         /// <summary>
