@@ -60,7 +60,22 @@ namespace SySML2.NET.REST
         /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading changes, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Retrieval is cancelled.</exception>
         /// <exception cref="NotSupportedException">A change cannot be assembled as an element.</exception>
+        /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is applied; its references into used projects stay unresolved.</exception>
         Task<CommitApplication> ApplyCommit(Guid projectId, Guid branchId, Guid commitId, IReadOnlyList<Guid> parents, CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Opens a browse handle on a used commit, reading its root elements only
+        /// </summary>
+        /// <param name="usedProjectId">The project of the used commit</param>
+        /// <param name="usedCommitId">The used commit</param>
+        /// <param name="cancellationToken">The token that cancels the read</param>
+        /// <returns>The handle, pinning the roots until it is disposed</returns>
+        /// <exception cref="ArgumentException">An identifier is empty.</exception>
+        /// <exception cref="InvalidOperationException">The session is closed, or was closed during the read.</exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading the roots.</exception>
+        /// <exception cref="PsmApiException">The read fails.</exception>
+        /// <exception cref="OperationCanceledException">The read is cancelled.</exception>
+        Task<UsedCommitBrowser> BrowseAsync(Guid usedProjectId, Guid usedCommitId, CancellationToken cancellationToken);
 
         /// <summary>
         /// Loads the element model of the head of a branch into the <see cref="Assembler"/>, leaving it empty when the branch has no commit
@@ -83,6 +98,7 @@ namespace SySML2.NET.REST
         /// </exception>
         /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
+        /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is loaded; its references into used projects stay unresolved.</exception>
         Task LoadBranchHead(Guid projectId, Guid branchId, CancellationToken cancellationToken);
 
         /// <summary>
@@ -106,6 +122,33 @@ namespace SySML2.NET.REST
         /// </exception>
         /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading elements, leaving the loaded revision unchanged.</exception>
         /// <exception cref="OperationCanceledException">Loading was cancelled.</exception>
+        /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is loaded; its references into used projects stay unresolved.</exception>
         Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Reads every element of a used commit on explicit request, shallow, and opens a handle that pins them all until it is disposed
+        /// </summary>
+        /// <param name="usedProjectId">The project of the used commit</param>
+        /// <param name="usedCommitId">The used commit</param>
+        /// <param name="cancellationToken">The token that cancels the read</param>
+        /// <returns>The handle, whose <see cref="UsedCommitBrowser.Roots"/> are the elements without an owning relationship</returns>
+        /// <exception cref="ArgumentException">An identifier is empty.</exception>
+        /// <exception cref="InvalidOperationException">The session is closed, or was closed during the read.</exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading the elements.</exception>
+        /// <exception cref="PsmApiException">The read fails.</exception>
+        /// <exception cref="OperationCanceledException">The read is cancelled.</exception>
+        Task<UsedCommitBrowser> LoadUsedProjectAsync(Guid usedProjectId, Guid usedCommitId, CancellationToken cancellationToken);
+
+        /// <summary>
+        /// Resolves the direct references of used elements on request, reading only the missing targets; the targets read stay shallow
+        /// </summary>
+        /// <param name="elementIds">The identifiers of the used elements whose own references are resolved, each taken from the first used commit of the loaded commit that stores it</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The used POCOs whose references were applied; identifiers not stored are skipped</returns>
+        /// <exception cref="ArgumentNullException">The identifier sequence is null.</exception>
+        /// <exception cref="InvalidOperationException">The session is closed or holds no commit.</exception>
+        /// <exception cref="PsmApiException">A request fails other than as an unsupported operation.</exception>
+        /// <exception cref="OperationCanceledException">Resolution is cancelled.</exception>
+        Task<IReadOnlyList<SysML2.NET.Core.POCO.Root.Elements.IElement>> ResolveAsync(IEnumerable<Guid> elementIds, CancellationToken cancellationToken);
     }
 }
