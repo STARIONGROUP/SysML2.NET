@@ -640,7 +640,10 @@ namespace SySML2.NET.REST
                 }
                 catch (PsmApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
                 {
-                    this.logger.LogDebug(exception, "No project usage originates the element {ElementId} at commit {CommitId}", elementId, commitId);
+                    if (this.logger.IsEnabled(LogLevel.Debug))
+                    {
+                        this.logger.LogDebug(exception, "No project usage originates the element {ElementId} at commit {CommitId}", elementId, commitId);
+                    }
                 }
                 catch (PsmApiException exception) when (UnsupportedQueryStatusCodes.Contains(exception.StatusCode))
                 {
@@ -738,7 +741,10 @@ namespace SySML2.NET.REST
                 }
                 catch (PsmApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
                 {
-                    this.logger.LogDebug(exception, "The element {ElementId} is not in commit {CommitId}", identifier, usedCommitId);
+                    if (this.logger.IsEnabled(LogLevel.Debug))
+                    {
+                        this.logger.LogDebug(exception, "The element {ElementId} is not in commit {CommitId}", identifier, usedCommitId);
+                    }
                 }
             }
 

@@ -50,10 +50,14 @@ namespace SysML2.NET.Dal
         {
             ValidateCommit(usedCommitId);
 
+#if NET6_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(element);
+#else
             if (element == null)
             {
                 throw new ArgumentNullException(nameof(element));
             }
+#endif
 
             var key = (usedCommitId, element.Id);
 
@@ -100,10 +104,14 @@ namespace SysML2.NET.Dal
             ValidateOwner(owner);
             ValidateCommit(usedCommitId);
 
+#if NET6_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(elementIds);
+#else
             if (elementIds == null)
             {
                 throw new ArgumentNullException(nameof(elementIds));
             }
+#endif
 
             if (!this.pins.TryGetValue(owner, out var pinned))
             {

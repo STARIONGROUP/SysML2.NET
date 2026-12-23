@@ -40,6 +40,11 @@ namespace SysML2.NET.Dal
             /// <exception cref="InvalidOperationException">Thrown when an identifier of the <paramref name="dto"/> resolves to a POCO of the wrong kind</exception>
             public void UpdateContainment(Core.DTO.Root.Elements.IElement dto, IElementLookup lookup)
             {
+#if NET6_0_OR_GREATER
+                ArgumentNullException.ThrowIfNull(poco);
+                ArgumentNullException.ThrowIfNull(dto);
+                ArgumentNullException.ThrowIfNull(lookup);
+#else
                 if (poco == null)
                 {
                     throw new ArgumentNullException(nameof(poco));
@@ -54,6 +59,7 @@ namespace SysML2.NET.Dal
                 {
                     throw new ArgumentNullException(nameof(lookup));
                 }
+#endif
 
                 ContainmentExtensions.SynchronizeOwnedRelationships(poco, lookup.ResolveAll<IRelationship>(poco, "ownedRelationship", dto.OwnedRelationship));
 

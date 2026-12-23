@@ -223,6 +223,10 @@ namespace SysML2.NET.Dal
                 throw new ArgumentException("A used commit identifier is required", nameof(usedCommitId));
             }
 
+#if NET6_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(elementIds);
+            ArgumentNullException.ThrowIfNull(searchCommitIds);
+#else
             if (elementIds == null)
             {
                 throw new ArgumentNullException(nameof(elementIds));
@@ -232,6 +236,7 @@ namespace SysML2.NET.Dal
             {
                 throw new ArgumentNullException(nameof(searchCommitIds));
             }
+#endif
 
             var searchOrder = searchCommitIds.Distinct().ToList();
             var resolved = new List<Core.POCO.Root.Elements.IElement>();
@@ -261,10 +266,14 @@ namespace SysML2.NET.Dal
         /// <exception cref="ArgumentException">Thrown when <paramref name="usedCommitIds"/> contains an empty identifier</exception>
         public IReadOnlyList<Core.POCO.Root.Elements.IElement> SetUsedCommits(IEnumerable<Guid> usedCommitIds)
         {
+#if NET6_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(usedCommitIds);
+#else
             if (usedCommitIds == null)
             {
                 throw new ArgumentNullException(nameof(usedCommitIds));
             }
+#endif
 
             var commits = usedCommitIds.Distinct().ToList();
 
@@ -483,10 +492,14 @@ namespace SysML2.NET.Dal
                 throw new ArgumentException("A used commit identifier is required", nameof(usedCommitId));
             }
 
+#if NET6_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(dtos);
+#else
             if (dtos == null)
             {
                 throw new ArgumentNullException(nameof(dtos));
             }
+#endif
 
             var elementFactory = new ElementFactory();
             var addedCount = 0;
@@ -588,7 +601,7 @@ namespace SysML2.NET.Dal
         /// Re-applies every loaded element with a reference resolved in a used commit, or still unresolved, against the current used commits.
         /// </summary>
         /// <returns>The POCOs whose references were re-applied</returns>
-        private IReadOnlyList<Core.POCO.Root.Elements.IElement> RebindDependents()
+        private List<Core.POCO.Root.Elements.IElement> RebindDependents()
         {
             var dependents = this.pendingElements
                 .Where(entry => !this.usedLinkedElements.ContainsKey(entry.Key))

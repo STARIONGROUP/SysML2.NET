@@ -33,10 +33,14 @@ namespace SysML2.NET.Dal
         /// <exception cref="InvalidOperationException">Thrown when the resolved POCO is not a <typeparamref name="T"/></exception>
         public static T Resolve<T>(this IElementLookup lookup, IElement referencing, string propertyName, Guid identifier) where T : class, IElement
         {
+#if NET6_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(lookup);
+#else
             if (lookup == null)
             {
                 throw new ArgumentNullException(nameof(lookup));
             }
+#endif
 
             if (identifier == Guid.Empty)
             {
@@ -82,6 +86,10 @@ namespace SysML2.NET.Dal
         /// <exception cref="InvalidOperationException">Thrown when a resolved POCO is not a <typeparamref name="T"/></exception>
         public static List<T> ResolveAll<T>(this IElementLookup lookup, IElement referencing, string propertyName, IEnumerable<Guid> identifiers) where T : class, IElement
         {
+#if NET6_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(lookup);
+            ArgumentNullException.ThrowIfNull(identifiers);
+#else
             if (lookup == null)
             {
                 throw new ArgumentNullException(nameof(lookup));
@@ -91,6 +99,7 @@ namespace SysML2.NET.Dal
             {
                 throw new ArgumentNullException(nameof(identifiers));
             }
+#endif
 
             return identifiers.Select(identifier => lookup.Resolve<T>(referencing, propertyName, identifier)).Where(resolved => resolved != null).ToList();
         }
