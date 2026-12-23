@@ -210,6 +210,8 @@ namespace SySML2.NET.REST
             var client = this.QueryOpenClient();
             cancellationToken.ThrowIfCancellationRequested();
 
+            using var deferral = this.Assembler.DeferUsedElementEviction();
+
             if (this.loadedCommit is not { } loaded || loaded.ProjectId != projectId)
             {
                 throw new InvalidOperationException("The commit's project is not loaded.");
@@ -250,6 +252,35 @@ namespace SySML2.NET.REST
             this.appliedCommits.Add(commitId);
             await this.ResolveUsedElementsAsync(client, projectId, commitId, readGeneration, cancellationToken);
             return CommitApplication.Applied;
+        }
+
+        /// <summary>
+        /// Opens a browse handle on a used commit, reading its root elements only
+        /// </summary>
+        /// <param name="usedProjectId">The project of the used commit</param>
+        /// <param name="usedCommitId">The used commit</param>
+        /// <param name="cancellationToken">The token that cancels the read</param>
+        /// <returns>The handle, pinning the roots until it is disposed</returns>
+        /// <exception cref="ArgumentException">An identifier is empty.</exception>
+        /// <exception cref="InvalidOperationException">The session is closed, or was closed during the read.</exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading the roots.</exception>
+        /// <exception cref="PsmApiException">The read fails.</exception>
+        /// <exception cref="OperationCanceledException">The read is cancelled.</exception>
+        public async Task<UsedCommitBrowser> BrowseAsync(Guid usedProjectId, Guid usedCommitId, CancellationToken cancellationToken)
+        {
+            ValidateUsedCommit(usedProjectId, usedCommitId);
+
+            var client = this.QueryOpenClient();
+            var readGeneration = this.generation;
+
+            using var deferral = this.Assembler.DeferUsedElementEviction();
+
+            this.RegisterUsedCommit(usedProjectId, usedCommitId);
+
+            var roots = await PageReader.ReadAllAsync((parameters, token) => client.GetRootsByProjectCommitAsync(usedProjectId, usedCommitId, excludeUsed: true, queryParameters: parameters, cancellationToken: token),
+                cancellationToken: cancellationToken);
+
+            return this.OpenBrowser(usedProjectId, usedCommitId, roots, roots, readGeneration, cancellationToken);
         }
 
         /// <summary>
@@ -295,6 +326,8 @@ namespace SySML2.NET.REST
             var client = this.QueryOpenClient();
             var readGeneration = this.generation;
 
+            using var deferral = this.Assembler.DeferUsedElementEviction();
+
             var branch = await client.GetBranchesByProjectAndIdAsync(projectId, branchId, cancellationToken: cancellationToken);
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -334,7 +367,11 @@ namespace SySML2.NET.REST
         /// <exception cref="PsmApiException">Resolving the used elements fails after the commit is loaded; its references into used projects stay unresolved.</exception>
         public async Task LoadCommit(Guid projectId, Guid commitId, CancellationToken cancellationToken)
         {
-            await this.LoadCommitAsync(this.QueryOpenClient(), projectId, commitId, null, this.generation, cancellationToken);
+            var client = this.QueryOpenClient();
+
+            using var deferral = this.Assembler.DeferUsedElementEviction();
+
+            await this.LoadCommitAsync(client, projectId, commitId, null, this.generation, cancellationToken);
         }
 
         /// <summary>
@@ -399,6 +436,34 @@ namespace SySML2.NET.REST
             cancellationToken.ThrowIfCancellationRequested();
             this.Load((projectId, commitId, branchId), elements, readGeneration);
             await this.ResolveUsedElementsAsync(client, projectId, commitId, readGeneration, cancellationToken);
+        }
+
+        /// <summary>
+        /// Reads every element of a used commit on explicit request, shallow, and opens a handle that pins them all until it is disposed
+        /// </summary>
+        /// <param name="usedProjectId">The project of the used commit</param>
+        /// <param name="usedCommitId">The used commit</param>
+        /// <param name="cancellationToken">The token that cancels the read</param>
+        /// <returns>The handle, whose <see cref="UsedCommitBrowser.Roots"/> are the elements without an owning relationship</returns>
+        /// <exception cref="ArgumentException">An identifier is empty.</exception>
+        /// <exception cref="InvalidOperationException">The session is closed, or was closed during the read.</exception>
+        /// <exception cref="RepeatedPageCursorException">The server repeats a cursor while reading the elements.</exception>
+        /// <exception cref="PsmApiException">The read fails.</exception>
+        /// <exception cref="OperationCanceledException">The read is cancelled.</exception>
+        public async Task<UsedCommitBrowser> LoadUsedProjectAsync(Guid usedProjectId, Guid usedCommitId, CancellationToken cancellationToken)
+        {
+            ValidateUsedCommit(usedProjectId, usedCommitId);
+
+            var client = this.QueryOpenClient();
+            var readGeneration = this.generation;
+
+            using var deferral = this.Assembler.DeferUsedElementEviction();
+
+            this.RegisterUsedCommit(usedProjectId, usedCommitId);
+
+            var elements = await ReadElementsAsync(client, usedProjectId, usedCommitId, cancellationToken);
+
+            return this.OpenBrowser(usedProjectId, usedCommitId, elements, elements.Where(element => element.OwningRelationship == null), readGeneration, cancellationToken);
         }
 
         /// <summary>
@@ -475,6 +540,8 @@ namespace SySML2.NET.REST
             var readGeneration = this.generation;
             var resolved = new List<SysML2.NET.Core.POCO.Root.Elements.IElement>();
 
+            using var deferral = this.Assembler.DeferUsedElementEviction();
+
             var requested = elementIds.Distinct()
                 .Select(elementId => (UsedCommitId: this.Assembler.UsedCommitIds.FirstOrDefault(usedCommitId => this.Assembler.UsedElements.TryGetElement(usedCommitId, elementId, out _)), ElementId: elementId))
                 .Where(key => key.UsedCommitId != Guid.Empty)
@@ -495,6 +562,222 @@ namespace SySML2.NET.REST
 
             this.PinReferencedUsedElements();
             return resolved;
+        }
+
+        /// <summary>
+        /// Reads the owned relationships of an element of a browsed commit and the elements they own, reading only those not stored yet, and pins them under the handle
+        /// </summary>
+        /// <param name="browser">The handle on the used commit</param>
+        /// <param name="elementId">The identifier of the expanded element</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The owned related elements of the element's owned relationships, in order; empty when the used commit does not hold the element</returns>
+        internal async Task<IReadOnlyList<SysML2.NET.Core.POCO.Root.Elements.IElement>> ExpandAsync(UsedCommitBrowser browser, Guid elementId, CancellationToken cancellationToken)
+        {
+            var client = this.QueryBrowserClient(browser);
+
+            using var deferral = this.Assembler.DeferUsedElementEviction();
+
+            await this.ReadMissingBrowsedAsync(client, browser, [elementId], cancellationToken);
+
+            if (!this.Assembler.TryGetUsedElementDto(browser.UsedCommitId, elementId, out var node))
+            {
+                return [];
+            }
+
+            await this.ReadMissingBrowsedAsync(client, browser, node.OwnedRelationship, cancellationToken);
+
+            var memberIds = node.OwnedRelationship
+                .Select(relationshipId => this.Assembler.TryGetUsedElementDto(browser.UsedCommitId, relationshipId, out var relationship) ? relationship : null)
+                .OfType<IRelationship>()
+                .SelectMany(relationship => relationship.OwnedRelatedElement)
+                .ToList();
+
+            await this.ReadMissingBrowsedAsync(client, browser, memberIds, cancellationToken);
+
+            return this.QueryUsedElements(browser.UsedCommitId, memberIds);
+        }
+
+        /// <summary>
+        /// Queries a browsed commit for the elements with a declared name and pins them under the handle
+        /// </summary>
+        /// <param name="browser">The handle on the used commit</param>
+        /// <param name="declaredName">The declared name to match exactly</param>
+        /// <param name="cancellationToken">The token that cancels the query</param>
+        /// <returns>The matching elements</returns>
+        internal async Task<IReadOnlyList<SysML2.NET.Core.POCO.Root.Elements.IElement>> FindByNameAsync(UsedCommitBrowser browser, string declaredName, CancellationToken cancellationToken)
+        {
+            var client = this.QueryBrowserClient(browser);
+
+            using var deferral = this.Assembler.DeferUsedElementEviction();
+
+            var query = CreateQuery("declaredName", PrimitiveConstraintRequestOperator.equalto, [ConstraintValue.From(declaredName)]);
+            var data = await PageReader.ReadAllAsync((parameters, token) => client.GetQueryResultsByProjectIdQueryPostAsync(browser.UsedProjectId, query, browser.UsedCommitId, parameters, cancellationToken: token),
+                cancellationToken: cancellationToken);
+
+            this.ThrowIfClosedSince(browser.Generation);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var matches = data.OfType<IElement>().ToList();
+            this.StoreBrowsed(browser, matches);
+
+            return this.QueryUsedElements(browser.UsedCommitId, matches.Select(match => match.Id));
+        }
+
+        /// <summary>
+        /// Releases the pins of a disposed handle, unless the session was closed since it was opened
+        /// </summary>
+        /// <param name="browser">The disposed handle</param>
+        internal void ReleaseBrowser(UsedCommitBrowser browser)
+        {
+            if (browser.Generation == this.generation)
+            {
+                this.Assembler.ReleaseUsedElements(browser.PinOwner);
+            }
+        }
+
+        /// <summary>
+        /// Resolves the direct references of elements of a browsed commit and pins them, with the targets read, under the handle
+        /// </summary>
+        /// <param name="browser">The handle on the used commit</param>
+        /// <param name="elementIds">The identifiers of the elements whose references are resolved</param>
+        /// <param name="cancellationToken">The token that cancels the reads</param>
+        /// <returns>The POCOs whose references were applied; identifiers the used commit does not store are skipped</returns>
+        internal async Task<IReadOnlyList<SysML2.NET.Core.POCO.Root.Elements.IElement>> ResolveBrowsedAsync(UsedCommitBrowser browser, IEnumerable<Guid> elementIds, CancellationToken cancellationToken)
+        {
+            var client = this.QueryBrowserClient(browser);
+
+            using var deferral = this.Assembler.DeferUsedElementEviction();
+
+            var stored = elementIds.Distinct().Where(elementId => this.Assembler.UsedElements.TryGetElement(browser.UsedCommitId, elementId, out _)).ToList();
+
+            if (stored.Count == 0)
+            {
+                return [];
+            }
+
+            var resolved = await this.ResolveUsedCommitAsync(client, browser.UsedCommitId, stored, browser.Generation, cancellationToken);
+
+            this.ThrowIfClosedSince(browser.Generation);
+            this.Assembler.PinUsedElements(browser.PinOwner, browser.UsedCommitId, stored);
+
+            return resolved;
+        }
+
+        /// <summary>
+        /// Rejects an empty used project or commit identifier
+        /// </summary>
+        /// <param name="usedProjectId">The project of the used commit</param>
+        /// <param name="usedCommitId">The used commit</param>
+        /// <exception cref="ArgumentException">An identifier is empty.</exception>
+        private static void ValidateUsedCommit(Guid usedProjectId, Guid usedCommitId)
+        {
+            if (usedProjectId == Guid.Empty)
+            {
+                throw new ArgumentException("A used project identifier is required.", nameof(usedProjectId));
+            }
+
+            if (usedCommitId == Guid.Empty)
+            {
+                throw new ArgumentException("A used commit identifier is required.", nameof(usedCommitId));
+            }
+        }
+
+        /// <summary>
+        /// Stores the elements read for a handle and opens it, unless the session was closed during the read
+        /// </summary>
+        /// <param name="usedProjectId">The project of the used commit</param>
+        /// <param name="usedCommitId">The used commit</param>
+        /// <param name="elements">The elements read, all pinned under the handle</param>
+        /// <param name="roots">The elements exposed as the handle's roots</param>
+        /// <param name="readGeneration">The connection generation at the start of the read</param>
+        /// <param name="cancellationToken">The token that cancels the read</param>
+        /// <returns>The handle</returns>
+        /// <exception cref="InvalidOperationException">The session was closed during the read.</exception>
+        private UsedCommitBrowser OpenBrowser(Guid usedProjectId, Guid usedCommitId, IReadOnlyCollection<IElement> elements, IEnumerable<IElement> roots, int readGeneration,
+            CancellationToken cancellationToken)
+        {
+            this.ThrowIfClosedSince(readGeneration);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var browser = new UsedCommitBrowser(this, usedProjectId, usedCommitId, readGeneration);
+            this.StoreBrowsed(browser, elements);
+            browser.Roots = this.QueryUsedElements(usedCommitId, roots.Select(root => root.Id));
+
+            return browser;
+        }
+
+        /// <summary>
+        /// Queries the connection a handle reads through
+        /// </summary>
+        /// <param name="browser">The handle</param>
+        /// <returns>The <see cref="Client"/></returns>
+        /// <exception cref="InvalidOperationException">The session was closed since the handle was opened.</exception>
+        private IPsmApiClient QueryBrowserClient(UsedCommitBrowser browser)
+        {
+            this.ThrowIfClosedSince(browser.Generation);
+            return this.QueryOpenClient();
+        }
+
+        /// <summary>
+        /// Queries the stored POCOs of <paramref name="elementIds"/> in a used commit, each listed once
+        /// </summary>
+        /// <param name="usedCommitId">The used commit</param>
+        /// <param name="elementIds">The identifiers of the elements</param>
+        /// <returns>The stored POCOs, in the order of <paramref name="elementIds"/></returns>
+        private IReadOnlyList<SysML2.NET.Core.POCO.Root.Elements.IElement> QueryUsedElements(Guid usedCommitId, IEnumerable<Guid> elementIds)
+        {
+            return [.. elementIds.Distinct()
+                .Select(elementId => this.Assembler.UsedElements.TryGetElement(usedCommitId, elementId, out var element) ? element : null)
+                .Where(element => element != null)];
+        }
+
+        /// <summary>
+        /// Reads the <paramref name="elementIds"/> a browsed commit does not store yet with one query, then pins every stored one under the handle
+        /// </summary>
+        /// <param name="client">The connection the handle reads through</param>
+        /// <param name="browser">The handle on the used commit</param>
+        /// <param name="elementIds">The identifiers of the elements</param>
+        /// <param name="cancellationToken">The token that cancels the read</param>
+        /// <returns>The completion of the read</returns>
+        /// <exception cref="InvalidOperationException">The session was closed during the read.</exception>
+        private async Task ReadMissingBrowsedAsync(IPsmApiClient client, UsedCommitBrowser browser, IReadOnlyCollection<Guid> elementIds, CancellationToken cancellationToken)
+        {
+            var missing = elementIds.Where(elementId => !this.Assembler.TryGetUsedElementDto(browser.UsedCommitId, elementId, out _)).ToHashSet();
+
+            if (missing.Count > 0)
+            {
+                var elements = await this.ReadUsedElementsAsync(client, browser.UsedProjectId, browser.UsedCommitId, missing, cancellationToken);
+
+                this.ThrowIfClosedSince(browser.Generation);
+                cancellationToken.ThrowIfCancellationRequested();
+                this.Assembler.SynchronizeUsed(browser.UsedCommitId, elements);
+            }
+
+            this.Assembler.PinUsedElements(browser.PinOwner, browser.UsedCommitId, elementIds.Where(elementId => this.Assembler.TryGetUsedElementDto(browser.UsedCommitId, elementId, out _)));
+        }
+
+        /// <summary>
+        /// Stores the elements read for a handle and pins them under it
+        /// </summary>
+        /// <param name="browser">The handle on the used commit</param>
+        /// <param name="elements">The elements read</param>
+        private void StoreBrowsed(UsedCommitBrowser browser, IReadOnlyCollection<IElement> elements)
+        {
+            this.Assembler.SynchronizeUsed(browser.UsedCommitId, elements);
+            this.Assembler.PinUsedElements(browser.PinOwner, browser.UsedCommitId, elements.Select(element => element.Id));
+        }
+
+        /// <summary>
+        /// Rejects an operation that started before the session was last closed
+        /// </summary>
+        /// <param name="readGeneration">The connection generation when the operation started</param>
+        /// <exception cref="InvalidOperationException">The session was closed since.</exception>
+        private void ThrowIfClosedSince(int readGeneration)
+        {
+            if (readGeneration != this.generation)
+            {
+                throw new InvalidOperationException("The session was closed since the operation started");
+            }
         }
 
         /// <summary>

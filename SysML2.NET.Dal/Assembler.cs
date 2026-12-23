@@ -45,9 +45,9 @@ namespace SysML2.NET.Dal
         private readonly Dictionary<(Guid UsedCommitId, Guid ElementId), PendingElement> pendingUsedElements = [];
 
         /// <summary>
-        /// The used elements each explicitly resolved used element references, keyed by used commit and element identifier
+        /// The commits each explicitly resolved used element searches and the used elements it references, keyed by used commit and element identifier
         /// </summary>
-        private readonly Dictionary<(Guid UsedCommitId, Guid ElementId), IReadOnlyCollection<(Guid UsedCommitId, Guid ElementId)>> usedElementTargets = [];
+        private readonly Dictionary<(Guid UsedCommitId, Guid ElementId), (IReadOnlyList<Guid> SearchCommitIds, IReadOnlyCollection<(Guid UsedCommitId, Guid ElementId)> Targets)> usedElementTargets = [];
 
         /// <summary>
         /// The DTO of every stored used element, from which its references are applied once explicitly requested
@@ -57,7 +57,7 @@ namespace SysML2.NET.Dal
         /// <summary>
         /// The store of the elements of used commits, mutated only by this assembler
         /// </summary>
-        private readonly UsedElementStore usedElementStore = new();
+        private readonly UsedElementStore usedElementStore;
 
         /// <summary>
         /// The loaded commit's elements with at least one reference resolved in a used commit, with their DTO and the used elements they reference, keyed by element identifier
@@ -65,11 +65,22 @@ namespace SysML2.NET.Dal
         private readonly Dictionary<Guid, (Core.DTO.Root.Elements.IElement Dto, IReadOnlyCollection<(Guid UsedCommitId, Guid ElementId)> UsedElements)> usedLinkedElements = [];
 
         /// <summary>
+        /// The number of open <see cref="DeferUsedElementEviction"/> scopes
+        /// </summary>
+        private int evictionDeferrals;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="Assembler"/> class.
         /// </summary>
-        public Assembler(ILoggerFactory loggerFactory = null)
+        /// <param name="loggerFactory">The <see cref="ILoggerFactory"/> used to set up logging, or <c>null</c> to disable logging</param>
+        /// <param name="usedElementCapacity">
+        /// The number of stored used elements above which unpinned ones are evicted, least recently used first; <c>null</c>, the default, stores them without a cap
+        /// </param>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="usedElementCapacity"/> is negative</exception>
+        public Assembler(ILoggerFactory loggerFactory = null, int? usedElementCapacity = null)
         {
             this.logger = loggerFactory == null ? NullLogger<Assembler>.Instance : loggerFactory.CreateLogger<Assembler>();
+            this.usedElementStore = new UsedElementStore(usedElementCapacity);
 
             this.Cache = new ConcurrentDictionary<Guid, Lazy<Core.POCO.Root.Elements.IElement>>();
         }
@@ -106,6 +117,19 @@ namespace SysML2.NET.Dal
         }
 
         /// <summary>
+        /// Defers the eviction of unpinned used elements until the returned scope, and every other open one, is disposed
+        /// </summary>
+        /// <remarks>
+        /// Without a scope, eviction runs as soon as <see cref="SynchronizeUsed"/> stores elements, before a caller can pin them.
+        /// </remarks>
+        /// <returns>The scope, whose disposal evicts what is above the capacity once no scope is open</returns>
+        public IDisposable DeferUsedElementEviction()
+        {
+            this.evictionDeferrals++;
+            return new EvictionDeferral(this);
+        }
+
+        /// <summary>
         /// Pins under <paramref name="owner"/> every used element the loaded commit's elements reference, and every used element reached from those through explicitly resolved references
         /// </summary>
         /// <param name="owner">The identifier of the pin owner</param>
@@ -117,24 +141,39 @@ namespace SysML2.NET.Dal
                 throw new ArgumentException("A pin owner identifier is required", nameof(owner));
             }
 
-            var pinned = this.QueryReferencedUsedElements().ToHashSet();
-            var reached = new Queue<(Guid UsedCommitId, Guid ElementId)>(pinned);
+            this.PinWithTargets(owner, this.QueryReferencedUsedElements());
+        }
 
-            while (reached.Count > 0)
+        /// <summary>
+        /// Pins under <paramref name="owner"/> the <paramref name="elementIds"/> of <paramref name="usedCommitId"/>, and every used element reached from those through explicitly resolved references
+        /// </summary>
+        /// <param name="owner">The identifier of the pin owner</param>
+        /// <param name="usedCommitId">The used commit holding the elements</param>
+        /// <param name="elementIds">The identifiers of the elements to pin, stored or not</param>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="owner"/> or <paramref name="usedCommitId"/> is empty</exception>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="elementIds"/> is null</exception>
+        public void PinUsedElements(Guid owner, Guid usedCommitId, IEnumerable<Guid> elementIds)
+        {
+            if (owner == Guid.Empty)
             {
-                if (this.usedElementTargets.TryGetValue(reached.Dequeue(), out var targets))
-                {
-                    foreach (var target in targets.Where(pinned.Add))
-                    {
-                        reached.Enqueue(target);
-                    }
-                }
+                throw new ArgumentException("A pin owner identifier is required", nameof(owner));
             }
 
-            foreach (var referenced in pinned.GroupBy(element => element.UsedCommitId))
+            if (usedCommitId == Guid.Empty)
             {
-                this.usedElementStore.Pin(owner, referenced.Key, referenced.Select(element => element.ElementId));
+                throw new ArgumentException("A used commit identifier is required", nameof(usedCommitId));
             }
+
+#if NET6_0_OR_GREATER
+            ArgumentNullException.ThrowIfNull(elementIds);
+#else
+            if (elementIds == null)
+            {
+                throw new ArgumentNullException(nameof(elementIds));
+            }
+#endif
+
+            this.PinWithTargets(owner, elementIds.Select(elementId => (usedCommitId, elementId)));
         }
 
         /// <summary>
@@ -198,11 +237,21 @@ namespace SysML2.NET.Dal
         }
 
         /// <summary>
-        /// Releases the pins held by <paramref name="owner"/>
+        /// Releases the pins held by <paramref name="owner"/>, then evicts what is above the capacity unless a <see cref="DeferUsedElementEviction"/> scope is open
         /// </summary>
         /// <param name="owner">The identifier of the pin owner</param>
         /// <returns><c>true</c> when <paramref name="owner"/> held pins</returns>
-        public bool ReleaseUsedElements(Guid owner) => this.usedElementStore.Release(owner);
+        public bool ReleaseUsedElements(Guid owner)
+        {
+            var isReleased = this.usedElementStore.Release(owner);
+
+            if (isReleased)
+            {
+                this.TrimUsedElements();
+            }
+
+            return isReleased;
+        }
 
         /// <summary>
         /// Applies the references of stored used elements on explicit request, so that they stay linked from then on
@@ -481,6 +530,7 @@ namespace SysML2.NET.Dal
         /// <remarks>
         /// A commit is immutable, so an element already stored for <paramref name="usedCommitId"/> is kept, with any references applied by <see cref="ResolveUsedReferences"/>, and its DTO ignored.
         /// The references of a new used element stay unresolved, even when their targets are stored, until <see cref="ResolveUsedReferences"/> is called for it.
+        /// What is above the capacity is then evicted, unless a <see cref="DeferUsedElementEviction"/> scope is open.
         /// </remarks>
         /// <returns>The POCOs whose references were re-applied</returns>
         /// <exception cref="ArgumentException">Thrown when <paramref name="usedCommitId"/> is empty</exception>
@@ -516,8 +566,20 @@ namespace SysML2.NET.Dal
                 this.logger.LogDebug("A total of {AddedCount} used elements of commit {UsedCommitId} have been stored", addedCount, usedCommitId);
             }
 
-            return this.Relink();
+            var relinked = this.Relink();
+            this.TrimUsedElements();
+
+            return relinked;
         }
+
+        /// <summary>
+        /// Queries the DTO a stored used element was created from
+        /// </summary>
+        /// <param name="usedCommitId">The used commit holding the element</param>
+        /// <param name="elementId">The identifier of the element</param>
+        /// <param name="dto">The DTO, or <c>null</c> when the element is not stored</param>
+        /// <returns><c>true</c> when the element is stored</returns>
+        public bool TryGetUsedElementDto(Guid usedCommitId, Guid elementId, out Core.DTO.Root.Elements.IElement dto) => this.usedElementDtos.TryGetValue((usedCommitId, elementId), out dto);
 
         /// <summary>
         /// Asserts whether the <paramref name="lookup"/> now holds the target of one of the unresolved references of <paramref name="pending"/>.
@@ -583,7 +645,7 @@ namespace SysML2.NET.Dal
             var lookup = this.CreateUsedLookup(usedCommitId, searchCommitIds);
             poco.UpdateReferenceProperties(dto, lookup);
             Track(this.pendingUsedElements, (usedCommitId, poco.Id), dto, lookup, searchCommitIds);
-            this.usedElementTargets[(usedCommitId, poco.Id)] = lookup.ResolvedUsedElements;
+            this.usedElementTargets[(usedCommitId, poco.Id)] = (searchCommitIds, lookup.ResolvedUsedElements);
         }
 
         /// <summary>
@@ -595,6 +657,74 @@ namespace SysML2.NET.Dal
         private ElementLookup CreateUsedLookup(Guid usedCommitId, IReadOnlyList<Guid> searchCommitIds)
         {
             return new ElementLookup(NoLoadedElements, this.usedElementStore, [usedCommitId, .. searchCommitIds]);
+        }
+
+        /// <summary>
+        /// Closes one <see cref="DeferUsedElementEviction"/> scope, evicting what is above the capacity once none is open
+        /// </summary>
+        private void EndEvictionDeferral()
+        {
+            this.evictionDeferrals--;
+            this.TrimUsedElements();
+        }
+
+        /// <summary>
+        /// Drops what the assembler records about evicted used elements and re-applies the references of the elements that pointed to them
+        /// </summary>
+        /// <param name="evicted">The keys of the evicted used elements</param>
+        private void ForgetEvictedUsedElements(IReadOnlyCollection<(Guid UsedCommitId, Guid ElementId)> evicted)
+        {
+            var evictedKeys = evicted.ToHashSet();
+
+            foreach (var key in evictedKeys)
+            {
+                this.usedElementDtos.Remove(key);
+                this.usedElementTargets.Remove(key);
+                this.pendingUsedElements.Remove(key);
+            }
+
+            foreach (var (key, resolution) in this.usedElementTargets.Where(entry => entry.Value.Targets.Any(evictedKeys.Contains)).ToList())
+            {
+                if (this.usedElementStore.TryGetElement(key.UsedCommitId, key.ElementId, out var poco) && this.usedElementDtos.TryGetValue(key, out var dto))
+                {
+                    this.ApplyUsedReferences(key.UsedCommitId, poco, dto, resolution.SearchCommitIds);
+                }
+            }
+
+            foreach (var (elementId, link) in this.usedLinkedElements.Where(entry => entry.Value.UsedElements.Any(evictedKeys.Contains)).ToList())
+            {
+                if (this.Cache.TryGetValue(elementId, out var lazyPoco))
+                {
+                    this.ApplyReferences(lazyPoco.Value, link.Dto);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Pins under <paramref name="owner"/> the <paramref name="keys"/> and every used element reached from them through explicitly resolved references
+        /// </summary>
+        /// <param name="owner">The identifier of the pin owner</param>
+        /// <param name="keys">The keys of the used elements to pin</param>
+        private void PinWithTargets(Guid owner, IEnumerable<(Guid UsedCommitId, Guid ElementId)> keys)
+        {
+            var pinned = keys.ToHashSet();
+            var reached = new Queue<(Guid UsedCommitId, Guid ElementId)>(pinned);
+
+            while (reached.Count > 0)
+            {
+                if (this.usedElementTargets.TryGetValue(reached.Dequeue(), out var resolution))
+                {
+                    foreach (var target in resolution.Targets.Where(pinned.Add))
+                    {
+                        reached.Enqueue(target);
+                    }
+                }
+            }
+
+            foreach (var referenced in pinned.GroupBy(element => element.UsedCommitId))
+            {
+                this.usedElementStore.Pin(owner, referenced.Key, referenced.Select(element => element.ElementId));
+            }
         }
 
         /// <summary>
@@ -659,6 +789,59 @@ namespace SysML2.NET.Dal
             }
 
             return deletedCount;
+        }
+
+        /// <summary>
+        /// Evicts the unpinned used elements above the capacity, unless a <see cref="DeferUsedElementEviction"/> scope is open, and logs when pinned ones alone exceed it
+        /// </summary>
+        private void TrimUsedElements()
+        {
+            if (this.evictionDeferrals > 0)
+            {
+                return;
+            }
+
+            var evicted = this.usedElementStore.Trim();
+
+            if (evicted.Count > 0)
+            {
+                this.ForgetEvictedUsedElements(evicted);
+            }
+
+            if (this.usedElementStore.Count > this.usedElementStore.Capacity && this.logger.IsEnabled(LogLevel.Warning))
+            {
+                this.logger.LogWarning("{PinnedCount} pinned used elements are kept above the capacity of {Capacity}", this.usedElementStore.Count, this.usedElementStore.Capacity);
+            }
+        }
+
+        /// <summary>
+        /// A scope of <see cref="DeferUsedElementEviction"/>, closed once whatever the number of disposals.
+        /// </summary>
+        private sealed class EvictionDeferral : IDisposable
+        {
+            /// <summary>
+            /// The assembler whose eviction is deferred, or <c>null</c> once the scope is closed.
+            /// </summary>
+            private Assembler assembler;
+
+            /// <summary>
+            /// Initializes a new instance of the <see cref="EvictionDeferral"/> class.
+            /// </summary>
+            /// <param name="assembler">The assembler whose eviction is deferred</param>
+            public EvictionDeferral(Assembler assembler)
+            {
+                this.assembler = assembler;
+            }
+
+            /// <summary>
+            /// Closes the scope, evicting what is above the capacity once no other scope is open.
+            /// </summary>
+            public void Dispose()
+            {
+                var deferring = this.assembler;
+                this.assembler = null;
+                deferring?.EndEvictionDeferral();
+            }
         }
 
         /// <summary>

@@ -19,14 +19,14 @@ namespace SysML2.NET.Dal
     /// Holds the elements of used project commits (Systems Modeling API and Services §7.1.2), each stored once per commit and kept while a pin owner needs it.
     /// </summary>
     /// <remarks>
-    /// A commit is immutable, so a stored element is never updated. The store is not thread-safe.
+    /// A commit is immutable, so a stored element is never updated and an evicted one can be read again. The store is not thread-safe.
     /// </remarks>
     public class UsedElementStore : IReadOnlyUsedElementStore
     {
         /// <summary>
-        /// The stored elements, keyed by used commit and element identifier.
+        /// The stored elements, keyed by used commit and element identifier, each with its node in the <see cref="usageOrder"/>.
         /// </summary>
-        private readonly Dictionary<(Guid UsedCommitId, Guid ElementId), IElement> elements = [];
+        private readonly Dictionary<(Guid UsedCommitId, Guid ElementId), LinkedListNode<((Guid UsedCommitId, Guid ElementId) Key, IElement Element)>> elements = [];
 
         /// <summary>
         /// The keys pinned by each pin owner.
@@ -34,12 +34,44 @@ namespace SysML2.NET.Dal
         private readonly Dictionary<Guid, HashSet<(Guid UsedCommitId, Guid ElementId)>> pins = [];
 
         /// <summary>
+        /// The stored elements, least recently used first.
+        /// </summary>
+        private readonly LinkedList<((Guid UsedCommitId, Guid ElementId) Key, IElement Element)> usageOrder = new();
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="UsedElementStore"/> class without a capacity.
+        /// </summary>
+        public UsedElementStore() : this(null)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="UsedElementStore"/> class.
+        /// </summary>
+        /// <param name="capacity">The number of elements above which <see cref="Trim"/> evicts unpinned ones, or <c>null</c> for no capacity</param>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="capacity"/> is negative</exception>
+        public UsedElementStore(int? capacity)
+        {
+            if (capacity < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(capacity), capacity, "The capacity may not be negative.");
+            }
+
+            this.Capacity = capacity;
+        }
+
+        /// <summary>
+        /// Gets the number of elements above which <see cref="Trim"/> evicts unpinned ones, or <c>null</c> when the store has no capacity.
+        /// </summary>
+        public int? Capacity { get; }
+
+        /// <summary>
         /// Gets the number of stored elements.
         /// </summary>
         public int Count => this.elements.Count;
 
         /// <summary>
-        /// Stores <paramref name="element"/> as an element of <paramref name="usedCommitId"/>, unless that commit already holds an element with its identifier.
+        /// Stores <paramref name="element"/> as an element of <paramref name="usedCommitId"/>, unless that commit already holds an element with its identifier, and marks it as the most recently used.
         /// </summary>
         /// <param name="usedCommitId">The identifier of the used commit the element belongs to</param>
         /// <param name="element">The element to store</param>
@@ -61,12 +93,13 @@ namespace SysML2.NET.Dal
 
             var key = (usedCommitId, element.Id);
 
-            if (this.elements.ContainsKey(key))
+            if (this.elements.TryGetValue(key, out var stored))
             {
+                this.MarkUsed(stored);
                 return false;
             }
 
-            this.elements.Add(key, element);
+            this.elements.Add(key, this.usageOrder.AddLast((key, element)));
             return true;
         }
 
@@ -76,6 +109,7 @@ namespace SysML2.NET.Dal
         public void Clear()
         {
             this.elements.Clear();
+            this.usageOrder.Clear();
             this.pins.Clear();
         }
 
@@ -123,13 +157,13 @@ namespace SysML2.NET.Dal
         }
 
         /// <summary>
-        /// Queries the stored elements that no pin owner pins.
+        /// Queries the stored elements that no pin owner pins, least recently used first.
         /// </summary>
         /// <returns>The used commit and element identifiers of the unpinned elements</returns>
         public IReadOnlyList<(Guid UsedCommitId, Guid ElementId)> QueryUnpinned()
         {
-            var pinned = this.pins.Values.SelectMany(keys => keys).ToHashSet();
-            return this.elements.Keys.Where(key => !pinned.Contains(key)).ToList();
+            var pinned = this.QueryPinnedKeys();
+            return [.. this.usageOrder.Select(entry => entry.Key).Where(key => !pinned.Contains(key))];
         }
 
         /// <summary>
@@ -140,13 +174,46 @@ namespace SysML2.NET.Dal
         public bool Release(Guid owner) => this.pins.Remove(owner);
 
         /// <summary>
-        /// Queries the element <paramref name="elementId"/> of <paramref name="usedCommitId"/>.
+        /// Evicts unpinned elements, least recently used first, until the store holds no more than <see cref="Capacity"/> elements or only pinned ones remain.
+        /// </summary>
+        /// <returns>The used commit and element identifiers of the evicted elements; empty when the store has no capacity or is within it</returns>
+        public IReadOnlyList<(Guid UsedCommitId, Guid ElementId)> Trim()
+        {
+            if (this.Capacity is not { } capacity || this.elements.Count <= capacity)
+            {
+                return [];
+            }
+
+            var evicted = this.QueryUnpinned().Take(this.elements.Count - capacity).ToList();
+
+            foreach (var key in evicted)
+            {
+                this.usageOrder.Remove(this.elements[key]);
+                this.elements.Remove(key);
+            }
+
+            return evicted;
+        }
+
+        /// <summary>
+        /// Queries the element <paramref name="elementId"/> of <paramref name="usedCommitId"/>, marking it as the most recently used when it is stored.
         /// </summary>
         /// <param name="usedCommitId">The identifier of the used commit</param>
         /// <param name="elementId">The identifier of the element</param>
         /// <param name="element">The element, or <c>null</c> when it is not stored</param>
         /// <returns><c>true</c> when the element is stored</returns>
-        public bool TryGetElement(Guid usedCommitId, Guid elementId, out IElement element) => this.elements.TryGetValue((usedCommitId, elementId), out element);
+        public bool TryGetElement(Guid usedCommitId, Guid elementId, out IElement element)
+        {
+            if (!this.elements.TryGetValue((usedCommitId, elementId), out var stored))
+            {
+                element = null;
+                return false;
+            }
+
+            this.MarkUsed(stored);
+            element = stored.Value.Element;
+            return true;
+        }
 
         /// <summary>
         /// Rejects an empty used commit identifier.
@@ -173,5 +240,21 @@ namespace SysML2.NET.Dal
                 throw new ArgumentException("A pin owner identifier is required.", nameof(owner));
             }
         }
+
+        /// <summary>
+        /// Moves a stored element to the most recently used end of the <see cref="usageOrder"/>.
+        /// </summary>
+        /// <param name="stored">The node of the stored element</param>
+        private void MarkUsed(LinkedListNode<((Guid UsedCommitId, Guid ElementId) Key, IElement Element)> stored)
+        {
+            this.usageOrder.Remove(stored);
+            this.usageOrder.AddLast(stored);
+        }
+
+        /// <summary>
+        /// Queries the keys pinned by at least one pin owner.
+        /// </summary>
+        /// <returns>The pinned used commit and element identifiers</returns>
+        private HashSet<(Guid UsedCommitId, Guid ElementId)> QueryPinnedKeys() => this.pins.Values.SelectMany(keys => keys).ToHashSet();
     }
 }

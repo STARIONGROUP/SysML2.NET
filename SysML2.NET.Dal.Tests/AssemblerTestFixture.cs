@@ -15,6 +15,10 @@ namespace SysML2.NET.Dal.Tests
     using System.Globalization;
     using System.Linq;
 
+    using Microsoft.Extensions.Logging;
+
+    using Moq;
+
     using NUnit.Framework;
 
 	using SysML2.NET.Dal;
@@ -733,6 +737,178 @@ namespace SysML2.NET.Dal.Tests
                 Assert.That(this.assembler.UsedElements.IsPinned(kernelCommitId, kernelTargetDto.Id), Is.True);
                 Assert.That(this.assembler.UsedElements.IsPinned(usedCommitId, unreferencedDependencyDto.Id), Is.False);
                 Assert.That(this.assembler.UsedElements.IsPinned(usedCommitId, unreferencedTargetDto.Id), Is.False);
+            }
+        }
+
+        [Test]
+        public void VerifyConstructor()
+        {
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => new Assembler(null, -1), Throws.TypeOf<ArgumentOutOfRangeException>());
+                Assert.That(this.assembler.UsedElements.Capacity, Is.Null);
+                Assert.That(new Assembler(null, 2).UsedElements.Capacity, Is.EqualTo(2));
+            }
+        }
+
+        [Test]
+        public void VerifyDeferUsedElementEviction()
+        {
+            var logger = new Mock<ILogger>();
+            logger.Setup(log => log.IsEnabled(LogLevel.Warning)).Returns(true);
+            var loggerFactory = new Mock<ILoggerFactory>();
+            loggerFactory.Setup(factory => factory.CreateLogger(It.IsAny<string>())).Returns(logger.Object);
+            var bounded = new Assembler(loggerFactory.Object, 1);
+            var usedCommitId = Guid.NewGuid();
+            var owner = Guid.NewGuid();
+            var firstDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            var secondDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            var thirdDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+
+            var deferral = bounded.DeferUsedElementEviction();
+            var nestedDeferral = bounded.DeferUsedElementEviction();
+            bounded.SynchronizeUsed(usedCommitId, [firstDto, secondDto, thirdDto]);
+            nestedDeferral.Dispose();
+
+            Assert.That(bounded.UsedElements.Count, Is.EqualTo(3));
+
+            bounded.PinUsedElements(owner, usedCommitId, [firstDto.Id, secondDto.Id]);
+            deferral.Dispose();
+            deferral.Dispose();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(bounded.UsedElements.Count, Is.EqualTo(2));
+                Assert.That(bounded.UsedElements.TryGetElement(usedCommitId, thirdDto.Id, out _), Is.False);
+                Assert.That(bounded.TryGetUsedElementDto(usedCommitId, thirdDto.Id, out _), Is.False);
+                Assert.That(bounded.UsedElements.IsPinned(usedCommitId, firstDto.Id), Is.True);
+                Assert.That(bounded.UsedElements.IsPinned(usedCommitId, secondDto.Id), Is.True);
+            }
+
+            logger.Verify(log => log.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.IsAny<Exception>(), It.IsAny<Func<It.IsAnyType, Exception, string>>()), Times.Once);
+
+            var unprotectedDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            bounded.SynchronizeUsed(usedCommitId, [unprotectedDto]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(bounded.UsedElements.TryGetElement(usedCommitId, unprotectedDto.Id, out _), Is.False);
+                Assert.That(bounded.UsedElements.Count, Is.EqualTo(2));
+            }
+
+            bounded.ReleaseUsedElements(owner);
+
+            Assert.That(bounded.UsedElements.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void VerifyPinUsedElements()
+        {
+            var usedCommitId = Guid.NewGuid();
+            var kernelCommitId = Guid.NewGuid();
+            var owner = Guid.NewGuid();
+            var otherOwner = Guid.NewGuid();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => this.assembler.PinUsedElements(Guid.Empty, usedCommitId, []), Throws.TypeOf<ArgumentException>());
+                Assert.That(() => this.assembler.PinUsedElements(owner, Guid.Empty, []), Throws.TypeOf<ArgumentException>());
+                Assert.That(() => this.assembler.PinUsedElements(owner, usedCommitId, null), Throws.TypeOf<ArgumentNullException>());
+            }
+
+            var targetDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            var dependencyDto = new Core.DTO.Root.Dependencies.Dependency { Id = Guid.NewGuid(), Supplier = [targetDto.Id] };
+            var unrelatedDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            this.assembler.SynchronizeUsed(usedCommitId, [dependencyDto, unrelatedDto]);
+            this.assembler.SynchronizeUsed(kernelCommitId, [targetDto]);
+
+            this.assembler.PinUsedElements(owner, usedCommitId, [dependencyDto.Id]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.assembler.UsedElements.IsPinned(usedCommitId, dependencyDto.Id), Is.True);
+                Assert.That(this.assembler.UsedElements.IsPinned(kernelCommitId, targetDto.Id), Is.False);
+                Assert.That(this.assembler.UsedElements.IsPinned(usedCommitId, unrelatedDto.Id), Is.False);
+            }
+
+            this.assembler.ResolveUsedReferences(usedCommitId, [dependencyDto.Id], [kernelCommitId]);
+            this.assembler.PinUsedElements(otherOwner, usedCommitId, [dependencyDto.Id]);
+
+            Assert.That(this.assembler.UsedElements.IsPinned(kernelCommitId, targetDto.Id), Is.True);
+
+            this.assembler.ReleaseUsedElements(otherOwner);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.assembler.UsedElements.IsPinned(kernelCommitId, targetDto.Id), Is.False);
+                Assert.That(this.assembler.UsedElements.IsPinned(usedCommitId, dependencyDto.Id), Is.True);
+            }
+        }
+
+        [Test]
+        public void VerifyTryGetUsedElementDto()
+        {
+            var usedCommitId = Guid.NewGuid();
+            var dto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.assembler.TryGetUsedElementDto(usedCommitId, dto.Id, out var missing), Is.False);
+                Assert.That(missing, Is.Null);
+            }
+
+            this.assembler.SynchronizeUsed(usedCommitId, [dto]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.assembler.TryGetUsedElementDto(usedCommitId, dto.Id, out var stored), Is.True);
+                Assert.That(stored, Is.SameAs(dto));
+                Assert.That(this.assembler.TryGetUsedElementDto(Guid.NewGuid(), dto.Id, out _), Is.False);
+            }
+        }
+
+        [Test]
+        public void SynchronizeUsed_AboveTheCapacity_EvictsTheLeastRecentlyUsedAndUnlinksWhatReferencedIt()
+        {
+            var bounded = new Assembler(null, 2);
+            var usedCommitId = Guid.NewGuid();
+            var targetDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            var usedDependencyDto = new Core.DTO.Root.Dependencies.Dependency { Id = Guid.NewGuid(), Supplier = [targetDto.Id] };
+            var loadedDependencyDto = new Core.DTO.Root.Dependencies.Dependency { Id = Guid.NewGuid(), Supplier = [targetDto.Id] };
+
+            bounded.SynchronizeUsed(usedCommitId, [targetDto, usedDependencyDto]);
+            bounded.ResolveUsedReferences(usedCommitId, [usedDependencyDto.Id], []);
+            bounded.SetUsedCommits([usedCommitId]);
+            bounded.Synchronize([loadedDependencyDto]);
+            bounded.UsedElements.TryGetElement(usedCommitId, usedDependencyDto.Id, out var usedElement);
+
+            var usedDependency = (Core.POCO.Root.Dependencies.Dependency)usedElement;
+            var loadedDependency = (Core.POCO.Root.Dependencies.Dependency)bounded.Cache[loadedDependencyDto.Id].Value;
+
+            Assert.That(usedDependency.Supplier, Has.Count.EqualTo(1));
+
+            bounded.SynchronizeUsed(usedCommitId, [new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() }]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(bounded.UsedElements.TryGetElement(usedCommitId, targetDto.Id, out _), Is.False);
+                Assert.That(usedDependency.Supplier, Has.Count.EqualTo(0));
+                Assert.That(loadedDependency.Supplier, Has.Count.EqualTo(0));
+                Assert.That(bounded.QueryUnresolvedUsedReferences(), Is.EqualTo([new UnresolvedReference(usedDependency, "supplier", targetDto.Id)]));
+                Assert.That(bounded.QueryUnresolvedReferences(), Is.EqualTo([new UnresolvedReference(loadedDependency, "supplier", targetDto.Id)]));
+                Assert.That(bounded.QueryReferencedUsedElements(), Has.Count.EqualTo(0));
+            }
+
+            bounded.SynchronizeUsed(usedCommitId, [new Core.DTO.Kernel.Packages.Package { Id = targetDto.Id }]);
+            bounded.UsedElements.TryGetElement(usedCommitId, targetDto.Id, out var refetchedTarget);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(usedDependency.Supplier, Is.EqualTo([refetchedTarget]));
+                Assert.That(loadedDependency.Supplier, Is.EqualTo([refetchedTarget]));
+                Assert.That(bounded.QueryUnresolvedReferences(), Has.Count.EqualTo(0));
+                Assert.That(bounded.QueryUnresolvedUsedReferences(), Has.Count.EqualTo(0));
+                Assert.That(bounded.UsedElements.Count, Is.EqualTo(2));
             }
         }
 

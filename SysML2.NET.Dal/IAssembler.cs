@@ -43,10 +43,24 @@ namespace SysML2.NET.Dal
         void ClearUsedElements();
 
         /// <summary>
+        /// Defers the eviction of unpinned used elements until the returned scope, and every other open one, is disposed
+        /// </summary>
+        /// <returns>The scope, whose disposal evicts what is above the capacity once no scope is open</returns>
+        IDisposable DeferUsedElementEviction();
+
+        /// <summary>
         /// Pins under <paramref name="owner"/> every used element the loaded commit's elements reference, and every used element reached from those through explicitly resolved references
         /// </summary>
         /// <param name="owner">The identifier of the pin owner</param>
         void PinReferencedUsedElements(Guid owner);
+
+        /// <summary>
+        /// Pins under <paramref name="owner"/> the <paramref name="elementIds"/> of <paramref name="usedCommitId"/>, and every used element reached from those through explicitly resolved references
+        /// </summary>
+        /// <param name="owner">The identifier of the pin owner</param>
+        /// <param name="usedCommitId">The used commit holding the elements</param>
+        /// <param name="elementIds">The identifiers of the elements to pin, stored or not</param>
+        void PinUsedElements(Guid owner, Guid usedCommitId, IEnumerable<Guid> elementIds);
 
         /// <summary>
         /// Queries the used elements the loaded commit's elements reference, each listed once
@@ -73,7 +87,7 @@ namespace SysML2.NET.Dal
         IReadOnlyList<Core.POCO.Root.Elements.IElement> Relink();
 
         /// <summary>
-        /// Releases the pins held by <paramref name="owner"/>
+        /// Releases the pins held by <paramref name="owner"/>, then evicts what is above the capacity unless a <see cref="DeferUsedElementEviction"/> scope is open
         /// </summary>
         /// <param name="owner">The identifier of the pin owner</param>
         /// <returns><c>true</c> when <paramref name="owner"/> held pins</returns>
@@ -129,11 +143,20 @@ namespace SysML2.NET.Dal
         void Synchronize(IEnumerable<PIM.DTO.DataVersion> versions);
 
         /// <summary>
-        /// Stores the elements of a used commit, then re-links the POCOs that were waiting for them
+        /// Stores the elements of a used commit, re-links the POCOs that were waiting for them, then evicts what is above the capacity unless a <see cref="DeferUsedElementEviction"/> scope is open
         /// </summary>
         /// <param name="usedCommitId">The used commit holding the <paramref name="dtos"/></param>
         /// <param name="dtos">The elements of the used commit</param>
         /// <returns>The POCOs whose references were re-applied</returns>
         IReadOnlyList<Core.POCO.Root.Elements.IElement> SynchronizeUsed(Guid usedCommitId, IEnumerable<Core.DTO.Root.Elements.IElement> dtos);
+
+        /// <summary>
+        /// Queries the DTO a stored used element was created from
+        /// </summary>
+        /// <param name="usedCommitId">The used commit holding the element</param>
+        /// <param name="elementId">The identifier of the element</param>
+        /// <param name="dto">The DTO, or <c>null</c> when the element is not stored</param>
+        /// <returns><c>true</c> when the element is stored</returns>
+        bool TryGetUsedElementDto(Guid usedCommitId, Guid elementId, out Core.DTO.Root.Elements.IElement dto);
     }
 }

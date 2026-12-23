@@ -24,6 +24,11 @@ namespace SysML2.NET.Dal
     public interface IReadOnlyUsedElementStore
     {
         /// <summary>
+        /// Gets the number of elements above which unpinned ones are evicted, least recently used first, or <c>null</c> when the store has no capacity.
+        /// </summary>
+        int? Capacity { get; }
+
+        /// <summary>
         /// Gets the number of stored elements.
         /// </summary>
         int Count { get; }
@@ -37,13 +42,13 @@ namespace SysML2.NET.Dal
         bool IsPinned(Guid usedCommitId, Guid elementId);
 
         /// <summary>
-        /// Queries the stored elements that no owner pins, which may be evicted.
+        /// Queries the stored elements that no owner pins, which may be evicted, least recently used first.
         /// </summary>
         /// <returns>The keys of the unpinned elements</returns>
         IReadOnlyList<(Guid UsedCommitId, Guid ElementId)> QueryUnpinned();
 
         /// <summary>
-        /// Queries the element identified by <paramref name="elementId"/> in <paramref name="usedCommitId"/>.
+        /// Queries the element identified by <paramref name="elementId"/> in <paramref name="usedCommitId"/>, marking it as the most recently used when it is stored.
         /// </summary>
         /// <param name="usedCommitId">The used commit</param>
         /// <param name="elementId">The identifier of the element</param>
