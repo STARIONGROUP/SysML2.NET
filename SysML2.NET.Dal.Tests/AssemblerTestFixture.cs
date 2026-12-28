@@ -427,6 +427,77 @@ namespace SysML2.NET.Dal.Tests
         }
 
         [Test]
+        public void Synchronize_WithChildrenBeforeTheirOwners_KeepsTheOwnedRelationshipOrder()
+        {
+            var ownerDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            var membershipDtos = new List<Core.DTO.Root.Namespaces.OwningMembership>();
+            var memberDtos = new List<Core.DTO.Kernel.Packages.Package>();
+
+            for (var memberIndex = 0; memberIndex < 40; memberIndex++)
+            {
+                var membershipDto = new Core.DTO.Root.Namespaces.OwningMembership { Id = Guid.NewGuid(), OwningRelatedElement = ownerDto.Id };
+                var memberDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid(), OwningRelationship = membershipDto.Id };
+                membershipDto.OwnedRelatedElement = [memberDto.Id];
+                membershipDtos.Add(membershipDto);
+                memberDtos.Add(memberDto);
+            }
+
+            ownerDto.OwnedRelationship = [..membershipDtos.Select(membershipDto => membershipDto.Id)];
+
+            this.assembler.Synchronize([..membershipDtos.AsEnumerable().Reverse(), ..memberDtos.AsEnumerable().Reverse(), ownerDto]);
+
+            var owner = this.assembler.Cache[ownerDto.Id].Value;
+            var memberships = membershipDtos.Select(membershipDto => (Core.POCO.Root.Elements.IRelationship)this.assembler.Cache[membershipDto.Id].Value).ToList();
+            var members = memberDtos.Select(memberDto => this.assembler.Cache[memberDto.Id].Value).ToList();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(owner.OwnedRelationship, Is.EqualTo(memberships));
+                Assert.That(memberships.SelectMany(membership => membership.OwnedRelatedElement), Is.EqualTo(members));
+            }
+
+            var secondOwnerDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            var movedIndices = Enumerable.Range(0, memberships.Count).Where(memberIndex => memberIndex % 2 == 1).ToList();
+            var keptIndices = Enumerable.Range(0, memberships.Count).Where(memberIndex => memberIndex % 2 == 0).ToList();
+
+            foreach (var memberIndex in movedIndices)
+            {
+                membershipDtos[memberIndex].OwningRelatedElement = secondOwnerDto.Id;
+            }
+
+            secondOwnerDto.OwnedRelationship = [..movedIndices.Select(memberIndex => membershipDtos[memberIndex].Id)];
+            ownerDto.OwnedRelationship = [..keptIndices.Select(memberIndex => membershipDtos[memberIndex].Id)];
+
+            this.assembler.Synchronize([..movedIndices.Select(memberIndex => membershipDtos[memberIndex]), secondOwnerDto, ownerDto]);
+
+            var pendingAfterMove = ((Core.POCO.Root.Elements.IContainedElement)owner).OwnedRelationship.HasPendingRemovals;
+            var secondOwner = this.assembler.Cache[secondOwnerDto.Id].Value;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(owner.OwnedRelationship, Is.EqualTo(keptIndices.Select(memberIndex => memberships[memberIndex])));
+                Assert.That(secondOwner.OwnedRelationship, Is.EqualTo(movedIndices.Select(memberIndex => memberships[memberIndex])));
+                Assert.That(pendingAfterMove, Is.False);
+            }
+
+            var deletedIndices = keptIndices.Where(memberIndex => memberIndex % 4 == 0).ToList();
+
+            this.assembler.Synchronize([], [..deletedIndices.Select(memberIndex => membershipDtos[memberIndex].Id), ..deletedIndices.Select(memberIndex => memberDtos[memberIndex].Id)]);
+
+            var pendingAfterDeletion = ((Core.POCO.Root.Elements.IContainedElement)owner).OwnedRelationship.HasPendingRemovals;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(owner.OwnedRelationship, Is.EqualTo(keptIndices.Where(memberIndex => memberIndex % 4 == 2).Select(memberIndex => memberships[memberIndex])));
+                Assert.That(deletedIndices.Select(memberIndex => memberships[memberIndex].OwningRelatedElement), Is.All.Null);
+                Assert.That(deletedIndices.Select(memberIndex => members[memberIndex].OwningRelationship), Is.All.Null);
+                Assert.That(secondOwner.OwnedRelationship, Is.EqualTo(movedIndices.Select(memberIndex => memberships[memberIndex])));
+                Assert.That(this.assembler.Cache, Has.Count.EqualTo(2 + (2 * (memberships.Count - deletedIndices.Count))));
+                Assert.That(pendingAfterDeletion, Is.False);
+            }
+        }
+
+        [Test]
         public void Synchronize_WithGrowingDtoSequence_DoesNotRescanTheSequencePerElement()
         {
             var smallModel = new EnumerationCountingElements(64);

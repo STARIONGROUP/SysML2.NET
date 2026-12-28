@@ -18,6 +18,8 @@ namespace SysML2.NET.Dal
     using Microsoft.Extensions.Logging;
     using Microsoft.Extensions.Logging.Abstractions;
 
+    using SysML2.NET.Collections;
+
     /// <summary>
     /// The purpose of the <see cref="IAssembler"/> is to assemble a SysML2.NET POCO object graph from a
     /// list of data-transfer-objects (DTO)
@@ -100,6 +102,7 @@ namespace SysML2.NET.Dal
                 throw new ArgumentException($"The element with identifier {contradiction.Id} is both provided and deleted", nameof(deletedIdentifiers));
             }
 
+            using var containmentBatch = ContainmentBatch.Begin();
             var sw = Stopwatch.StartNew();
 
             var deletedCount = this.RemoveDeletedElements(deleted);

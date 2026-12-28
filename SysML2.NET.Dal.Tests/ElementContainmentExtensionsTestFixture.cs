@@ -87,6 +87,19 @@ namespace SysML2.NET.Dal.Tests
                 Assert.That(firstMembership.OwnedRelatedElement, Is.EqualTo([member]));
             }
 
+            var strayMembership = Cached(new Core.POCO.Root.Namespaces.OwningMembership { Id = Guid.NewGuid() }, cache);
+            ((Core.POCO.Root.Elements.IContainedRelationship)strayMembership).OwningRelatedElement = otherPackage;
+            packageDto.OwnedRelationship = [strayMembership.Id];
+
+            package.UpdateContainment(packageDto, cache);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(package.OwnedRelationship, Is.EqualTo([strayMembership]));
+                Assert.That(strayMembership.OwningRelatedElement, Is.SameAs(package));
+                Assert.That(otherPackage.OwnedRelationship, Is.EqualTo([secondMembership]));
+            }
+
             var otherPackageDto = new Core.DTO.Kernel.Packages.Package { Id = otherPackage.Id, OwnedRelationship = [member.Id] };
 
             Assert.That(() => otherPackage.UpdateContainment(otherPackageDto, cache), Throws.TypeOf<InvalidOperationException>());

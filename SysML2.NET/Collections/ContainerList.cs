@@ -10,8 +10,10 @@
 namespace SysML2.NET.Collections
 {
     using System;
+    using System.Collections;
     using System.Collections.Generic;
     using System.Collections.ObjectModel;
+    using System.Linq;
 
     using SysML2.NET.Core.POCO.Root.Elements;
 
@@ -41,7 +43,12 @@ namespace SysML2.NET.Collections
         /// <summary>
         /// The items of this list, kept alongside it so that membership is tested in constant time
         /// </summary>
-        private readonly HashSet<TChild> members = [];
+        private readonly HashSet<TChild> members;
+
+        /// <summary>
+        /// The stored sequence, which defers dropping removed items until it is next read
+        /// </summary>
+        private readonly LazilyCompactedList store;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ContainerList{TParent,TChild}"/>
@@ -50,11 +57,31 @@ namespace SysML2.NET.Collections
         /// <param name="parentSetter">Provides access, from a <typeparamref name="TChild"/>, to his parent property setter</param>
         /// <param name="parentGetter">Provides access, from a <typeparamref name="TChild"/>, to his parent property getter</param>
         public ContainerList(TParent owner, Action<TChild, TParent> parentSetter, Func<TChild, TParent> parentGetter)
+            : this(owner, parentSetter, parentGetter, new LazilyCompactedList())
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ContainerList{TParent,TChild}"/> over the given <paramref name="store"/>
+        /// </summary>
+        /// <param name="owner">The <typeparamref name="TParent"/> instance that will hold <typeparamref name="TChild"/></param>
+        /// <param name="parentSetter">Provides access, from a <typeparamref name="TChild"/>, to his parent property setter</param>
+        /// <param name="parentGetter">Provides access, from a <typeparamref name="TChild"/>, to his parent property getter</param>
+        /// <param name="store">The stored sequence of items</param>
+        private ContainerList(TParent owner, Action<TChild, TParent> parentSetter, Func<TChild, TParent> parentGetter, LazilyCompactedList store)
+            : base(store)
         {
             this.owner = owner;
             this.parentSetter = parentSetter;
             this.parentGetter = parentGetter;
+            this.store = store;
+            this.members = store.Members;
         }
+
+        /// <summary>
+        /// Gets a value indicating whether removals made within an open <see cref="ContainmentBatch"/> still await compaction
+        /// </summary>
+        internal bool HasPendingRemovals => this.store.HasPendingRemovals;
 
         /// <summary>
         /// Removes every item and clears the owner of each of them.
@@ -83,6 +110,22 @@ namespace SysML2.NET.Collections
         /// <param name="item">The item to look for.</param>
         /// <returns>The position of the <paramref name="item"/>, or -1 when it is not in this list</returns>
         public new int IndexOf(TChild item) => this.Contains(item) ? base.IndexOf(item) : -1;
+
+        /// <summary>
+        /// Removes the <paramref name="item"/> and clears its owner; within a <see cref="ContainmentBatch"/> this costs constant time, the compaction being deferred to the end of the batch.
+        /// </summary>
+        /// <param name="item">The item to remove.</param>
+        /// <returns><c>true</c> if the <paramref name="item"/> was removed; otherwise <c>false</c></returns>
+        public new bool Remove(TChild item)
+        {
+            if (!this.Detach(item))
+            {
+                return false;
+            }
+
+            this.CompactUnlessDeferred();
+            return true;
+        }
 
         /// <summary>Inserts an element into the <see cref="T:System.Collections.ObjectModel.Collection`1" /> at the specified index.</summary>
         /// <param name="index">The zero-based index at which <paramref name="item" /> should be inserted.</param>
@@ -165,6 +208,35 @@ namespace SysML2.NET.Collections
         }
 
         /// <summary>
+        /// Removes every item that satisfies the <paramref name="match"/> in a single pass, clearing the owner of each of them.
+        /// </summary>
+        /// <param name="match">The predicate that selects the items to remove.</param>
+        internal void RemoveAll(Func<TChild, bool> match)
+        {
+            foreach (var removedItem in this.Items.Where(match).ToList())
+            {
+                this.Detach(removedItem);
+            }
+
+            this.CompactUnlessDeferred();
+        }
+
+        /// <summary>
+        /// Puts the items in the order of the <paramref name="orderedItems"/> in a single pass, without changing their owner.
+        /// </summary>
+        /// <param name="orderedItems">The items of this list, in their new order.</param>
+        /// <exception cref="ArgumentException">If the <paramref name="orderedItems"/> are not exactly the items of this list</exception>
+        internal void Reorder(IReadOnlyList<TChild> orderedItems)
+        {
+            if (orderedItems.Count != this.Count || !this.members.SetEquals(orderedItems))
+            {
+                throw new ArgumentException("The ordered items must be exactly the items of this list.", nameof(orderedItems));
+            }
+
+            this.ReplaceItems(orderedItems);
+        }
+
+        /// <summary>
         /// Asserts that <paramref name="item"/> can join this list: non-null, not already listed, and not owned by another parent.
         /// </summary>
         /// <param name="item">The candidate item.</param>
@@ -187,6 +259,235 @@ namespace SysML2.NET.Collections
             if (!object.Equals(currentParent, default(TParent)) && !ReferenceEquals(currentParent, this.owner))
             {
                 throw new InvalidOperationException($"The current element with Id {item.Id} is already owned");
+            }
+        }
+
+        /// <summary>
+        /// Compacts the stored sequence now, unless a <see cref="ContainmentBatch"/> is open to compact it when it closes.
+        /// </summary>
+        private void CompactUnlessDeferred()
+        {
+            if (!ContainmentBatch.Defer(this.store))
+            {
+                this.store.Compact();
+            }
+        }
+
+        /// <summary>
+        /// Takes the <paramref name="item"/> out of the members and clears its owner, leaving it in the stored sequence until compaction.
+        /// </summary>
+        /// <param name="item">The item to remove.</param>
+        /// <returns><c>true</c> if the <paramref name="item"/> was a member; otherwise <c>false</c></returns>
+        private bool Detach(TChild item)
+        {
+            if (!this.members.Remove(item))
+            {
+                return false;
+            }
+
+            this.parentSetter(item, default);
+            this.store.MarkRemoved();
+            return true;
+        }
+
+        /// <summary>
+        /// Replaces the stored sequence by the <paramref name="items"/>, leaving owners and membership untouched.
+        /// </summary>
+        /// <param name="items">The items to store, in order.</param>
+        private void ReplaceItems(IEnumerable<TChild> items)
+        {
+            this.Items.Clear();
+
+            foreach (var item in items)
+            {
+                this.Items.Add(item);
+            }
+        }
+
+        /// <summary>
+        /// A list whose removals through <see cref="MarkRemoved"/> cost constant time: items no longer in <see cref="Members"/> are dropped in one pass by <see cref="Compact"/>.
+        /// </summary>
+        /// <remarks>
+        /// Any access compacts first, so a read writes while removals are pending; only an open <see cref="ContainmentBatch"/> leaves them pending.
+        /// </remarks>
+        private sealed class LazilyCompactedList : IList<TChild>, ICompactable
+        {
+            /// <summary>
+            /// The stored items, possibly including some no longer in <see cref="Members"/>
+            /// </summary>
+            private readonly List<TChild> items = [];
+
+            /// <summary>
+            /// The number of removals not yet compacted out of <see cref="items"/>
+            /// </summary>
+            private int pendingRemovalCount;
+
+            /// <summary>
+            /// Gets the items of the owning list, in constant-time lookup form
+            /// </summary>
+            public HashSet<TChild> Members { get; } = [];
+
+            /// <summary>
+            /// Gets a value indicating whether removals await compaction
+            /// </summary>
+            public bool HasPendingRemovals => this.pendingRemovalCount > 0;
+
+            /// <summary>
+            /// Gets the number of items
+            /// </summary>
+            public int Count
+            {
+                get
+                {
+                    this.Compact();
+                    return this.items.Count;
+                }
+            }
+
+            /// <summary>
+            /// Gets a value indicating whether the list is read-only, which it never is
+            /// </summary>
+            public bool IsReadOnly => false;
+
+            /// <summary>
+            /// Gets or sets the item at <paramref name="index"/>
+            /// </summary>
+            /// <param name="index">The zero-based position</param>
+            /// <returns>The item at <paramref name="index"/></returns>
+            public TChild this[int index]
+            {
+                get
+                {
+                    this.Compact();
+                    return this.items[index];
+                }
+                set
+                {
+                    this.Compact();
+                    this.items[index] = value;
+                }
+            }
+
+            /// <summary>
+            /// Appends the <paramref name="item"/>
+            /// </summary>
+            /// <param name="item">The item to append</param>
+            public void Add(TChild item)
+            {
+                this.Compact();
+                this.items.Add(item);
+            }
+
+            /// <summary>
+            /// Removes every item, including those awaiting compaction
+            /// </summary>
+            public void Clear()
+            {
+                this.items.Clear();
+                this.pendingRemovalCount = 0;
+            }
+
+            /// <summary>
+            /// Drops, in one pass, the stored items that have left <see cref="Members"/>
+            /// </summary>
+            public void Compact()
+            {
+                if (this.pendingRemovalCount == 0)
+                {
+                    return;
+                }
+
+                this.items.RemoveAll(item => !this.Members.Contains(item));
+                this.pendingRemovalCount = 0;
+            }
+
+            /// <summary>
+            /// Determines whether the <paramref name="item"/> is stored
+            /// </summary>
+            /// <param name="item">The item to look for</param>
+            /// <returns><c>true</c> if the <paramref name="item"/> is stored; otherwise <c>false</c></returns>
+            public bool Contains(TChild item)
+            {
+                this.Compact();
+                return this.items.Contains(item);
+            }
+
+            /// <summary>
+            /// Copies the items to the <paramref name="array"/>, starting at <paramref name="arrayIndex"/>
+            /// </summary>
+            /// <param name="array">The destination array</param>
+            /// <param name="arrayIndex">The zero-based position in <paramref name="array"/> at which copying starts</param>
+            public void CopyTo(TChild[] array, int arrayIndex)
+            {
+                this.Compact();
+                this.items.CopyTo(array, arrayIndex);
+            }
+
+            /// <summary>
+            /// Returns an enumerator over the items
+            /// </summary>
+            /// <returns>The enumerator</returns>
+            public IEnumerator<TChild> GetEnumerator()
+            {
+                this.Compact();
+                return this.items.GetEnumerator();
+            }
+
+            /// <summary>
+            /// Returns an enumerator over the items
+            /// </summary>
+            /// <returns>The enumerator</returns>
+            IEnumerator IEnumerable.GetEnumerator() => this.GetEnumerator();
+
+            /// <summary>
+            /// Returns the zero-based position of the <paramref name="item"/>
+            /// </summary>
+            /// <param name="item">The item to look for</param>
+            /// <returns>The position of the <paramref name="item"/>, or -1 when it is not stored</returns>
+            public int IndexOf(TChild item)
+            {
+                this.Compact();
+                return this.items.IndexOf(item);
+            }
+
+            /// <summary>
+            /// Inserts the <paramref name="item"/> at <paramref name="index"/>
+            /// </summary>
+            /// <param name="index">The zero-based position afterwards</param>
+            /// <param name="item">The item to insert</param>
+            public void Insert(int index, TChild item)
+            {
+                this.Compact();
+                this.items.Insert(index, item);
+            }
+
+            /// <summary>
+            /// Records that an item has left <see cref="Members"/>, so that the next access drops it
+            /// </summary>
+            public void MarkRemoved()
+            {
+                this.pendingRemovalCount++;
+            }
+
+            /// <summary>
+            /// Removes the <paramref name="item"/>
+            /// </summary>
+            /// <param name="item">The item to remove</param>
+            /// <returns><c>true</c> if the <paramref name="item"/> was removed; otherwise <c>false</c></returns>
+            public bool Remove(TChild item)
+            {
+                this.Compact();
+                return this.items.Remove(item);
+            }
+
+            /// <summary>
+            /// Removes the item at <paramref name="index"/>
+            /// </summary>
+            /// <param name="index">The zero-based position of the item to remove</param>
+            public void RemoveAt(int index)
+            {
+                this.Compact();
+                this.items.RemoveAt(index);
             }
         }
     }
