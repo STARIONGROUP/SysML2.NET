@@ -116,6 +116,13 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
         public async Task<Guid?> CommitAsync(string description, IReadOnlyList<IElement> model, Guid? branchId = null, IReadOnlyCollection<Guid> sentIds = null)
         {
             var branch = branchId ?? this.defaultBranchId;
+
+            if (!this.heads.ContainsKey(branch) && await this.QueryInitialHeadAsync(branch) is { } initialHead)
+            {
+                this.heads[branch] = initialHead;
+                this.models.TryAdd(initialHead, []);
+            }
+
             Guid? previousCommitId = this.heads.TryGetValue(branch, out var head) ? head : null;
             var change = new ModelChange(description, previousCommitId == null ? [] : this.models[head], model, sentIds);
 
@@ -315,9 +322,9 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
         /// </returns>
         private async Task VerifyHistoryAsync(ModelChange change, Guid commitId, Guid previousCommitId)
         {
-            var earlier = change.Previous.First(element => change.SentIds.Contains(element.Id));
+            var earlier = change.Previous.FirstOrDefault(element => change.SentIds.Contains(element.Id));
 
-            if (await this.checks.SucceedsAsync(() => this.client.GetElementByProjectCommitIdAsync(this.Id, previousCommitId, earlier.Id)) is { } element)
+            if (earlier != null && await this.checks.SucceedsAsync(() => this.client.GetElementByProjectCommitIdAsync(this.Id, previousCommitId, earlier.Id)) is { } element)
             {
                 this.checks.Content(DataComparison.QueryDifferences([earlier], [element]), Is.Empty, $"the differences of an element at the commit before \"{change.Description}\"");
             }
@@ -406,6 +413,39 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
         {
             this.checks.Content(versions.Select(version => version.Identity?.Id), Is.EquivalentTo(expectedIds), $"the identities of the changes after \"{description}\"");
             this.checks.Content(DataComparison.QueryDifferences(expectedPayloads, versions.Select(version => version.Payload).Where(payload => payload != null)), Is.Empty, $"the differences of the changes with what was sent after \"{description}\"");
+        }
+
+        /// <summary>
+        /// Queries the head of a branch that no commit of this project has moved yet, when that head is a commit of the project
+        /// </summary>
+        /// <param name="branchId">
+        /// The identifier of the branch
+        /// </param>
+        /// <returns>
+        /// The identifier of the head commit, or <c>null</c> when the branch has none
+        /// </returns>
+        private async Task<Guid?> QueryInitialHeadAsync(Guid branchId)
+        {
+            if (await this.checks.SucceedsAsync(() => this.client.GetBranchesByProjectAndIdAsync(this.Id, branchId)) is not { Head: { } head })
+            {
+                return null;
+            }
+
+            if (this.models.ContainsKey(head))
+            {
+                return head;
+            }
+
+            if (await this.checks.SucceedsAsync(() => this.client.GetCommitsByProjectAsync(this.Id)) is not { } commits)
+            {
+                return null;
+            }
+
+            var commitIds = commits.Records.Select(commit => commit.Id).ToList();
+
+            this.checks.Content(commitIds, Does.Contain(head), "the head of the new branch among the commits of the project");
+
+            return commitIds.Contains(head) ? head : null;
         }
     }
 }

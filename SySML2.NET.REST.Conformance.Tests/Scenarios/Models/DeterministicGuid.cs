@@ -20,30 +20,47 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
     public static class DeterministicGuid
     {
         /// <summary>
-        /// The namespace UUID of the scenario's names
+        /// Gets the namespace UUID of the scenario's names
         /// </summary>
-        private static readonly Guid ScenarioNamespace = new("4b0f3f6e-2a59-4b0a-9a51-407407407407");
+        public static Guid ScenarioNamespace { get; } = new("4b0f3f6e-2a59-4b0a-9a51-407407407407");
 
         /// <summary>
-        /// Creates the UUID of a name
+        /// Creates the UUID of a name in the scenario namespace
         /// </summary>
         /// <param name="name">
         /// The name, e.g. <c>root/CoverageModel</c>
         /// </param>
         /// <returns>
-        /// The version 5 UUID of <paramref name="name"/> in the scenario namespace
+        /// The version 5 UUID of <paramref name="name"/> in the <see cref="ScenarioNamespace"/>
         /// </returns>
         /// <exception cref="ArgumentException">
         /// Thrown when <paramref name="name"/> is null or whitespace
         /// </exception>
-        public static Guid Create(string name)
+        public static Guid Create(string name) => Create(ScenarioNamespace, name);
+
+        /// <summary>
+        /// Creates the UUID of a name in a namespace
+        /// </summary>
+        /// <param name="namespaceId">
+        /// The namespace UUID, e.g. the identifier of the project the model is committed to
+        /// </param>
+        /// <param name="name">
+        /// The name, e.g. <c>root/CoverageModel</c>
+        /// </param>
+        /// <returns>
+        /// The version 5 UUID of <paramref name="name"/> in <paramref name="namespaceId"/>
+        /// </returns>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="name"/> is null or whitespace
+        /// </exception>
+        public static Guid Create(Guid namespaceId, string name)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
                 throw new ArgumentException("The name may not be null or whitespace", nameof(name));
             }
 
-            var namespaceBytes = ScenarioNamespace.ToByteArray(true);
+            var namespaceBytes = namespaceId.ToByteArray(true);
             var nameBytes = Encoding.UTF8.GetBytes(name);
 
             var input = new byte[namespaceBytes.Length + nameBytes.Length];

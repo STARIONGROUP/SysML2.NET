@@ -14,6 +14,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Net;
     using System.Net.Http;
     using System.Threading;
     using System.Threading.Tasks;
@@ -138,6 +139,11 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
         public Guid SeedCommitId { get; private set; }
 
         /// <summary>
+        /// Gets the commits that preceded the seed commit on its branch, the head that the server created with the project if any
+        /// </summary>
+        public IReadOnlyList<Guid> SeedPreviousCommitIds { get; private set; } = [];
+
+        /// <summary>
         /// Stops every server started in this run, and writes its report
         /// </summary>
         /// <returns>
@@ -193,7 +199,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
         /// Gets the project that holds the Apollo 11 model, which is loaded on first use
         /// </summary>
         /// <returns>
-        /// The <see cref="ApolloProject"/>
+        /// The <see cref="ApolloProject"/>, or <c>null</c> when the server did not take the model
         /// </returns>
         public Task<ApolloProject> GetApolloProjectAsync()
         {
@@ -235,9 +241,12 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
                     {
                         await this.Client.DeleteProjectByIdAsync(createdProjectId);
                     }
-                    catch (PsmApiException)
+                    catch (PsmApiException exception)
                     {
-                        this.remainingProjectIds.Add(createdProjectId);
+                        if (exception.StatusCode != HttpStatusCode.NotFound)
+                        {
+                            this.remainingProjectIds.Add(createdProjectId);
+                        }
                     }
                 }
             }
@@ -324,7 +333,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
         /// Lets the server import the Apollo 11 model, or commits its elements when the server imports nothing
         /// </summary>
         /// <returns>
-        /// The <see cref="ApolloProject"/>
+        /// The <see cref="ApolloProject"/>, or <c>null</c> when the server did not take the model
         /// </returns>
         /// <exception cref="InvalidOperationException">
         /// Thrown when the default branch of the project has no head commit
@@ -342,9 +351,11 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
             this.Require(ConformancePoint.ProjectService, ConformancePoint.ProjectDataVersioningService);
 
             var project = await this.CreateProjectAsync();
-            var commit = await this.Client.PostCommitByProjectAsync(project.Id, SeedModel.CreateCommitRequest("Add the Apollo 11 model", ApolloModel.Elements), project.DefaultBranch, requestOptions: SerializingRequest);
+            var request = SeedModel.CreateCommitRequest("Add the Apollo 11 model", ApolloModel.Elements);
 
-            return new ApolloProject(project.Id, commit.Id, false);
+            return await this.Checks.SucceedsAsync(() => this.Client.PostCommitByProjectAsync(project.Id, request, project.DefaultBranch, requestOptions: SerializingRequest)) is { } commit
+                ? new ApolloProject(project.Id, commit.Id, false)
+                : null;
         }
 
         /// <summary>
@@ -362,6 +373,9 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
             this.Seed = SeedModel.Default;
             this.ProjectId = project.Id;
             this.DefaultBranchId = project.DefaultBranch;
+            var initialHead = (await this.Client.GetBranchesByProjectAndIdAsync(this.ProjectId, this.DefaultBranchId)).Head;
+            var commitIds = initialHead == null ? [] : (await this.Client.GetCommitsByProjectAsync(this.ProjectId)).Records.Select(commit => commit.Id).ToList();
+            this.SeedPreviousCommitIds = initialHead is { } head && commitIds.Contains(head) ? [head] : [];
             this.SeedCommitId = (await this.Client.PostCommitByProjectAsync(this.ProjectId, this.Seed.CreateCommitRequest(), this.DefaultBranchId, requestOptions: SerializingRequest)).Id;
         }
 

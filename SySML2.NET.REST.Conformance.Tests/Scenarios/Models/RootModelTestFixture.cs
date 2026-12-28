@@ -9,6 +9,7 @@
 
 namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
 {
+    using System;
     using System.IO;
     using System.Linq;
     using System.Text;
@@ -36,6 +37,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(dtos.Select(dto => dto.Id), Is.Unique);
+                Assert.That(new RootModel(Guid.Empty).Root.Id, Is.EqualTo(DeterministicGuid.Create(Guid.Empty, "root/CoverageModel")).And.Not.EqualTo(model.Root.Id));
                 Assert.That(dtos.OfType<Package>().Select(package => package.DeclaredName), Is.EquivalentTo(["CoverageModel", "Nested"]));
                 Assert.That(owningMemberships, Has.Count.EqualTo(10));
                 Assert.That(owningMemberships.Select(membership => ((IMembership)membership).MemberElement), Is.EquivalentTo(owningMemberships.Select(membership => membership.OwnedRelatedElement[0])));

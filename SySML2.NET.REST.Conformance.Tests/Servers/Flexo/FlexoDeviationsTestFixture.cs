@@ -79,6 +79,9 @@ namespace SySML2.NET.REST.Conformance.Tests.Servers.Flexo
             Assert.That(this.Explain(Expectation.ContentIsCorrect, HttpMethod.Get, "projects/1/commits/1/elements", HttpStatusCode.OK, detail: "the differences of the elements with the model after \"x\""), Is.Null);
 
             Assert.That(this.Explain(Expectation.ContentIsCorrect, HttpMethod.Post, "projects/1/commits", HttpStatusCode.OK, detail: "the previous commits of the commit"), Is.SameAs(FlexoDeviations.CommitAnsweredWithoutPreviousCommit));
+            Assert.That(this.Explain(Expectation.ContentIsCorrect, HttpMethod.Get, "projects/1/commits", HttpStatusCode.OK, detail: "the head of the new branch among the commits of the project"), Is.SameAs(FlexoDeviations.NewBranchHeadNotCommit));
+            Assert.That(this.Explain(Expectation.ContentIsCorrect, HttpMethod.Get, "projects/1/commits", HttpStatusCode.OK, detail: "the commits of the project"), Is.Null);
+            Assert.That(this.Explain(Expectation.ContentIsCorrect, HttpMethod.Get, "projects/1/branches/1", HttpStatusCode.OK, detail: "the head of the new branch among the commits of the project"), Is.Null);
             Assert.That(this.Explain(Expectation.ContentIsCorrect, HttpMethod.Get, "projects/1/commits/1", HttpStatusCode.OK, detail: "the previous commits of the commit"), Is.Null);
 
             Assert.That(this.Explain(Expectation.ContentIsCorrect, HttpMethod.Get, "meta/datatypes", HttpStatusCode.OK, detail: "the link to the next page"), Is.SameAs(FlexoDeviations.DatatypePagesIgnored));

@@ -93,6 +93,10 @@ At the end of a run, each server gets a report `conformance-<server>.md` in the 
 
 `SysONServer` starts Eclipse SysON and its database the same way. SysON documents that each project has one commit and one branch, and that creating further commits does not work. The suite therefore assigns it `ProjectServiceRead`, `ElementNavigationService` and `ProjectDataVersioningServiceRead` only; the scenarios for other services are ignored. The seed model is loaded through the GraphQL document upload of SysON, outside the API under test.
 
+### Fabric
+
+`FabricServer` starts the Concurrent Server of [mycelium-fabric](https://github.com/mycelium-cmbse/mycelium-fabric) and its PostgreSQL database the same way. It claims every conformance point except `Meta`, `ProjectUsageService` and `ProjectUsageServiceRead`, and the scenarios commit the seed model through the API. Fabric is built on SysML2.NET, so a defect in its serializer surfaces as a Fabric deviation that names SysML2.NET as the cause; a defect the client and the server share does not show at all, so Flexo and SysON remain the independent checks of the client.
+
 ### A server of your own
 
 `ConfiguredServer` uses a running server, described by environment variables:

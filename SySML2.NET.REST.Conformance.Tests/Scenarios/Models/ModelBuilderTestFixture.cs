@@ -86,12 +86,16 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
             var builder = new ModelBuilder("first");
             var package = builder.Create<Package>("Package", PackageExtensions.ToDto);
             var other = new ModelBuilder("second").Create<Package>("Package", PackageExtensions.ToDto);
+            var projectId = Guid.NewGuid();
+            var inProject = new ModelBuilder("first", projectId).Create<Package>("Package", PackageExtensions.ToDto);
 
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(package.Id, Is.EqualTo(DeterministicGuid.Create("first/Package")));
                 Assert.That(package.ElementId, Is.EqualTo(package.Id.ToString()));
                 Assert.That(other.Id, Is.Not.EqualTo(package.Id));
+                Assert.That(inProject.Id, Is.EqualTo(DeterministicGuid.Create(projectId, "first/Package")));
+                Assert.That(inProject.Id, Is.Not.EqualTo(package.Id));
                 Assert.That(() => builder.Create<Package>("Package", PackageExtensions.ToDto), Throws.ArgumentException);
             }
         }

@@ -29,6 +29,9 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
                 Assert.That(bytes[8] >> 6, Is.EqualTo(0b10), "variant");
                 Assert.That(DeterministicGuid.Create("root/CoverageModel"), Is.EqualTo(guid));
                 Assert.That(DeterministicGuid.Create("root/Nested"), Is.Not.EqualTo(guid));
+                Assert.That(DeterministicGuid.Create(DeterministicGuid.ScenarioNamespace, "root/CoverageModel"), Is.EqualTo(guid));
+                Assert.That(DeterministicGuid.Create(Guid.Empty, "root/CoverageModel"), Is.Not.EqualTo(guid));
+                Assert.That(() => DeterministicGuid.Create(Guid.Empty, " "), Throws.ArgumentException);
                 Assert.That(() => DeterministicGuid.Create(null), Throws.ArgumentException);
                 Assert.That(() => DeterministicGuid.Create(string.Empty), Throws.ArgumentException);
                 Assert.That(() => DeterministicGuid.Create(" "), Throws.ArgumentException);

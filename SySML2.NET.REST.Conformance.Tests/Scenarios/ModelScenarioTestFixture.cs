@@ -66,7 +66,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
 
             using (Assert.EnterMultipleScope())
             {
-                var root = new RootModel();
+                var root = new RootModel(project.Id);
                 await project.CommitAsync("create the root model", root.Builder.ToDtos());
 
                 var core = new CoreModel(root);
@@ -96,7 +96,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
 
             using (Assert.EnterMultipleScope())
             {
-                if (await project.CommitAsync("create the content to delete", new DeletionModel(new RootModel()).Builder.ToDtos()) == null)
+                if (await project.CommitAsync("create the content to delete", new DeletionModel(new RootModel(project.Id)).Builder.ToDtos()) == null)
                 {
                     return;
                 }
@@ -109,7 +109,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
 
             async Task DeleteAsync(string description, Func<DeletionModel, IElement[]> select, bool sendsOnlyThese)
             {
-                var model = new DeletionModel(new RootModel());
+                var model = new DeletionModel(new RootModel(project.Id));
                 var elements = select(model);
                 Array.ForEach(elements, model.Builder.Delete);
 
@@ -126,7 +126,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
             this.server.Require(ConformancePoint.ExternalRelationshipService);
 
             var project = await ModelProject.CreateAsync(this.server);
-            var root = new RootModel();
+            var root = new RootModel(project.Id);
             var dataId = DeterministicGuid.Create("external data");
             var relationshipId = DeterministicGuid.Create("external relationship");
 
@@ -177,7 +177,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
         public async Task VerifyMove()
         {
             var project = await ModelProject.CreateAsync(this.server);
-            var model = new MoveModel(new RootModel());
+            var model = new MoveModel(new RootModel(project.Id));
 
             using (Assert.EnterMultipleScope())
             {
@@ -195,8 +195,8 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
 
             var usedProject = await ModelProject.CreateAsync(this.server);
             var project = await ModelProject.CreateAsync(this.server);
-            var library = new LibraryModel();
-            var root = new RootModel();
+            var library = new LibraryModel(usedProject.Id);
+            var root = new RootModel(project.Id);
             var usageId = DeterministicGuid.Create("project usage");
 
             using (Assert.EnterMultipleScope())
@@ -241,7 +241,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
             this.server.Require(ConformancePoint.QueryServiceRead);
 
             var project = await ModelProject.CreateAsync(this.server);
-            var root = new RootModel();
+            var root = new RootModel(project.Id);
             _ = new KernelModel(root, new CoreModel(root));
             var model = root.Builder.ToDtos();
 

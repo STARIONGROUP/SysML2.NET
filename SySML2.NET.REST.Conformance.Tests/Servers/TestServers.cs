@@ -13,6 +13,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Servers
     using System.Linq;
 
     using SySML2.NET.REST.Conformance.Tests.Servers.Configured;
+    using SySML2.NET.REST.Conformance.Tests.Servers.Fabric;
     using SySML2.NET.REST.Conformance.Tests.Servers.Flexo;
     using SySML2.NET.REST.Conformance.Tests.Servers.SysON;
 
@@ -24,7 +25,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Servers
         /// <summary>
         /// Gets the servers
         /// </summary>
-        public static IReadOnlyList<ITestServer> All { get; } = [new FlexoServer(), new SysONServer(), new ConfiguredServer()];
+        public static IReadOnlyList<ITestServer> All { get; } = [new FlexoServer(), new SysONServer(), new FabricServer(), new ConfiguredServer()];
 
         /// <summary>
         /// Gets the names of the servers, the arguments of the scenario fixtures

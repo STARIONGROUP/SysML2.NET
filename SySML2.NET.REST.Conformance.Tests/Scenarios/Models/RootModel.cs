@@ -9,6 +9,8 @@
 
 namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
 {
+    using System;
+
     using SysML2.NET.Core.Core.Types;
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Kernel.Expressions;
@@ -49,9 +51,19 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
     public sealed class RootModel : StepModel
     {
         /// <summary>
-        /// Initializes a new instance of the <see cref="RootModel"/> class and builds the model
+        /// Initializes a new instance of the <see cref="RootModel"/> class and builds the model in the scenario namespace
         /// </summary>
-        public RootModel() : base(new ModelBuilder("root"), "root")
+        public RootModel() : this(DeterministicGuid.ScenarioNamespace)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="RootModel"/> class and builds the model with ids derived in a namespace
+        /// </summary>
+        /// <param name="namespaceId">
+        /// The namespace UUID that the ids are derived in, e.g. the identifier of the project the model is committed to
+        /// </param>
+        public RootModel(Guid namespaceId) : base(new ModelBuilder("root", namespaceId), "root")
         {
             this.Root = this.CreateNamed<Package>("CoverageModel", "cvm", PackageExtensions.ToDto);
 

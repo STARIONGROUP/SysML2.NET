@@ -9,6 +9,8 @@
 
 namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
 {
+    using System;
+
     using SysML2.NET.Core.POCO.Kernel.Packages;
     using SysML2.NET.Dal;
 
@@ -25,9 +27,19 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
     public sealed class LibraryModel : StepModel
     {
         /// <summary>
-        /// Initializes a new instance of the <see cref="LibraryModel"/> class and builds the model
+        /// Initializes a new instance of the <see cref="LibraryModel"/> class and builds the model in the scenario namespace
         /// </summary>
-        public LibraryModel() : base(new ModelBuilder("library"), "library")
+        public LibraryModel() : this(DeterministicGuid.ScenarioNamespace)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LibraryModel"/> class and builds the model with ids derived in a namespace
+        /// </summary>
+        /// <param name="namespaceId">
+        /// The namespace UUID that the ids are derived in, e.g. the identifier of the project the model is committed to
+        /// </param>
+        public LibraryModel(Guid namespaceId) : base(new ModelBuilder("library", namespaceId), "library")
         {
             this.Root = this.CreateNamed<LibraryPackage>("UsedLibrary", "lib", LibraryPackageExtensions.ToDto);
             this.Used = this.CreateNamed<Package>("Used", "usd", PackageExtensions.ToDto);
