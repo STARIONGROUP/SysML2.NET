@@ -306,7 +306,7 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                     static state => state.namespaceSubject.ComputeVisibleMembershipsOperation(state.excluded, state.isRecursive, state.includeAll));
             }
 
-            var safeExcluded = excluded ?? [];
+            var safeExcluded = ExcludedNamespaces.From(excluded);
 
             // Sourced from membershipsOfVisibility — NOT from `membership`. For a Type the two differ:
             // `membership` carries inheritedMembership, which Type::visibleMemberships adds back separately
@@ -323,19 +323,20 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
             // this one. KerML §8.2.3.5.1 makes that guard normative — a nested Namespace importing its own
             // owner would otherwise re-export this Namespace's members, private ones included when the
             // Import is `import all`.
-            var excludedWithSelf = new List<INamespace>(safeExcluded) { namespaceSubject };
+            var excludedWithSelf = safeExcluded.Including(namespaceSubject);
+            var selfAndOwningNamespaces = QuerySelfAndOwningNamespaces(namespaceSubject).ToHashSet();
 
             var nestedNamespaces = namespaceSubject.ownedMembership
                 .OfType<IOwningMembership>()
                 .Where(mem => includeAll || mem.Visibility == VisibilityKind.Public)
                 .Select(mem => mem.ownedMemberElement)
                 .OfType<INamespace>()
-                .Where(nestedNamespace => !excludedWithSelf.Contains(nestedNamespace)
-                                          || !QuerySelfAndOwningNamespaces(namespaceSubject).Contains(nestedNamespace));
+                .Where(nestedNamespace => !selfAndOwningNamespaces.Contains(nestedNamespace)
+                                          || !excludedWithSelf.Excludes(nestedNamespace));
 
             return
             [
-                ..result.Union(nestedNamespaces.SelectMany(nestedNamespace => nestedNamespace.VisibleMemberships(excludedWithSelf, true, includeAll)))
+                ..result.Union(nestedNamespaces.SelectMany(nestedNamespace => excludedWithSelf.QueryVisibleMemberships(nestedNamespace, true, includeAll)))
             ];
         }
 
@@ -374,14 +375,29 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 .Distinct()
                 .ToList();
 
-            var ownedMemberships = namespaceSubject.ownedMembership;
+            if (importedMemberships.Count == 0)
+            {
+                return importedMemberships;
+            }
 
-            return
-            [
-                ..importedMemberships.Where(import =>
-                    ownedMemberships.All(import.IsDistinguishableFrom)
-                    && importedMemberships.All(other => other == import || import.IsDistinguishableFrom(other)))
-            ];
+            var ownedMemberships = namespaceSubject.ownedMembership;
+            var ownedMembershipsByName = CreateNameLookup(ownedMemberships);
+            var importedMembershipsByName = CreateNameLookup(importedMemberships);
+
+            var distinguishableMemberships = importedMemberships
+                .Where(import => QueryNames(import).All(name =>
+                    ownedMembershipsByName[name].All(import.IsDistinguishableFrom)
+                    && importedMembershipsByName[name].All(other => other == import || import.IsDistinguishableFrom(other))))
+                .ToList();
+
+            // A Membership that an import cycle brings back to its owner is left out whichever path is taken.
+            if (distinguishableMemberships.Count != importedMemberships.Count
+                && importedMemberships.Except(distinguishableMemberships).Except(ownedMemberships).Any())
+            {
+                resolution.RecordPathDependence();
+            }
+
+            return distinguishableMemberships;
         }
 
         /// <summary>
@@ -419,8 +435,6 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 throw new ArgumentNullException(nameof(namespaceSubject));
             }
 
-            var safeExcluded = excluded ?? [];
-
             var result = new List<IMembership>(
                 namespaceSubject.ownedMembership.Where(mem => visibility == null || mem.Visibility == visibility.Value));
 
@@ -431,7 +445,7 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 return result;
             }
 
-            var resolution = ImportResolution.For(namespaceSubject, safeExcluded);
+            var resolution = ImportResolution.For(namespaceSubject, excluded);
             var membershipsOfVisibleImports = visibleImports.SelectMany(resolution.QueryImportedMemberships).ToHashSet();
 
             // KerML §8.2.3.5.1: importedMemberships also drops the Memberships that are not distinguishable.
@@ -725,6 +739,36 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 : qualifiedName.Substring(lastSeparatorIndex + 2);
 
             return lastSegment.UnescapeUnrestrictedName();
+        }
+
+        /// <summary>
+        /// Groups Memberships by name; only Memberships that share a name can be indistinguishable.
+        /// </summary>
+        /// <param name="memberships">
+        /// The <see cref="IMembership"/>s to group
+        /// </param>
+        /// <returns>
+        /// The <see cref="IMembership"/>s per memberShortName and memberName
+        /// </returns>
+        private static ILookup<string, IMembership> CreateNameLookup(IEnumerable<IMembership> memberships)
+        {
+            return memberships
+                .SelectMany(QueryNames, (membership, name) => (Membership: membership, Name: name))
+                .ToLookup(entry => entry.Name, entry => entry.Membership);
+        }
+
+        /// <summary>
+        /// Returns the distinct names of a Membership.
+        /// </summary>
+        /// <param name="membership">
+        /// The <see cref="IMembership"/>
+        /// </param>
+        /// <returns>
+        /// The memberShortName and memberName that are not blank
+        /// </returns>
+        private static IEnumerable<string> QueryNames(IMembership membership)
+        {
+            return new[] { membership.MemberShortName, membership.MemberName }.Where(name => !string.IsNullOrWhiteSpace(name)).Distinct();
         }
 
         /// <summary>

@@ -10,6 +10,7 @@
 namespace SysML2.NET.Tests.Extend
 {
     using System;
+    using System.Linq;
 
     using NUnit.Framework;
 
@@ -138,6 +139,58 @@ namespace SysML2.NET.Tests.Extend
                     Assert.That(metadataFeature.inheritedMembership, Is.EqualTo(expectedMemberships));
                     Assert.That(package.importedMembership, Is.EqualTo(expectedImports));
                 }
+            }
+        }
+
+        [Test]
+        public void ComputeVisibleMembershipsOperation_WithDiamondsAboveSelfDependentFilter_ReusesReentrantResults()
+        {
+            var (package, _) = CreatePackageWithSelfDependentFilter();
+            var expectedMemberships = package.VisibleMemberships([], false, false);
+
+            var supertype = new Type();
+            supertype.AssignOwnership(new NamespaceImport { ImportedNamespace = package, Visibility = VisibilityKind.Public });
+            INamespace importedNamespace = package;
+
+            for (var level = 0; level < 20; level++)
+            {
+                var importingNamespace = new Namespace();
+                var subtype = new Type();
+
+                for (var branch = 0; branch < 2; branch++)
+                {
+                    var intermediateNamespace = new Namespace();
+                    intermediateNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = importedNamespace, Visibility = VisibilityKind.Public });
+                    importingNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = intermediateNamespace, Visibility = VisibilityKind.Public });
+
+                    var intermediateType = new Type();
+                    intermediateType.AssignOwnership(new Specialization { Specific = intermediateType, General = supertype });
+                    subtype.AssignOwnership(new Specialization { Specific = subtype, General = intermediateType });
+                }
+
+                importedNamespace = importingNamespace;
+                supertype = subtype;
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(expectedMemberships, Has.Count.EqualTo(2));
+                Assert.That(importedNamespace.VisibleMemberships([], false, false), Is.EqualTo(expectedMemberships));
+                Assert.That(supertype.inheritedMembership.Distinct(), Is.EqualTo(expectedMemberships));
+            }
+
+            // a shared scope must not take a reused reentrant result for a final one.
+            var excludedNamespaces = ExcludedNamespaces.From([]);
+            excludedNamespaces.QueryVisibleMemberships(package, false, false);
+            var initialReentryCount = DerivationGuard.ReentryCount;
+            excludedNamespaces.QueryVisibleMemberships(package, false, false);
+
+            Assert.That(DerivationGuard.ReentryCount, Is.GreaterThan(initialReentryCount));
+
+            using (InheritanceScope.Begin())
+            {
+                Assert.That(supertype.inheritedMembership.Distinct(), Is.EqualTo(expectedMemberships));
+                Assert.That(InheritanceScope.Current.DefaultSignatureResults, Is.Empty);
             }
         }
 

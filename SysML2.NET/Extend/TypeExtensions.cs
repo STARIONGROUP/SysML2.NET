@@ -598,15 +598,13 @@ namespace SysML2.NET.Core.POCO.Core.Types
                     static state => state.typeSubject.ComputeRedefinedVisibleMembershipsOperation(state.excluded, state.isRecursive, state.includeAll));
             }
 
-            var safeExcluded = excluded ?? [];
+            var safeExcluded = ExcludedNamespaces.From(excluded);
 
             // Call NamespaceExtensions directly: Type.VisibleMemberships is wired back to this method,
             // so going through INamespace.VisibleMemberships would recurse infinitely.
             var visibleMemberships = typeSubject.ComputeVisibleMembershipsOperation(safeExcluded, isRecursive, includeAll);
 
-            var excludedWithSelf = new List<INamespace>(safeExcluded) { typeSubject };
-
-            var visibleInheritedMemberships = typeSubject.InheritedMemberships(excludedWithSelf, [], isRecursive)
+            var visibleInheritedMemberships = typeSubject.InheritedMemberships(safeExcluded.Including(typeSubject), [], isRecursive)
                 .Where(membership => includeAll || membership.Visibility == VisibilityKind.Public);
 
             return [..visibleMemberships.Union(visibleInheritedMemberships)];
@@ -682,7 +680,7 @@ namespace SysML2.NET.Core.POCO.Core.Types
             /// </param>
             internal InheritanceQuery(List<INamespace> excludedNamespaces, List<IType> excludedTypes, bool excludeImplied)
             {
-                this.ExcludedNamespaces = excludedNamespaces ?? [];
+                this.ExcludedNamespaces = ExcludedNamespaces.From(excludedNamespaces);
                 this.PathTypes = [..excludedTypes ?? []];
                 this.ExcludeImplied = excludeImplied;
 
@@ -696,7 +694,7 @@ namespace SysML2.NET.Core.POCO.Core.Types
             /// <summary>
             /// Gets the Namespaces whose Imports are excluded.
             /// </summary>
-            internal List<INamespace> ExcludedNamespaces { get; }
+            internal ExcludedNamespaces ExcludedNamespaces { get; }
 
             /// <summary>
             /// Gets the Types on the specialization path currently being walked, mutated in place as the
@@ -718,6 +716,11 @@ namespace SysML2.NET.Core.POCO.Core.Types
             /// signature; private to the query otherwise.
             /// </remarks>
             internal Dictionary<IType, List<IMembership>> PathIndependentResults { get; }
+
+            /// <summary>
+            /// Gets the results that are path-independent but include a reentrant derivation, which only this query may reuse.
+            /// </summary>
+            internal Dictionary<IType, List<IMembership>> ReentrantResults { get; } = [];
         }
 
         /// <summary>
@@ -809,6 +812,11 @@ namespace SysML2.NET.Core.POCO.Core.Types
                     {
                         step.InheritableMemberships.AddRange(reusable);
                     }
+                    else if (query.ReentrantResults.TryGetValue(supertype, out var reentrantResult))
+                    {
+                        DerivationGuard.RecordReentry();
+                        step.InheritableMemberships.AddRange(reentrantResult);
+                    }
                     else
                     {
                         path.Push(new InheritanceStep(supertype, query));
@@ -855,16 +863,21 @@ namespace SysML2.NET.Core.POCO.Core.Types
 
             var resolution = new ImportResolution(step.Type, query.ExcludedNamespaces);
 
+            // Imports make the Memberships a redefinition removes depend on the excluded Namespaces.
+            if (step.Type.ownedImport.Count != 0)
+            {
+                resolution.RecordPathDependence();
+            }
+
             AppendDistinct(result, seen, step.Type.MembershipsOfVisibility(VisibilityKind.Public, resolution));
             AppendDistinct(result, seen, step.Type.MembershipsOfVisibility(VisibilityKind.Protected, resolution));
             AppendDistinct(result, seen, step.Type.RemoveRedefinedFeatures(step.InheritableMemberships));
 
-            // A result that includes a reentrant derivation is provisional, so it must not be reused.
-            step.IsPathIndependent &= step.InitialReentryCount == DerivationGuard.ReentryCount;
-
             if (step.IsPathIndependent)
             {
-                query.PathIndependentResults[step.Type] = result;
+                var isReentrant = step.InitialReentryCount != DerivationGuard.ReentryCount;
+                var reusableResults = isReentrant ? query.ReentrantResults : query.PathIndependentResults;
+                reusableResults[step.Type] = result;
             }
 
             return result;
@@ -1200,29 +1213,25 @@ namespace SysML2.NET.Core.POCO.Core.Types
                 return feature.Direction;
             }
 
-            var pathTypes = new HashSet<IType>(excluded ?? []) { typeSubject };
+            var visitedTypes = new HashSet<IType>(excluded ?? []) { typeSubject };
             var path = new Stack<(IType Type, Queue<IType> PendingSupertypes)>();
             path.Push((typeSubject, new Queue<IType>(typeSubject.Supertypes(false))));
 
             while (path.Count > 0)
             {
-                var (currentType, pendingSupertypes) = path.Peek();
-
-                if (!pendingSupertypes.TryDequeue(out var supertype))
+                if (!path.Peek().PendingSupertypes.TryDequeue(out var supertype))
                 {
                     path.Pop();
-                    pathTypes.Remove(currentType);
                     continue;
                 }
 
-                if (supertype == null || pathTypes.Contains(supertype))
+                if (supertype == null || !visitedTypes.Add(supertype))
                 {
                     continue;
                 }
 
                 if (featureOwningType != supertype)
                 {
-                    pathTypes.Add(supertype);
                     path.Push((supertype, new Queue<IType>(supertype.Supertypes(false))));
                     continue;
                 }

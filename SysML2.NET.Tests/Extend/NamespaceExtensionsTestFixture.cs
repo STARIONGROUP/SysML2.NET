@@ -93,6 +93,23 @@ namespace SysML2.NET.Tests.Extend
             Assert.That(
                 namespaceElement.ComputeImportedMembershipsOperation([]),
                 Is.EquivalentTo([crossMetaclassMembership]));
+
+            ImportMember(namespaceElement, new Definition { DeclaredName = "shortNameCollision", DeclaredShortName = "imported" });
+
+            Assert.That(namespaceElement.ComputeImportedMembershipsOperation([]), Is.EquivalentTo([crossMetaclassMembership]));
+
+            var firstMembership = ImportMember(namespaceElement, new Definition { DeclaredName = "first" });
+            var secondMembership = ImportMember(namespaceElement, new Definition { DeclaredName = "second" });
+
+            Assert.That(namespaceElement.ComputeImportedMembershipsOperation([]), Is.EquivalentTo([crossMetaclassMembership, firstMembership, secondMembership]));
+
+            ImportMember(namespaceElement, new Definition { DeclaredName = "first" });
+
+            Assert.That(namespaceElement.ComputeImportedMembershipsOperation([]), Is.EquivalentTo([crossMetaclassMembership, secondMembership]));
+
+            ImportMember(namespaceElement, new Definition { DeclaredName = "third", DeclaredShortName = "second" });
+
+            Assert.That(namespaceElement.ComputeImportedMembershipsOperation([]), Is.EquivalentTo([crossMetaclassMembership]));
         }
 
         [Test]
@@ -563,6 +580,148 @@ namespace SysML2.NET.Tests.Extend
             importingNamespaces[^1].AssignOwnership(membership, new Namespace { DeclaredName = "imported" });
 
             Assert.That(importingNamespaces[0].ComputeVisibleMembershipsOperation([], false, false), Is.EqualTo([membership]));
+        }
+
+        [Test]
+        public void ComputeVisibleMembershipsOperation_WithStackedDiamonds_ResolvesEachNamespaceOnce()
+        {
+            var rootNamespace = new Namespace();
+            var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+            rootNamespace.AssignOwnership(membership, new Namespace { DeclaredName = "imported" });
+
+            var importingNamespace = rootNamespace;
+
+            for (var level = 0; level < 22; level++)
+            {
+                var leftNamespace = CreateImportingNamespace(importingNamespace);
+                var rightNamespace = CreateImportingNamespace(importingNamespace);
+                importingNamespace = CreateImportingNamespace(leftNamespace, rightNamespace);
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(importingNamespace.ComputeVisibleMembershipsOperation([], false, false), Is.EqualTo([membership]));
+                Assert.That(importingNamespace.ComputeVisibleMembershipsOperation([rootNamespace], false, false), Is.Empty);
+            }
+
+            // the cycle excludes the subject from every path that reaches it again.
+            rootNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = importingNamespace, Visibility = VisibilityKind.Public });
+
+            Assert.That(importingNamespace.ComputeVisibleMembershipsOperation([], false, false), Is.EqualTo([membership]));
+        }
+
+        [Test]
+        public void ComputeVisibleMembershipsOperation_WithDiamondContainingCycle_ResolvesAgainWhenExclusionsDiffer()
+        {
+            var firstNamespace = new Namespace();
+            var firstMembership = new OwningMembership { Visibility = VisibilityKind.Public };
+            firstNamespace.AssignOwnership(firstMembership, new Namespace { DeclaredName = "first" });
+
+            var secondNamespace = new Namespace();
+            var secondMembership = new OwningMembership { Visibility = VisibilityKind.Public };
+            secondNamespace.AssignOwnership(secondMembership, new Namespace { DeclaredName = "second" });
+
+            firstNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = secondNamespace, Visibility = VisibilityKind.Public });
+            secondNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = firstNamespace, Visibility = VisibilityKind.Public });
+
+            var excludedNamespaces = ExcludedNamespaces.From([]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(excludedNamespaces.Including(firstNamespace).QueryVisibleMemberships(secondNamespace, false, false), Is.EqualTo([secondMembership]));
+                Assert.That(excludedNamespaces.QueryVisibleMemberships(secondNamespace, false, false), Is.EqualTo([secondMembership, firstMembership]));
+
+                var laterExcludedNamespaces = ExcludedNamespaces.From([]);
+                Assert.That(laterExcludedNamespaces.QueryVisibleMemberships(secondNamespace, false, false), Is.EqualTo([secondMembership, firstMembership]));
+                Assert.That(laterExcludedNamespaces.Including(firstNamespace).QueryVisibleMemberships(secondNamespace, false, false), Is.EqualTo([secondMembership]));
+
+                Assert.That(CreateImportingNamespace(firstNamespace, secondNamespace).ComputeVisibleMembershipsOperation([], false, false),
+                    Is.EquivalentTo([firstMembership, secondMembership]));
+            }
+        }
+
+        [Test]
+        public void ComputeVisibleMembershipsOperation_WithNamespacesThatAllImportEachOther_ReturnsAllDistinguishableMemberships()
+        {
+            var importedNamespaces = Enumerable.Range(0, 24).Select(_ => new Namespace()).ToList();
+            var memberships = importedNamespaces.Select(_ => new OwningMembership { Visibility = VisibilityKind.Public }).ToList();
+
+            for (var namespaceIndex = 0; namespaceIndex < importedNamespaces.Count; namespaceIndex++)
+            {
+                var importingNamespace = importedNamespaces[namespaceIndex];
+                importingNamespace.AssignOwnership(memberships[namespaceIndex], new Namespace { DeclaredName = $"member{namespaceIndex}" });
+
+                foreach (var importedNamespace in importedNamespaces.Where(importedNamespace => importedNamespace != importingNamespace))
+                {
+                    importingNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = importedNamespace, Visibility = VisibilityKind.Public });
+                }
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(importedNamespaces[0].ComputeVisibleMembershipsOperation([], false, false), Is.EquivalentTo(memberships));
+
+                Assert.That(importedNamespaces[0].ComputeVisibleMembershipsOperation([importedNamespaces[1]], false, false),
+                    Is.EquivalentTo(memberships.Where(membership => membership != memberships[1])));
+            }
+
+            var firstNamespace = new Namespace();
+            var secondNamespace = CreateImportingNamespace(firstNamespace);
+            firstNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = secondNamespace, Visibility = VisibilityKind.Public });
+
+            var distinguishableMembership = new OwningMembership { Visibility = VisibilityKind.Public };
+            firstNamespace.AssignOwnership(distinguishableMembership, new Namespace { DeclaredName = "distinguishable" });
+            firstNamespace.AssignOwnership(new OwningMembership { Visibility = VisibilityKind.Public }, new Namespace { DeclaredName = "same" });
+            secondNamespace.AssignOwnership(new OwningMembership { Visibility = VisibilityKind.Public }, new Namespace { DeclaredName = "same" });
+
+            Assert.That(CreateImportingNamespace(firstNamespace, secondNamespace).ComputeVisibleMembershipsOperation([], false, false),
+                Is.EqualTo([distinguishableMembership]));
+        }
+
+        [Test]
+        public void ComputeVisibleMembershipsOperation_WithOwnedNamespaceThatImportsItsOwner_ReusesResultsOfDiamonds()
+        {
+            var owningNamespace = new Namespace();
+            var rootNamespace = new Namespace();
+            var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+            rootNamespace.AssignOwnership(membership, new Namespace { DeclaredName = "imported" });
+            rootNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = owningNamespace, Visibility = VisibilityKind.Public, IsRecursive = true });
+
+            var importedNamespace = rootNamespace;
+
+            for (var level = 0; level < 20; level++)
+            {
+                importedNamespace = CreateImportingNamespace(CreateImportingNamespace(importedNamespace), CreateImportingNamespace(importedNamespace));
+            }
+
+            var ownedNamespace = CreateImportingNamespace(importedNamespace);
+            ownedNamespace.DeclaredName = "owned";
+            var ownedMembership = new OwningMembership { Visibility = VisibilityKind.Public };
+            owningNamespace.AssignOwnership(ownedMembership, ownedNamespace);
+
+            Assert.That(ownedNamespace.ComputeVisibleMembershipsOperation([], false, false), Is.EquivalentTo([membership, ownedMembership]));
+        }
+
+        private static OwningMembership ImportMember(Namespace importingNamespace, Definition member)
+        {
+            var importedNamespace = new Namespace();
+            var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+            importedNamespace.AssignOwnership(membership, member);
+            importingNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = importedNamespace });
+
+            return membership;
+        }
+
+        private static Namespace CreateImportingNamespace(params Namespace[] importedNamespaces)
+        {
+            var importingNamespace = new Namespace();
+
+            foreach (var importedNamespace in importedNamespaces)
+            {
+                importingNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = importedNamespace, Visibility = VisibilityKind.Public });
+            }
+
+            return importingNamespace;
         }
 
         [Test]
