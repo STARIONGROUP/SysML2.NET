@@ -38,15 +38,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
 
         private static readonly Dictionary<string, string> LibraryLedger = new()
         {
-            ["DerivationConnections.sysml"] = NotParsed,
-            ["Items.sysml"] = NotParsed,
-            ["Interfaces.sysml"] = NotParsed,
-            ["Actions.sysml"] = NotParsed,
-            ["CausationConnections.sysml"] = NotResolved,
-            ["Time.sysml"] = NotResolved,
-            ["ISQAtomicNuclear.sysml"] = NotResolved,
-            ["Attributes.sysml"] = NotResolved,
-            ["SysML.sysml"] = Differs
+            ["CausationConnections.sysml"] = Differs
         };
 
         private static readonly Dictionary<string, string> BaselineLedger = new()
@@ -146,6 +138,49 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
             {
                 Assert.That(outcomes, Has.Count.EqualTo(92));
                 Assert.That(failures, Is.EquivalentTo(BaselineLedger));
+            }
+        }
+
+        [Test]
+        public void ReadWriteRead_OnNotationThatNeedsItsOwnProduction_WritesThatProduction()
+        {
+            const string text = """
+                package Q { attribute def D; }
+                package P {
+                    private import Q::D;
+                    alias E for D;
+                    calc def f { in a; in b; }
+                    part def A { ref s; ref t; attribute x; attribute y; }
+                    part def B :> A {
+                        ref u :> s :>> t;
+                        attribute z = x->f(y);
+                        attribute v = x->f({ in c; c }, y);
+                        in w default {true};
+                    }
+                }
+                """;
+
+            var model = Synthesize(text, TextualNotationLanguage.SysML);
+            var roots = this.libraryRoots.Append(model.Root).ToList();
+
+            new NameResolver(new RootNamespaceIndex(this.libraryRoots), this.impliedRelationshipProvider).Resolve([model]);
+
+            using var writerContext = new TextualNotationWriterContext(model.Root, roots, this.impliedRelationshipProvider);
+
+            var stringBuilder = new IndentedStringBuilder();
+            NamespaceTextualNotationBuilder.BuildRootNamespace(model.Root, writerContext, stringBuilder);
+            var written = stringBuilder.ToString();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(model.Diagnostics, Is.Empty);
+                Assert.That(written, Does.Contain("private import Q::D;"));
+                Assert.That(written, Does.Contain("ref u :> s :>> t;"));
+                Assert.That(written, Does.Contain("x->f(y)"));
+                Assert.That(written, Does.Contain(", y)"));
+                Assert.That(written, Does.Contain("default = { true}"));
+                Assert.That(written, Does.Not.Contain("import E;").And.Not.Contain(":> s, t"));
+                Assert.That(this.QueryOutcome(model, roots), Is.EqualTo(Same));
             }
         }
 

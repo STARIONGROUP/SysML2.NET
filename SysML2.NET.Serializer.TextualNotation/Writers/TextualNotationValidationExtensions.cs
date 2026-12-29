@@ -908,20 +908,18 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
         /// <summary>
         /// Asserts that the <see cref="IFeatureReferenceExpression"/> is valid for the FeatureReferenceExpression rule.
-        /// <para><c>FeatureReferenceExpression = ownedRelationship += FeatureChainMember</c></para>
+        /// <para><c>FeatureReferenceExpression = ownedRelationship += FeatureReferenceMember</c></para>
         /// <para><c>BodyExpression : FeatureReferenceExpression = ownedRelationship += ExpressionBodyMember</c></para>
-        /// <para>The grammar distinguishes <c>BodyExpression</c> from a plain <c>FeatureReferenceExpression</c>
-        /// by the kind of membership it owns, but there is no distinct <c>IBodyExpression</c> metaclass in
-        /// the current POCO surface. Without a structural predicate on the owned membership, this guard
-        /// returns <c>true</c> for any non-null <see cref="IFeatureReferenceExpression"/>. The switch
-        /// dispatcher should place any future BodyExpression case before this guard.</para>
+        /// <para>A BodyExpression owns its referent through a <see cref="IFeatureMembership"/>; a plain
+        /// reference names it through a <see cref="IMembership"/>.</para>
         /// </summary>
         /// <param name="featureReferenceExpression">The <see cref="IFeatureReferenceExpression"/></param>
         /// <param name="writerContext">The active <see cref="TextualNotationWriterContext"/> (unused for this guard)</param>
-        /// <returns>True for any non-null expression</returns>
+        /// <returns>True when the expression does not own its referent</returns>
         internal static bool IsValidForFeatureReferenceExpression(this IFeatureReferenceExpression featureReferenceExpression, TextualNotationWriterContext writerContext)
         {
-            return featureReferenceExpression is not null;
+            return featureReferenceExpression is not null
+                && !featureReferenceExpression.OwnedRelationship.OfType<IFeatureMembership>().Any(featureMembership => featureMembership is not IParameterMembership);
         }
 
         /// <summary>

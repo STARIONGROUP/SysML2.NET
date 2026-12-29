@@ -150,7 +150,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
             BuildSubsets(poco, writerContext, stringBuilder);
 
-            while (ownedRelationshipCursor.Current != null && ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ISubsetting)
+            while (ownedRelationshipCursor.Current != null && ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ISubsetting && ownedRelationshipCursor.Current is not SysML2.NET.Core.POCO.Core.Features.ICrossSubsetting && ownedRelationshipCursor.Current is not SysML2.NET.Core.POCO.Core.Features.IRedefinition && ownedRelationshipCursor.Current is not SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting)
             {
                 stringBuilder.Append(", ");
 

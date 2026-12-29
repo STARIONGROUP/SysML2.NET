@@ -58,6 +58,23 @@ namespace SysML2.NET.CodeGenerator.Tests.Generators.UmlHandleBarsGenerators
             await Assert.ThatAsync(() => this.umlCoreTextualNotationBuilderGenerator.GenerateAsync(GeneratorSetupFixture.XmiReaderResult, this.textualNotationSpecification, this.umlPocoDirectoryInfo), Throws.Nothing);
         }
 
+        [Test]
+        public async Task Verify_that_a_repetition_leaves_the_subclasses_a_sibling_alternative_writes()
+        {
+            await this.umlCoreTextualNotationBuilderGenerator.GenerateAsync(GeneratorSetupFixture.XmiReaderResult, this.textualNotationSpecification, this.umlPocoDirectoryInfo);
+
+            var generatedSource = await File.ReadAllTextAsync(Path.Combine(this.umlPocoDirectoryInfo.FullName, "FeatureTextualNotationBuilder.cs"));
+
+            const string subsettingLoop = "ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ISubsetting && ownedRelationshipCursor.Current is not SysML2.NET.Core.POCO.Core.Features.ICrossSubsetting && ownedRelationshipCursor.Current is not SysML2.NET.Core.POCO.Core.Features.IRedefinition && ownedRelationshipCursor.Current is not SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting)";
+            const string namedArgumentLoop = "ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Types.IFeatureMembership && ownedRelationshipCursor.Current is not SysML2.NET.Core.POCO.Kernel.Functions.IReturnParameterMembership)";
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(generatedSource, Does.Contain(subsettingLoop));
+                Assert.That(generatedSource, Does.Contain(namedArgumentLoop));
+            }
+        }
+
         /// <summary>
         /// Regression for the subtype-overlap guard-synthesis fix. The <c>OwnedExpression</c>
         /// dispatch in <c>BuildOwnedExpression</c> groups seven rules that target

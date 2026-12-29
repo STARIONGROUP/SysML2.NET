@@ -158,6 +158,7 @@ The hand-coded partial class file must:
 
 - **Trailing space**: Most builders append a trailing space after their content (`stringBuilder.Append(' ')`). Chain builders already add this internally — don't double it.
 - **Terminal formatting**: Special terminals like curly braces and semicolons use `AppendLine`; angle brackets and `~` have no trailing space (see `NewLineTerminals` / `NoTrailingSpaceTerminals` in `RulesHelper.cs`).
+- **Repetition next to a sibling alternative**: a repeated `+=` member tests the metaclass of its member rule, which a subclass also satisfies. When the rule is an alternative of a dispatcher that is itself repeated (`FeatureSpecialization+`), the loop excludes each subclass that a sibling alternative writes (`Subsettings` leaves a `Redefinition` to `Redefinitions`), since the next iteration of the dispatcher consumes it. A repetition outside a repeated dispatcher keeps the wide test, so no element is dropped (see `ResolveSiblingAlternativeExclusion`).
 - **Owned vs referenced elements**: To distinguish `type=OwnedChain{ownedRelatedElement+=type}` from `type=[QualifiedName]`, check at runtime: `poco.OwnedRelatedElement.Contains(poco.Type)` owned (call chain builder), else cross-reference (emit `qualifiedName`).
 
 ## Testing Changes to the Generator
@@ -623,15 +624,13 @@ of the fixture with its outcome; the test fails when a listed file starts to pas
 A comment body holds a line feed for each line terminator, whatever the text has
 (KerML §8.2.2.1 leaves the character sequence of a line terminator to the implementation).
 
-Systems and Domain Library files (58): 49 come back the same. Causes of the other 9, each a writer
-defect reproduced on a few lines:
-
-| Cause | Example | Files |
-|---|---|---|
-| The argument of a `->` invocation is dropped when it is a plain feature reference | `x->f(y)` is written `x->f` | `DerivationConnections`, `Items`, `Interfaces` |
-| A redefinition after a subsetting is written into the subsetting list | `:> s :>> t` is written `:> s, t` | `CausationConnections`, `SysML` |
-| An import is written under a name that only resolves through that import | `import Q::D; alias E for D;` is written `import E;` | `Time`, `ISQAtomicNuclear`, `Attributes` |
-| A body expression as a feature value is dropped | `default {true}` is written `default =` | `Actions` |
+Systems and Domain Library files (58): 57 come back the same. `CausationConnections` does not, and
+the cause is in the reader: `end theCauses [*] occurrence theCause :> causes :>> source` resolves
+`source` to `Links::BinaryLink::source` when the libraries are read together and to
+`Connections::BinaryConnection::source` when the file is read against the resolved libraries. The
+owning type states one specialization, `Multicausation`, which has no member `source`, so the rule
+of KerML §8.2.3.5.1 for a redefined feature finds nothing and the reader falls back on implied
+generals, in an order that depends on what is resolved at that moment.
 
 Writer baseline files (92): 79 come back the same. The other 13:
 

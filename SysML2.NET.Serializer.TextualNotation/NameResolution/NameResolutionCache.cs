@@ -96,6 +96,45 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <returns>The string to emit; empty when <paramref name="target" /> is <see langword="null" />.</returns>
         public string Resolve(IElement target, IElement sourcePoco)
         {
+            var resolved = this.ResolveReference(target, sourcePoco);
+
+            // KerML §8.2.3.5.1: the name of a MembershipImport identifies the Membership itself.
+            if (sourcePoco is not IMembershipImport || target is not IMembership { MemberElement: { } importedElement } importedMembership || NamesMembership(resolved, importedMembership))
+            {
+                return resolved;
+            }
+
+            var importPath = this.QueryImportPath(importedElement);
+
+            return string.IsNullOrWhiteSpace(importPath) ? resolved : importPath;
+        }
+
+        /// <summary>
+        /// Queries whether a qualified name ends in the name or the short name of a membership.
+        /// </summary>
+        /// <param name="qualifiedName">The qualified name.</param>
+        /// <param name="membership">The membership.</param>
+        /// <returns><c>true</c> when the last segment is a name the membership binds, or the membership binds none.</returns>
+        private static bool NamesMembership(string qualifiedName, IMembership membership)
+        {
+            var segments = new[] { membership.MemberName, membership.MemberShortName }
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(SegmentNaming.Escape)
+                .ToList();
+
+            return segments.Count == 0
+                   || segments.Exists(segment => qualifiedName == segment || qualifiedName.EndsWith("::" + segment, StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Resolves the textual notation for a reference to <paramref name="target" /> at the site of
+        /// <paramref name="sourcePoco" />. Results are memoised per <c>(target, sourceLocalScope)</c>.
+        /// </summary>
+        /// <param name="target">The referenced <see cref="IElement" />; may be <see langword="null" />.</param>
+        /// <param name="sourcePoco">The POCO at whose syntactic position the reference appears.</param>
+        /// <returns>The string to emit; empty when <paramref name="target" /> is <see langword="null" />.</returns>
+        private string ResolveReference(IElement target, IElement sourcePoco)
+        {
             switch (target)
             {
                 case null:
