@@ -286,7 +286,8 @@ namespace SysML2.NET.Extensions
         {
             if (!ownedList.Contains(child))
             {
-                Attach(ownedList, child, ownedList.Count);
+                DetachFromOwner(child);
+                ownedList.Append(child);
             }
         }
 

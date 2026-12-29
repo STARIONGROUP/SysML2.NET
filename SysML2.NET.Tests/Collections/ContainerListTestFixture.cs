@@ -38,6 +38,56 @@ namespace SysML2.NET.Tests.Collections
         }
 
         [Test]
+        public void VerifyAppend()
+        {
+            var ownedRelationships = ((IContainedElement)this.owner).OwnedRelationship;
+            ((IContainedElement)this.otherOwner).OwnedRelationship.Add(this.third);
+            ownedRelationships.Append(this.first);
+            ownedRelationships.Append(this.second);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => ownedRelationships.Append(null), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => ownedRelationships.Append(this.first), Throws.TypeOf<InvalidOperationException>());
+                Assert.That(() => ownedRelationships.Append(this.third), Throws.TypeOf<InvalidOperationException>());
+                Assert.That(this.owner.OwnedRelationship, Is.EqualTo([this.first, this.second]));
+                Assert.That(this.first.OwningRelatedElement, Is.SameAs(this.owner));
+            }
+
+            int visitCountWithinBatch;
+
+            using (ContainmentBatch.Begin())
+            {
+                ownedRelationships.Remove(this.first);
+                ownedRelationships.Append(this.first);
+                ownedRelationships.Remove(this.first);
+                ownedRelationships.Append(this.first);
+                visitCountWithinBatch = ownedRelationships.CompactionVisitCount;
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(visitCountWithinBatch, Is.EqualTo(0));
+                Assert.That(ownedRelationships.CompactionVisitCount, Is.EqualTo(4));
+                Assert.That(this.owner.OwnedRelationship, Is.EqualTo([this.second, this.first]));
+                Assert.That(this.first.OwningRelatedElement, Is.SameAs(this.owner));
+            }
+
+            using (ContainmentBatch.Begin())
+            {
+                ownedRelationships.Remove(this.first);
+                ownedRelationships.Append(this.first);
+                ownedRelationships.Remove(this.first);
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.owner.OwnedRelationship, Is.EqualTo([this.second]));
+                Assert.That(this.first.OwningRelatedElement, Is.Null);
+            }
+        }
+
+        [Test]
         public void VerifyClearItems()
         {
             var ownedRelationships = ((IContainedElement)this.owner).OwnedRelationship;
@@ -286,6 +336,17 @@ namespace SysML2.NET.Tests.Collections
                 Assert.That(ownedRelationships.IndexOf(this.second), Is.EqualTo(2));
                 Assert.That(this.first.OwningRelatedElement, Is.SameAs(this.owner));
             }
+
+            using var enumerator = ownedRelationships.GetEnumerator();
+            enumerator.MoveNext();
+
+            ownedRelationships.Reorder([this.third, this.first, this.second]);
+
+            Assert.That(enumerator.MoveNext, Throws.Nothing);
+
+            ownedRelationships.Reorder([this.first, this.second, this.third]);
+
+            Assert.That(enumerator.MoveNext, Throws.TypeOf<InvalidOperationException>());
         }
 
         [Test]

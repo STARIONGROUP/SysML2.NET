@@ -427,6 +427,19 @@ namespace SysML2.NET.Dal.Tests
         }
 
         [Test]
+        public void Synchronize_WithAlternatingMovesBetweenTwoOwners_VisitsEntriesLinearly()
+        {
+            var smallVisitCount = SynchronizeAlternatingMoves(32);
+            var largeVisitCount = SynchronizeAlternatingMoves(64);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(smallVisitCount, Is.GreaterThan(0));
+                Assert.That(largeVisitCount, Is.EqualTo(2 * smallVisitCount));
+            }
+        }
+
+        [Test]
         public void Synchronize_WithChildrenBeforeTheirOwners_KeepsTheOwnedRelationshipOrder()
         {
             var ownerDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
@@ -516,6 +529,46 @@ namespace SysML2.NET.Dal.Tests
                 Assert.That(smallModel.EnumerationCount, Is.LessThanOrEqualTo(4));
                 Assert.That(largeModel.EnumerationCount, Is.EqualTo(smallModel.EnumerationCount));
             }
+        }
+
+        private static int SynchronizeAlternatingMoves(int childCount)
+        {
+            var assembler = new Assembler();
+            var firstOwnerDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            var secondOwnerDto = new Core.DTO.Kernel.Packages.Package { Id = Guid.NewGuid() };
+            var firstDtos = CreateMembershipDtos(firstOwnerDto, childCount);
+            var secondDtos = CreateMembershipDtos(secondOwnerDto, childCount);
+
+            assembler.Synchronize([firstOwnerDto, secondOwnerDto, ..firstDtos, ..secondDtos]);
+
+            firstDtos.ForEach(membershipDto => membershipDto.OwningRelatedElement = secondOwnerDto.Id);
+            secondDtos.ForEach(membershipDto => membershipDto.OwningRelatedElement = firstOwnerDto.Id);
+            (firstOwnerDto.OwnedRelationship, secondOwnerDto.OwnedRelationship) = (secondOwnerDto.OwnedRelationship, firstOwnerDto.OwnedRelationship);
+
+            var firstOwned = ((Core.POCO.Root.Elements.IContainedElement)assembler.Cache[firstOwnerDto.Id].Value).OwnedRelationship;
+            var secondOwned = ((Core.POCO.Root.Elements.IContainedElement)assembler.Cache[secondOwnerDto.Id].Value).OwnedRelationship;
+            var initialVisitCount = firstOwned.CompactionVisitCount + secondOwned.CompactionVisitCount;
+
+            var alternatingDtos = firstDtos.Zip(secondDtos, (firstDto, secondDto) => new[] { firstDto, secondDto }).SelectMany(pair => pair);
+            assembler.Synchronize([..alternatingDtos, firstOwnerDto, secondOwnerDto]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstOwned.Select(membership => membership.Id), Is.EqualTo(secondDtos.Select(membershipDto => membershipDto.Id)));
+                Assert.That(secondOwned.Select(membership => membership.Id), Is.EqualTo(firstDtos.Select(membershipDto => membershipDto.Id)));
+            }
+
+            return firstOwned.CompactionVisitCount + secondOwned.CompactionVisitCount - initialVisitCount;
+        }
+
+        private static List<Core.DTO.Root.Namespaces.OwningMembership> CreateMembershipDtos(Core.DTO.Kernel.Packages.Package ownerDto, int childCount)
+        {
+            var membershipDtos = Enumerable.Range(0, childCount)
+                .Select(_ => new Core.DTO.Root.Namespaces.OwningMembership { Id = Guid.NewGuid(), OwningRelatedElement = ownerDto.Id })
+                .ToList();
+
+            ownerDto.OwnedRelationship = [..membershipDtos.Select(membershipDto => membershipDto.Id)];
+            return membershipDtos;
         }
 
         private sealed class EnumerationCountingElements : IReadOnlyList<Core.DTO.Root.Elements.IElement>

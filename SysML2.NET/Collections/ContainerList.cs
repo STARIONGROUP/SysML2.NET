@@ -43,7 +43,7 @@ namespace SysML2.NET.Collections
         /// <summary>
         /// The items of this list, kept alongside it so that membership is tested in constant time
         /// </summary>
-        private readonly HashSet<TChild> members;
+        private readonly HashSet<TChild> members = [];
 
         /// <summary>
         /// The stored sequence, which defers dropping removed items until it is next read
@@ -75,8 +75,12 @@ namespace SysML2.NET.Collections
             this.parentSetter = parentSetter;
             this.parentGetter = parentGetter;
             this.store = store;
-            this.members = store.Members;
         }
+
+        /// <summary>
+        /// Gets the number of stored entries that compactions have visited since this list was created
+        /// </summary>
+        internal int CompactionVisitCount => this.store.CompactionVisitCount;
 
         /// <summary>
         /// Gets a value indicating whether removals made within an open <see cref="ContainmentBatch"/> still await compaction
@@ -185,6 +189,21 @@ namespace SysML2.NET.Collections
         }
 
         /// <summary>
+        /// Adds the <paramref name="item"/> at the end in constant time, leaving any deferred removal pending.
+        /// </summary>
+        /// <param name="item">The item to add.</param>
+        /// <exception cref="ArgumentNullException">If <paramref name="item"/> is null</exception>
+        /// <exception cref="InvalidOperationException">If <paramref name="item"/> is already in this list or is owned by another parent</exception>
+        internal void Append(TChild item)
+        {
+            this.AssertCanBeAdded(item);
+
+            this.store.Append(item);
+            this.members.Add(item);
+            this.parentSetter(item, this.owner);
+        }
+
+        /// <summary>
         /// Moves the item at <paramref name="oldIndex"/> to <paramref name="newIndex"/> without changing its owner.
         /// </summary>
         /// <param name="oldIndex">The zero-based index of the item to move.</param>
@@ -222,7 +241,7 @@ namespace SysML2.NET.Collections
         }
 
         /// <summary>
-        /// Puts the items in the order of the <paramref name="orderedItems"/> in a single pass, without changing their owner.
+        /// Puts the items in the order of the <paramref name="orderedItems"/> in a single pass, without changing their owner; a list already in that order is not written to.
         /// </summary>
         /// <param name="orderedItems">The items of this list, in their new order.</param>
         /// <exception cref="ArgumentException">If the <paramref name="orderedItems"/> are not exactly the items of this list</exception>
@@ -233,7 +252,10 @@ namespace SysML2.NET.Collections
                 throw new ArgumentException("The ordered items must be exactly the items of this list.", nameof(orderedItems));
             }
 
-            this.ReplaceItems(orderedItems);
+            if (!this.Items.SequenceEqual(orderedItems))
+            {
+                this.ReplaceItems(orderedItems);
+            }
         }
 
         /// <summary>
@@ -286,7 +308,7 @@ namespace SysML2.NET.Collections
             }
 
             this.parentSetter(item, default);
-            this.store.MarkRemoved();
+            this.store.MarkRemoved(item);
             return true;
         }
 
@@ -305,32 +327,32 @@ namespace SysML2.NET.Collections
         }
 
         /// <summary>
-        /// A list whose removals through <see cref="MarkRemoved"/> cost constant time: items no longer in <see cref="Members"/> are dropped in one pass by <see cref="Compact"/>.
+        /// A list whose removals through <see cref="MarkRemoved"/> cost constant time: the stale entries are dropped in one pass by <see cref="Compact"/>.
         /// </summary>
         /// <remarks>
-        /// Any access compacts first, so a read writes while removals are pending; only an open <see cref="ContainmentBatch"/> leaves them pending.
+        /// Any access other than <see cref="Append"/> compacts first, so a read writes while removals are pending; only an open <see cref="ContainmentBatch"/> leaves them pending.
         /// </remarks>
         private sealed class LazilyCompactedList : IList<TChild>, ICompactable
         {
             /// <summary>
-            /// The stored items, possibly including some no longer in <see cref="Members"/>
+            /// The stored items, possibly including stale entries
             /// </summary>
             private readonly List<TChild> items = [];
 
             /// <summary>
-            /// The number of removals not yet compacted out of <see cref="items"/>
+            /// The number of stale entries of each removed item in <see cref="items"/>, or <c>null</c> when no removal is pending
             /// </summary>
-            private int pendingRemovalCount;
+            private Dictionary<TChild, int> staleEntryCounts;
 
             /// <summary>
-            /// Gets the items of the owning list, in constant-time lookup form
+            /// Gets the number of stored entries that <see cref="Compact"/> has visited
             /// </summary>
-            public HashSet<TChild> Members { get; } = [];
+            public int CompactionVisitCount { get; private set; }
 
             /// <summary>
             /// Gets a value indicating whether removals await compaction
             /// </summary>
-            public bool HasPendingRemovals => this.pendingRemovalCount > 0;
+            public bool HasPendingRemovals => this.staleEntryCounts != null;
 
             /// <summary>
             /// Gets the number of items
@@ -379,26 +401,36 @@ namespace SysML2.NET.Collections
             }
 
             /// <summary>
+            /// Appends the <paramref name="item"/> without compacting, so that its own stale entries, if any, all precede it
+            /// </summary>
+            /// <param name="item">The item to append</param>
+            public void Append(TChild item)
+            {
+                this.items.Add(item);
+            }
+
+            /// <summary>
             /// Removes every item, including those awaiting compaction
             /// </summary>
             public void Clear()
             {
                 this.items.Clear();
-                this.pendingRemovalCount = 0;
+                this.staleEntryCounts = null;
             }
 
             /// <summary>
-            /// Drops, in one pass, the stored items that have left <see cref="Members"/>
+            /// Drops, in one pass, the stale entries
             /// </summary>
             public void Compact()
             {
-                if (this.pendingRemovalCount == 0)
+                if (this.staleEntryCounts == null)
                 {
                     return;
                 }
 
-                this.items.RemoveAll(item => !this.Members.Contains(item));
-                this.pendingRemovalCount = 0;
+                this.CompactionVisitCount += this.items.Count;
+                this.items.RemoveAll(this.TryDiscardStaleEntry);
+                this.staleEntryCounts = null;
             }
 
             /// <summary>
@@ -462,11 +494,14 @@ namespace SysML2.NET.Collections
             }
 
             /// <summary>
-            /// Records that an item has left <see cref="Members"/>, so that the next access drops it
+            /// Marks the stored entry of the <paramref name="item"/> as stale, to be dropped by the next compaction
             /// </summary>
-            public void MarkRemoved()
+            /// <param name="item">The removed item</param>
+            public void MarkRemoved(TChild item)
             {
-                this.pendingRemovalCount++;
+                this.staleEntryCounts ??= [];
+                this.staleEntryCounts.TryGetValue(item, out var staleEntryCount);
+                this.staleEntryCounts[item] = staleEntryCount + 1;
             }
 
             /// <summary>
@@ -488,6 +523,22 @@ namespace SysML2.NET.Collections
             {
                 this.Compact();
                 this.items.RemoveAt(index);
+            }
+
+            /// <summary>
+            /// Uses up one stale entry of the <paramref name="item"/>, if any is left.
+            /// </summary>
+            /// <param name="item">The item of the visited entry</param>
+            /// <returns><c>true</c> if the visited entry is stale; otherwise <c>false</c></returns>
+            private bool TryDiscardStaleEntry(TChild item)
+            {
+                if (!this.staleEntryCounts.TryGetValue(item, out var staleEntryCount) || staleEntryCount == 0)
+                {
+                    return false;
+                }
+
+                this.staleEntryCounts[item] = staleEntryCount - 1;
+                return true;
             }
         }
     }
