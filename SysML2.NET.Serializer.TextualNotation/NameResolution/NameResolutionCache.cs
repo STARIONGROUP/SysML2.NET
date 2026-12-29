@@ -99,7 +99,12 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
             var resolved = this.ResolveReference(target, sourcePoco);
 
             // KerML §8.2.3.5.1: the name of a MembershipImport identifies the Membership itself.
-            if (sourcePoco is not IMembershipImport || target is not IMembership { MemberElement: { } importedElement } importedMembership || NamesMembership(resolved, importedMembership))
+            if (sourcePoco is not IMembershipImport membershipImport || target is not IMembership { MemberElement: { } importedElement } importedMembership)
+            {
+                return resolved;
+            }
+
+            if (NamesMembership(resolved, importedMembership) && !StartsAtSiblingBinding(resolved, membershipImport, importedMembership))
             {
                 return resolved;
             }
@@ -107,6 +112,68 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
             var importPath = this.QueryImportPath(importedElement);
 
             return string.IsNullOrWhiteSpace(importPath) ? resolved : importPath;
+        }
+
+        /// <summary>
+        /// Queries whether the first segment of a qualified name names the imported element, in the namespace that
+        /// owns a membership import, through another membership than the imported one: an alias the namespace owns
+        /// or what another of its imports brings in.
+        /// </summary>
+        /// <param name="qualifiedName">The qualified name.</param>
+        /// <param name="membershipImport">The import the name is written for.</param>
+        /// <param name="importedMembership">The membership the import identifies.</param>
+        /// <returns><c>true</c> when the name would identify the imported element through a sibling binding.</returns>
+        private static bool StartsAtSiblingBinding(string qualifiedName, IMembershipImport membershipImport, IMembership importedMembership)
+        {
+            if (membershipImport.OwningRelatedElement is not INamespace importOwner)
+            {
+                return false;
+            }
+
+            var aliases = importOwner.OwnedRelationship
+                .OfType<IMembership>()
+                .Where(membership => membership is not IOwningMembership);
+
+            var imported = ImportExpansion.QueryImportedContributions(importOwner, false, false, [], [])
+                .Where(contribution => !ReferenceEquals(contribution.Import, membershipImport))
+                .Select(contribution => contribution.Membership);
+
+            var firstSegment = QueryFirstSegment(qualifiedName);
+
+            return aliases.Concat(imported)
+                .Where(membership => !ReferenceEquals(membership, importedMembership) && ReferenceEquals(membership.MemberElement, importedMembership.MemberElement))
+                .Select(membership => SegmentNaming.QueryMembershipNames(membership, membership.MemberElement))
+                .SelectMany(names => new[] { names.ShortName, names.LongName })
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Select(SegmentNaming.Escape)
+                .Contains(firstSegment, StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// Queries the first segment of a qualified name, in which an unrestricted name may hold <c>::</c>.
+        /// </summary>
+        /// <param name="qualifiedName">The qualified name.</param>
+        /// <returns>The first segment, as written.</returns>
+        private static string QueryFirstSegment(string qualifiedName)
+        {
+            var isQuoted = false;
+
+            for (var charIndex = 0; charIndex < qualifiedName.Length - 1; charIndex++)
+            {
+                switch (qualifiedName[charIndex])
+                {
+                    case '\\':
+                        charIndex++;
+                        break;
+                    case '\'':
+                        isQuoted = !isQuoted;
+                        break;
+                    case ':' when !isQuoted && qualifiedName[charIndex + 1] == ':':
+                        return qualifiedName.Substring(0, charIndex);
+                }
+            }
+
+            return qualifiedName;
         }
 
         /// <summary>

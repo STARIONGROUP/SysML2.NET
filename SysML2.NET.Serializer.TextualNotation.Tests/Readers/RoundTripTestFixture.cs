@@ -184,6 +184,44 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
             }
         }
 
+        [Test]
+        public void ReadWriteRead_OnMembershipImport_NamesTheImportedMembership()
+        {
+            const string text = """
+                package Q { attribute def <d> D; attribute def X; alias E2 for X; }
+                package F { alias X for Q::X; }
+                package P1 { private import Q::D; alias E for D; }
+                package P2 { private import Q::X; private import F::*; attribute a : X; }
+                package P3 { private import Q::E2; }
+                package P4 { private import SI::kg; alias kilo for kg; }
+                package Lib { package R { attribute def Y; alias E3 for Y; } }
+                package P5 { private import Lib::R; private import R::E3; attribute b : E3; }
+                """;
+
+            var model = Synthesize(text, TextualNotationLanguage.SysML);
+            var roots = this.libraryRoots.Append(model.Root).ToList();
+
+            new NameResolver(new RootNamespaceIndex(this.libraryRoots), this.impliedRelationshipProvider).Resolve([model]);
+
+            using var writerContext = new TextualNotationWriterContext(model.Root, roots, this.impliedRelationshipProvider);
+
+            var stringBuilder = new IndentedStringBuilder();
+            NamespaceTextualNotationBuilder.BuildRootNamespace(model.Root, writerContext, stringBuilder);
+            var written = stringBuilder.ToString();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(model.Diagnostics, Is.Empty);
+                Assert.That(written, Does.Contain("private import Q::d;"));
+                Assert.That(written, Does.Contain("private import Q::X;"));
+                Assert.That(written, Does.Contain("private import Q::E2;"));
+                Assert.That(written, Does.Contain("private import SI::kg;"));
+                Assert.That(written, Does.Contain("private import R::E3;"));
+                Assert.That(written, Does.Not.Contain("import d;").And.Not.Contain("import X;").And.Not.Contain("import kg;"));
+                Assert.That(this.QueryOutcome(model, roots), Is.EqualTo(Same));
+            }
+        }
+
         private static SyntaxModel Synthesize(string text, TextualNotationLanguage language)
         {
             TextualNotationParser parser = language == TextualNotationLanguage.KerML ? new KerMLParser() : new SysMLParser();

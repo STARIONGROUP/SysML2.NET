@@ -43,16 +43,17 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         }
 
         /// <summary>
-        /// Returns the two lexical forms a membership binds: the membership's explicit name overrides when
-        /// present, else the member element's own names.
+        /// Returns the two lexical forms a membership binds: the names the membership states, or the member
+        /// element's own names when it states neither.
         /// </summary>
         /// <param name="membership">The membership doing the binding.</param>
         /// <param name="target">The membership's member element.</param>
         /// <returns>The short and long lexical forms; either may be <see langword="null" />.</returns>
         internal static (string ShortName, string LongName) QueryMembershipNames(IMembership membership, IElement target)
         {
-            return (!string.IsNullOrWhiteSpace(membership.MemberShortName) ? membership.MemberShortName : target.shortName,
-                !string.IsNullOrWhiteSpace(membership.MemberName) ? membership.MemberName : target.name);
+            return string.IsNullOrWhiteSpace(membership.MemberShortName) && string.IsNullOrWhiteSpace(membership.MemberName)
+                ? (target.shortName, target.name)
+                : (membership.MemberShortName, membership.MemberName);
         }
 
         /// <summary>
