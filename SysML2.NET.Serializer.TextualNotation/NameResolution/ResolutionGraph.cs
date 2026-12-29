@@ -127,7 +127,9 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <returns>True when an owner chain reaches the root or a global namespace.</returns>
         private bool IsInResolutionGraph(IElement element)
         {
-            for (var current = element; current != null; current = current.owner)
+            var visited = new HashSet<IElement>();
+
+            for (var current = element; current != null && visited.Add(current); current = current.owner)
             {
                 if (ReferenceEquals(current, this.rootNamespace) || this.globalNamespaces.Contains(current))
                 {

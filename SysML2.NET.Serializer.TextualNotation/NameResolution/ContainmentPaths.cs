@@ -61,23 +61,28 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <returns><see langword="true" /> when the target is reachable by containment.</returns>
         internal static bool IsReachableByContainment(IElement target, IElement importOwner)
         {
+            var declaringNamespaces = new HashSet<IElement>();
             var declaringNamespace = target?.owningNamespace;
 
-            if (declaringNamespace == null)
+            while (declaringNamespace != null && declaringNamespaces.Add(declaringNamespace))
+            {
+                declaringNamespace = declaringNamespace.owningNamespace;
+            }
+
+            if (declaringNamespaces.Count == 0)
             {
                 return false;
             }
 
+            var visitedScopes = new HashSet<IElement>();
+
             // Full resolution reaches any member of a containing Namespace (§8.2.3.5.4), so the test is
             // whether the two containment chains intersect, not whether one contains the other.
-            for (var scope = importOwner; scope != null; scope = QueryEnclosingContainer(scope))
+            for (var scope = importOwner; scope != null && visitedScopes.Add(scope); scope = QueryEnclosingContainer(scope))
             {
-                for (var candidate = declaringNamespace; candidate != null; candidate = candidate.owningNamespace)
+                if (declaringNamespaces.Contains(scope))
                 {
-                    if (ReferenceEquals(scope, candidate))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
             }
 
@@ -178,19 +183,20 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <returns>The short-form qualified name, relative to the nearest shared enclosing namespace.</returns>
         internal static string QueryShortQualifiedName(IElement element, IElement sourcePoco = null)
         {
-            var enclosingScopes = new List<IElement>();
+            var enclosingScopes = new HashSet<IElement>();
 
             var origin = sourcePoco is IImport { OwningRelatedElement: { } importOwner } ? importOwner : sourcePoco;
 
-            for (var scope = origin; scope != null; scope = scope.owningNamespace)
+            while (origin != null && enclosingScopes.Add(origin))
             {
-                enclosingScopes.Add(scope);
+                origin = origin.owningNamespace;
             }
 
             var segments = new Stack<string>();
+            var visited = new HashSet<IElement>();
             var current = element;
 
-            while (current != null)
+            while (current != null && visited.Add(current))
             {
                 var preferred = SegmentNaming.QueryPreferredRawName(current);
 
@@ -203,7 +209,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
 
                 current = current.owningNamespace;
 
-                if (current != null && enclosingScopes.Any(scope => ReferenceEquals(scope, current)))
+                if (current != null && enclosingScopes.Contains(current))
                 {
                     break;
                 }

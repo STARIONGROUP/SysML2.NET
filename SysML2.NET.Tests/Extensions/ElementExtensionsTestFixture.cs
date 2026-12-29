@@ -10,6 +10,7 @@
 namespace SysML2.NET.Tests.Extensions
 {
     using System;
+    using System.Threading.Tasks;
 
     using NUnit.Framework;
 
@@ -310,6 +311,35 @@ namespace SysML2.NET.Tests.Extensions
                 Assert.That(this.referenceBridgeRelationship.OwningRelatedElement, Is.SameAs(this.source));
                 Assert.That(this.referenceBridgeRelationship.OwnedRelatedElement, Is.EqualTo([this.target]));
                 Assert.That(this.target.OwningRelationship, Is.SameAs(this.referenceBridgeRelationship));
+            }
+        }
+
+        [Test]
+        public void AssignOwnership_WithSourceInOwnershipCycle_Terminates()
+        {
+            var first = new Namespace();
+            var second = new Namespace();
+            var firstMembership = new OwningMembership();
+            var secondMembership = new OwningMembership();
+
+            first.AssignOwnership(firstMembership, second);
+            ElementExtensions.AppendOwnedRelationship(second, secondMembership);
+            ElementExtensions.AppendOwnedRelatedElement(secondMembership, first);
+
+            var newMembership = new OwningMembership();
+            var newMember = new Namespace();
+            var assignment = Task.Run(() => first.AssignOwnership(newMembership, newMember));
+
+            Assert.That(() => assignment.Wait(TimeSpan.FromSeconds(10)), Is.True);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(first.OwnedRelationship, Is.EqualTo([firstMembership, newMembership]));
+                Assert.That(newMembership.OwnedRelatedElement, Is.EqualTo([newMember]));
+
+                Assert.That(
+                    () => first.AssignOwnership(new OwningMembership(), second),
+                    Throws.TypeOf<InvalidOperationException>().With.Message.Contains("Containment cycle"));
             }
         }
 
