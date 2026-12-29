@@ -286,7 +286,8 @@ namespace SysML2.NET.Extensions
         {
             if (!ownedList.Contains(child))
             {
-                Attach(ownedList, child, ownedList.Count);
+                DetachFromOwner(child);
+                ownedList.Append(child);
             }
         }
 
@@ -439,7 +440,7 @@ namespace SysML2.NET.Extensions
         private static bool OwnsAtMostOneElement(IRelationship relationship) => relationship is IMembership or IAnnotation;
 
         /// <summary>
-        /// Makes the <paramref name="ownedList"/> exactly the <paramref name="orderedChildren"/>, in order.
+        /// Makes the <paramref name="ownedList"/> exactly the <paramref name="orderedChildren"/>, in order, in one pass over each; a child taken from another owner leaves it in constant time.
         /// </summary>
         /// <typeparam name="TParent">The owner type</typeparam>
         /// <typeparam name="TChild">The owned type</typeparam>
@@ -449,20 +450,18 @@ namespace SysML2.NET.Extensions
             where TParent : IElement
             where TChild : IElement
         {
+            using var containmentBatch = ContainmentBatch.Begin();
             var children = orderedChildren.Distinct().ToList();
+            var retainedChildren = new HashSet<TChild>(children);
 
-            foreach (var removedChild in ownedList.Except(children).ToList())
+            ownedList.RemoveAll(child => !retainedChildren.Contains(child));
+
+            foreach (var child in children)
             {
-                ownedList.Remove(removedChild);
+                Append(ownedList, child);
             }
 
-            for (var childIndex = 0; childIndex < children.Count; childIndex++)
-            {
-                if (childIndex >= ownedList.Count || !ReferenceEquals(ownedList[childIndex], children[childIndex]))
-                {
-                    Attach(ownedList, children[childIndex], childIndex);
-                }
-            }
+            ownedList.Reorder(children);
         }
     }
 }

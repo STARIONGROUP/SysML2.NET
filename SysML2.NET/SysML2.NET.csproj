@@ -44,5 +44,6 @@
     <ItemGroup>
         <InternalsVisibleTo Include="SysML2.NET.Tests" />
         <InternalsVisibleTo Include="SysML2.NET.Semantics.Tests" />
+        <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
     </ItemGroup>
 </Project>
