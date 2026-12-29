@@ -300,6 +300,12 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 throw new ArgumentNullException(nameof(namespaceSubject));
             }
 
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack((namespaceSubject, excluded, isRecursive, includeAll),
+                    static state => state.namespaceSubject.ComputeVisibleMembershipsOperation(state.excluded, state.isRecursive, state.includeAll));
+            }
+
             var safeExcluded = excluded ?? [];
 
             // Sourced from membershipsOfVisibility — NOT from `membership`. For a Type the two differ:
@@ -323,7 +329,9 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 .OfType<IOwningMembership>()
                 .Where(mem => includeAll || mem.Visibility == VisibilityKind.Public)
                 .Select(mem => mem.ownedMemberElement)
-                .OfType<INamespace>();
+                .OfType<INamespace>()
+                .Where(nestedNamespace => !excludedWithSelf.Contains(nestedNamespace)
+                                          || !QuerySelfAndOwningNamespaces(namespaceSubject).Contains(nestedNamespace));
 
             return
             [
@@ -359,10 +367,10 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 throw new ArgumentNullException(nameof(namespaceSubject));
             }
 
-            var excludedWithSelf = new List<INamespace>(excluded) { namespaceSubject };
+            var resolution = ImportResolution.For(namespaceSubject, excluded);
 
             var importedMemberships = namespaceSubject.ownedImport
-                .SelectMany(import => import.ImportedMemberships(excludedWithSelf))
+                .SelectMany(resolution.QueryImportedMemberships)
                 .Distinct()
                 .ToList();
 
@@ -416,25 +424,18 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
             var result = new List<IMembership>(
                 namespaceSubject.ownedMembership.Where(mem => visibility == null || mem.Visibility == visibility.Value));
 
-            // `Namespace::importedMemberships` additionally drops Memberships with distinguishability
-            // collisions (KerML §8.2.3.5.1), which the terse OCL above does not spell out — so the imported
-            // side is taken from it and then narrowed to the Memberships contributed by Imports of the
-            // requested visibility.
-            //
-            // The visibility filter is applied to the IMPORTS, per the OCL, rather than by asking
-            // `visibilityOf` for each resulting Membership. The two readings agree — visibilityOf(mem) IS
-            // the visibility of the Import that produced mem — but only the import-side filter is usable
-            // here: visibilityOf falls back to `membership`, and for a Type `membership` includes
-            // inheritedMembership, whose derivation runs back through this very operation. visibilityOf
-            // also hard-codes Set{} where the excluded set has to be threaded through.
-            var excludedWithSelf = new List<INamespace>(safeExcluded) { namespaceSubject };
+            var visibleImports = namespaceSubject.ownedImport.Where(import => visibility == null || import.Visibility == visibility.Value).ToList();
 
-            var membershipsOfVisibleImports = namespaceSubject.ownedImport
-                .Where(import => visibility == null || import.Visibility == visibility.Value)
-                .SelectMany(import => import.ImportedMemberships(excludedWithSelf))
-                .ToHashSet();
+            if (visibleImports.Count == 0)
+            {
+                return result;
+            }
 
-            result.AddRange(namespaceSubject.ImportedMemberships(safeExcluded).Where(membershipsOfVisibleImports.Contains));
+            var resolution = ImportResolution.For(namespaceSubject, safeExcluded);
+            var membershipsOfVisibleImports = visibleImports.SelectMany(resolution.QueryImportedMemberships).ToHashSet();
+
+            // KerML §8.2.3.5.1: importedMemberships also drops the Memberships that are not distinguishable.
+            result.AddRange(resolution.QueryImportedMemberships().Where(membershipsOfVisibleImports.Contains));
 
             return result;
         }
@@ -485,27 +486,31 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 return null;
             }
 
-            var qualification = namespaceSubject.QualificationOf(qualifiedName);
-            var simpleName = namespaceSubject.UnqualifiedNameOf(qualifiedName);
+            var pendingNames = new Stack<string>();
+            var remainingName = qualifiedName;
+            var qualification = namespaceSubject.QualificationOf(remainingName);
 
-            if (qualification == null)
+            while (qualification != null && qualification != "$")
             {
-                return namespaceSubject.ResolveLocal(simpleName);
+                pendingNames.Push(namespaceSubject.UnqualifiedNameOf(remainingName));
+                remainingName = qualification;
+                qualification = namespaceSubject.QualificationOf(remainingName);
             }
 
-            if (qualification == "$")
+            var simpleName = namespaceSubject.UnqualifiedNameOf(remainingName);
+            var resolved = qualification == null ? namespaceSubject.ResolveLocal(simpleName) : namespaceSubject.ResolveGlobal(simpleName);
+
+            while (pendingNames.TryPop(out var pendingName))
             {
-                return namespaceSubject.ResolveGlobal(simpleName);
+                if (resolved?.MemberElement is not INamespace qualificationNamespace)
+                {
+                    return null;
+                }
+
+                resolved = qualificationNamespace.ResolveVisible(pendingName);
             }
 
-            var qualificationMembership = namespaceSubject.Resolve(qualification);
-
-            if (qualificationMembership?.MemberElement is INamespace qualificationNamespace)
-            {
-                return qualificationNamespace.ResolveVisible(simpleName);
-            }
-
-            return null;
+            return resolved;
         }
 
         /// <summary>
@@ -535,13 +540,7 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 return null;
             }
 
-            var rootNamespace = namespaceSubject;
-
-            while (rootNamespace.owningNamespace != null)
-            {
-                rootNamespace = rootNamespace.owningNamespace;
-            }
-
+            var rootNamespace = QuerySelfAndOwningNamespaces(namespaceSubject).Last();
             var qualification = rootNamespace.QualificationOf(qualifiedName);
             var simpleName = rootNamespace.UnqualifiedNameOf(qualifiedName);
 
@@ -600,22 +599,25 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 return null;
             }
 
-            if (namespaceSubject.owningNamespace == null)
+            foreach (var currentNamespace in QuerySelfAndOwningNamespaces(namespaceSubject))
             {
-                return namespaceSubject.ResolveGlobal(name);
+                if (currentNamespace.owningNamespace == null)
+                {
+                    return currentNamespace.ResolveGlobal(name);
+                }
+
+                // KerML §8.2.3.5.3: local resolution searches every membership, whatever its visibility.
+                var resolved = currentNamespace.membership
+                    .FirstOrDefault(membership => string.Equals(membership.MemberShortName, name, StringComparison.Ordinal)
+                                                  || string.Equals(membership.MemberName, name, StringComparison.Ordinal));
+
+                if (resolved != null)
+                {
+                    return resolved;
+                }
             }
 
-            // Local resolution searches EVERY membership of this Namespace regardless of visibility, per
-            // the OCL above and KerML §8.2.3.5.3. Filtering to the visible ones (ResolveVisible) is the
-            // rule for a NON-FIRST segment of a qualified name, not for local resolution, and made every
-            // reference to a private owned member fail to resolve locally. `membership` carries a Type's
-            // INHERITED memberships too (§8.2.3.5.3), so an inherited feature is nameable from within the
-            // Type that inherits it.
-            var resolved = namespaceSubject.membership
-                .FirstOrDefault(membership => string.Equals(membership.MemberShortName, name, StringComparison.Ordinal)
-                                              || string.Equals(membership.MemberName, name, StringComparison.Ordinal));
-
-            return resolved ?? namespaceSubject.owningNamespace.ResolveLocal(name);
+            return null;
         }
 
         /// <summary>
@@ -723,6 +725,25 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 : qualifiedName.Substring(lastSeparatorIndex + 2);
 
             return lastSegment.UnescapeUnrestrictedName();
+        }
+
+        /// <summary>
+        /// Enumerates a Namespace and the Namespaces that transitively own it, innermost first, each at most once.
+        /// </summary>
+        /// <param name="start">
+        /// The <see cref="INamespace"/> to start from
+        /// </param>
+        /// <returns>
+        /// The <see cref="INamespace"/>s, ending at the root Namespace unless the ownership is circular
+        /// </returns>
+        private static IEnumerable<INamespace> QuerySelfAndOwningNamespaces(INamespace start)
+        {
+            var visited = new HashSet<INamespace>();
+
+            for (var current = start; current != null && visited.Add(current); current = current.owningNamespace)
+            {
+                yield return current;
+            }
         }
     }
 }

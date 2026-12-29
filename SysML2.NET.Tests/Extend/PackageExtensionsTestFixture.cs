@@ -13,10 +13,16 @@ namespace SysML2.NET.Tests.Extend
 
     using NUnit.Framework;
 
+    using SysML2.NET.Core.POCO.Core.Features;
+    using SysML2.NET.Core.POCO.Core.Types;
+    using SysML2.NET.Core.POCO.Kernel.Expressions;
+    using SysML2.NET.Core.POCO.Kernel.FeatureValues;
     using SysML2.NET.Core.POCO.Kernel.Functions;
+    using SysML2.NET.Core.POCO.Kernel.Metadata;
     using SysML2.NET.Core.POCO.Kernel.Packages;
     using SysML2.NET.Core.POCO.Root.Annotations;
     using SysML2.NET.Core.POCO.Root.Namespaces;
+    using SysML2.NET.Core.Root.Namespaces;
     using SysML2.NET.Extensions;
 
     using Type = SysML2.NET.Core.POCO.Core.Types.Type;
@@ -95,6 +101,73 @@ namespace SysML2.NET.Tests.Extend
             var expression = new BooleanExpression();
             package.AssignOwnership(membership, expression);
             Assert.That(package.ComputeRedefinedImportedMembershipsOperation([]), Is.Empty);
+        }
+
+        [Test]
+        public void ComputeRedefinedImportedMembershipsOperation_WithFilterDependingOnItself_ReturnsMembership()
+        {
+            var (package, metadataFeature) = CreatePackageWithSelfDependentFilter();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(metadataFeature.annotatedElement, Has.Count.EqualTo(1));
+                Assert.That(package.ComputeRedefinedImportedMembershipsOperation([]), Has.Count.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public void ComputeRedefinedImportedMembershipsOperation_WithinInheritanceScope_DoesNotMakeResultsDependOnReadOrder()
+        {
+            var (package, metadataFeature) = CreatePackageWithSelfDependentFilter();
+            var expectedMemberships = metadataFeature.inheritedMembership;
+            var expectedImports = package.importedMembership;
+
+            using (InheritanceScope.Begin())
+            {
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(package.importedMembership, Is.EqualTo(expectedImports));
+                    Assert.That(metadataFeature.inheritedMembership, Is.EqualTo(expectedMemberships));
+                }
+            }
+
+            using (InheritanceScope.Begin())
+            {
+                using (Assert.EnterMultipleScope())
+                {
+                    Assert.That(metadataFeature.inheritedMembership, Is.EqualTo(expectedMemberships));
+                    Assert.That(package.importedMembership, Is.EqualTo(expectedImports));
+                }
+            }
+        }
+
+        private static (Package Package, MetadataFeature MetadataFeature) CreatePackageWithSelfDependentFilter()
+        {
+            var package = new Package();
+            var library = new Package();
+            var element = new Namespace { DeclaredName = "annotated" };
+            library.AssignOwnership(new OwningMembership { Visibility = VisibilityKind.Public }, element);
+            package.AssignOwnership(new NamespaceImport { ImportedNamespace = library, Visibility = VisibilityKind.Public });
+
+            var redefinedFeature = new Feature { DeclaredName = "redefined" };
+            var value = new LiteralBoolean { Value = true };
+            var redefiningFeature = new Feature { DeclaredName = "redefining" };
+            redefiningFeature.AssignOwnership(new Redefinition { RedefiningFeature = redefiningFeature, RedefinedFeature = redefinedFeature });
+            redefiningFeature.AssignOwnership(new FeatureValue(), value);
+
+            var metadataType = new Type();
+            metadataType.AssignOwnership(new NamespaceImport { ImportedNamespace = package, Visibility = VisibilityKind.Public });
+            metadataType.AssignOwnership(new FeatureMembership { Visibility = VisibilityKind.Public }, redefiningFeature);
+
+            var metadataFeature = new MetadataFeature();
+            metadataFeature.AssignOwnership(new FeatureTyping { TypedFeature = metadataFeature, Type = metadataType });
+            element.AssignOwnership(new Annotation { AnnotatedElement = element }, metadataFeature);
+
+            var condition = new FeatureReferenceExpression();
+            condition.AssignOwnership(new Membership { MemberElement = redefinedFeature });
+            package.AssignOwnership(new ElementFilterMembership(), condition);
+
+            return (package, metadataFeature);
         }
     }
 }

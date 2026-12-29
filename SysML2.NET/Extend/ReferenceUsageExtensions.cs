@@ -15,6 +15,7 @@ namespace SysML2.NET.Core.POCO.Systems.DefinitionAndUsage
 
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Systems.States;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="ReferenceUsageExtensions" /> class provides extensions methods for
@@ -70,10 +71,19 @@ namespace SysML2.NET.Core.POCO.Systems.DefinitionAndUsage
                 throw new ArgumentNullException(nameof(referenceUsageSubject));
             }
 
-            if (referenceUsageSubject.owningType is ITransitionUsage transitionUsage
-                && transitionUsage.InputParameter(2) == referenceUsageSubject)
+            if (!DerivationGuard.HasSufficientStack)
             {
-                return transitionUsage.TriggerPayloadParameter();
+                return DerivationGuard.ContinueOnNewStack(referenceUsageSubject, ComputeRedefinedNamingFeatureOperation);
+            }
+
+            if (referenceUsageSubject.owningType is ITransitionUsage transitionUsage)
+            {
+                using var activation = DerivationGuard.Enter(typeof(ReferenceUsageExtensions), referenceUsageSubject);
+
+                if (!activation.IsReentrant && transitionUsage.InputParameter(2) == referenceUsageSubject)
+                {
+                    return transitionUsage.TriggerPayloadParameter();
+                }
             }
 
             return UsageExtensions.ComputeRedefinedNamingFeatureOperation(referenceUsageSubject);

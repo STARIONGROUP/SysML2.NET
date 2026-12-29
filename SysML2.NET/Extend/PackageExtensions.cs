@@ -18,6 +18,7 @@ namespace SysML2.NET.Core.POCO.Kernel.Packages
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Decorators;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="PackageExtensions" /> class provides extensions methods for
@@ -111,6 +112,18 @@ namespace SysML2.NET.Core.POCO.Kernel.Packages
             }
 
             if (element == null)
+            {
+                return false;
+            }
+
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack((packageSubject, element), static state => state.packageSubject.ComputeIncludeAsMemberOperation(state.element));
+            }
+
+            using var activation = DerivationGuard.Enter(typeof(PackageExtensions), packageSubject, element);
+
+            if (activation.IsReentrant)
             {
                 return false;
             }

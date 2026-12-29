@@ -87,6 +87,24 @@ namespace SysML2.NET.Tests.Extend
             originalPortDefinition.AssignOwnership(new OwningMembership(), conjugatedPortDefinition);
             Assert.That(conjugatedPortDefinition.ComputeRedefinedEffectiveNameOperation(), Is.EqualTo("~port"));
         }
-        
+
+        [Test]
+        public void ComputeRedefinedEffectiveNameOperation_WithNestedOrCircularConjugatedPortDefinitions_ReturnsNameOfOriginal()
+        {
+            var portDefinition = new PortDefinition { DeclaredName = "port" };
+            var outerDefinition = new ConjugatedPortDefinition();
+            var innerDefinition = new ConjugatedPortDefinition();
+            portDefinition.AssignOwnership(new OwningMembership(), outerDefinition);
+            outerDefinition.AssignOwnership(new OwningMembership(), innerDefinition);
+
+            Assert.That(innerDefinition.ComputeRedefinedEffectiveNameOperation(), Is.EqualTo("~~port"));
+
+            var membership = new OwningMembership();
+            var circularDefinition = new ConjugatedPortDefinition();
+            SysML2.NET.Extensions.ElementExtensions.SynchronizeOwnedRelationships(circularDefinition, [membership]);
+            SysML2.NET.Extensions.ElementExtensions.SynchronizeOwnedRelatedElements(membership, [circularDefinition]);
+
+            Assert.That(circularDefinition.ComputeRedefinedEffectiveNameOperation(), Is.Null);
+        }
     }
 }

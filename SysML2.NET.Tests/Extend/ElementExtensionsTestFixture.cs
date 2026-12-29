@@ -9,6 +9,8 @@
 
 namespace SysML2.NET.Tests.Extend
 {
+    using System.Collections.Generic;
+    using System.Linq;
     using System;
 
     using NUnit.Framework;
@@ -18,6 +20,7 @@ namespace SysML2.NET.Tests.Extend
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Core.POCO.Systems.DefinitionAndUsage;
+    using SysML2.NET.Core.Root.Namespaces;
     using SysML2.NET.Extensions;
 
     [TestFixture]
@@ -330,6 +333,67 @@ namespace SysML2.NET.Tests.Extend
             element.IsImpliedIncluded = true;
 
             Assert.That(element.ValidateIsImpliedIncluded, Is.True);
+        }
+
+        [Test]
+        public void ComputeOwnershipOperations_WithDeeplyNestedNamespaces_ReturnResult()
+        {
+            var namespaces = CreateNestedNamespaces(5_000);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(namespaces[^1].ComputeQualifiedName(), Is.EqualTo(string.Join("::", Enumerable.Repeat("n", 4_999))));
+                Assert.That(namespaces[^1].ComputeLibraryNamespaceOperation(), Is.Null);
+            }
+
+            var libraryPackage = new LibraryPackage();
+            libraryPackage.AssignOwnership(new OwningMembership(), namespaces[0]);
+
+            Assert.That(namespaces[^1].ComputeLibraryNamespaceOperation(), Is.SameAs(libraryPackage));
+
+            var unnamedNamespaces = CreateNestedNamespaces(1_000);
+            unnamedNamespaces[1].DeclaredName = null;
+
+            Assert.That(unnamedNamespaces[^1].ComputePathOperation(), Is.EqualTo(string.Concat(Enumerable.Repeat("/1", 1_998))));
+        }
+
+        [Test]
+        public void ComputeOwnershipOperations_WithCircularOwnership_Terminate()
+        {
+            var namespaces = CreateCircularNamespaces();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(namespaces[0].ComputeQualifiedName(), Is.Null);
+                Assert.That(namespaces[0].ComputeLibraryNamespaceOperation(), Is.Null);
+                Assert.That(namespaces[0].ComputePathOperation(), Does.Match("^(/1)+$"));
+            }
+        }
+
+        private static List<Namespace> CreateNestedNamespaces(int depth)
+        {
+            var namespaces = Enumerable.Range(0, depth).Select(_ => new Namespace { DeclaredName = "n" }).ToList();
+
+            for (var namespaceIndex = depth - 2; namespaceIndex >= 0; namespaceIndex--)
+            {
+                namespaces[namespaceIndex].AssignOwnership(new OwningMembership { Visibility = VisibilityKind.Public }, namespaces[namespaceIndex + 1]);
+            }
+
+            return namespaces;
+        }
+
+        private static List<Namespace> CreateCircularNamespaces()
+        {
+            List<Namespace> namespaces = [new() { DeclaredName = "first" }, new() { DeclaredName = "second" }];
+
+            for (var namespaceIndex = 0; namespaceIndex < namespaces.Count; namespaceIndex++)
+            {
+                var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+                SysML2.NET.Extensions.ElementExtensions.SynchronizeOwnedRelationships(namespaces[namespaceIndex], [membership]);
+                SysML2.NET.Extensions.ElementExtensions.SynchronizeOwnedRelatedElements(membership, [namespaces[1 - namespaceIndex]]);
+            }
+
+            return namespaces;
         }
     }
 }

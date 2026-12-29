@@ -22,6 +22,7 @@ namespace SysML2.NET.Core.POCO.Kernel.Expressions
     using SysML2.NET.Core.POCO.Kernel.Functions;
     using SysML2.NET.Core.POCO.Kernel.Metadata;
     using SysML2.NET.Core.POCO.Root.Elements;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="FeatureReferenceExpressionExtensions" /> class provides extensions methods for
@@ -107,6 +108,19 @@ namespace SysML2.NET.Core.POCO.Kernel.Expressions
             if (featureReferenceExpressionSubject == null)
             {
                 throw new ArgumentNullException(nameof(featureReferenceExpressionSubject));
+            }
+
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack((featureReferenceExpressionSubject, visited),
+                    static state => state.featureReferenceExpressionSubject.ComputeRedefinedModelLevelEvaluableOperation(state.visited));
+            }
+
+            using var activation = DerivationGuard.Enter(typeof(FeatureReferenceExpressionExtensions), featureReferenceExpressionSubject);
+
+            if (activation.IsReentrant)
+            {
+                return false;
             }
 
             var referent = featureReferenceExpressionSubject.referent;
@@ -199,6 +213,19 @@ namespace SysML2.NET.Core.POCO.Kernel.Expressions
             if (featureReferenceExpressionSubject == null)
             {
                 throw new ArgumentNullException(nameof(featureReferenceExpressionSubject));
+            }
+
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack((featureReferenceExpressionSubject, target),
+                    static state => state.featureReferenceExpressionSubject.ComputeRedefinedEvaluateOperation(state.target));
+            }
+
+            using var activation = DerivationGuard.Enter(typeof(FeatureReferenceExpressionExtensions), featureReferenceExpressionSubject, target);
+
+            if (activation.IsReentrant)
+            {
+                return [];
             }
 
             if (target is not IType targetType)

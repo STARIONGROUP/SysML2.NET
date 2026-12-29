@@ -85,6 +85,15 @@ namespace SysML2.NET.Extensions
         internal static InheritanceScope Current => current;
 
         /// <summary>
+        /// Makes the <paramref name="scope"/> of a blocked thread current on the thread that continues its traversal.
+        /// </summary>
+        /// <param name="scope">The scope open on the blocked thread, or <c>null</c></param>
+        internal static void Adopt(InheritanceScope scope)
+        {
+            current = scope;
+        }
+
+        /// <summary>
         /// Gets the results shared by the default query signature, keyed by the Type they were resolved for.
         /// </summary>
         internal Dictionary<IType, List<IMembership>> DefaultSignatureResults { get; } = [];

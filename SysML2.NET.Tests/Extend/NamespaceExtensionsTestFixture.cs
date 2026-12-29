@@ -9,6 +9,8 @@
 
 namespace SysML2.NET.Tests.Extend
 {
+    using System.Collections.Generic;
+    using System.Linq;
     using System;
 
     using NUnit.Framework;
@@ -521,6 +523,115 @@ namespace SysML2.NET.Tests.Extend
             Assert.That(
                 outerNamespace.ComputeVisibleMembershipsOperation([], true, false),
                 Is.EquivalentTo([innerOwning, innerMemberMembership]));
+        }
+
+        [Test]
+        public void ComputeResolveOperations_WithDeeplyNestedNamespaces_ReturnResolvedMembership()
+        {
+            var namespaces = CreateNestedNamespaces(20_000);
+            var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+            namespaces[1].AssignOwnership(membership, new Namespace { DeclaredName = "target" });
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(namespaces[^1].ComputeResolveLocalOperation("target"), Is.SameAs(membership));
+                Assert.That(namespaces[^1].ComputeResolveLocalOperation("missing"), Is.Null);
+                Assert.That(namespaces[^1].ComputeResolveGlobalOperation("n::target"), Is.SameAs(membership));
+                Assert.That(namespaces[^1].ComputeResolveOperation(string.Join("::", Enumerable.Repeat("missing", 5_000))), Is.Null);
+                Assert.That(namespaces[0].ComputeResolveOperation(string.Join("::", Enumerable.Repeat("n", 100))), Is.SameAs(namespaces[100].OwningRelationship));
+            }
+        }
+
+        [Test]
+        public void ComputeVisibleMembershipsOperation_WithDeepNestingOrImportChain_ReturnsAllMemberships()
+        {
+            var namespaces = CreateNestedNamespaces(2_000);
+
+            Assert.That(namespaces[0].ComputeVisibleMembershipsOperation([], true, false), Has.Count.EqualTo(1_999));
+
+            var importingNamespaces = Enumerable.Range(0, 2_000).Select(_ => new Namespace()).ToList();
+
+            for (var namespaceIndex = 0; namespaceIndex < importingNamespaces.Count - 1; namespaceIndex++)
+            {
+                importingNamespaces[namespaceIndex].AssignOwnership(new NamespaceImport
+                {
+                    ImportedNamespace = importingNamespaces[namespaceIndex + 1], Visibility = VisibilityKind.Public
+                });
+            }
+
+            var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+            importingNamespaces[^1].AssignOwnership(membership, new Namespace { DeclaredName = "imported" });
+
+            Assert.That(importingNamespaces[0].ComputeVisibleMembershipsOperation([], false, false), Is.EqualTo([membership]));
+        }
+
+        [Test]
+        public void ComputeNamespaceOperations_WithCircularOwnership_Terminate()
+        {
+            var namespaces = CreateCircularNamespaces();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(namespaces[0].ComputeResolveLocalOperation("missing"), Is.Null);
+                Assert.That(namespaces[0].ComputeResolveLocalOperation("first"), Is.SameAs(namespaces[0].OwningRelationship));
+                Assert.That(namespaces[0].ComputeResolveGlobalOperation("missing"), Is.Null);
+                Assert.That(namespaces[0].ComputeVisibleMembershipsOperation([], true, false),
+                    Is.EquivalentTo([namespaces[0].OwningRelationship, namespaces[1].OwningRelationship]));
+            }
+        }
+
+        private static List<Namespace> CreateNestedNamespaces(int depth)
+        {
+            var namespaces = Enumerable.Range(0, depth).Select(_ => new Namespace { DeclaredName = "n" }).ToList();
+
+            for (var namespaceIndex = depth - 2; namespaceIndex >= 0; namespaceIndex--)
+            {
+                namespaces[namespaceIndex].AssignOwnership(new OwningMembership { Visibility = VisibilityKind.Public }, namespaces[namespaceIndex + 1]);
+            }
+
+            return namespaces;
+        }
+
+        private static List<Namespace> CreateCircularNamespaces()
+        {
+            List<Namespace> namespaces = [new() { DeclaredName = "first" }, new() { DeclaredName = "second" }];
+
+            for (var namespaceIndex = 0; namespaceIndex < namespaces.Count; namespaceIndex++)
+            {
+                var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+                SysML2.NET.Extensions.ElementExtensions.SynchronizeOwnedRelationships(namespaces[namespaceIndex], [membership]);
+                SysML2.NET.Extensions.ElementExtensions.SynchronizeOwnedRelatedElements(membership, [namespaces[1 - namespaceIndex]]);
+            }
+
+            return namespaces;
+        }
+
+        [Test]
+        public void ComputeMembershipsOfVisibilityOperation_WithMixedVisibilities_ResolvesEachImportOnce()
+        {
+            var importedNamespace = new Namespace();
+            var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+            importedNamespace.AssignOwnership(membership, new Namespace { DeclaredName = "public" });
+
+            var privatelyImportedNamespace = new Namespace();
+            var privatelyImportedMembership = new OwningMembership { Visibility = VisibilityKind.Public };
+            privatelyImportedNamespace.AssignOwnership(privatelyImportedMembership, new Namespace { DeclaredName = "private" });
+
+            for (var level = 0; level < 200; level++)
+            {
+                var importingNamespace = new Namespace();
+                importingNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = importedNamespace, Visibility = VisibilityKind.Public });
+                importingNamespace.AssignOwnership(new NamespaceImport { ImportedNamespace = privatelyImportedNamespace, Visibility = VisibilityKind.Private });
+                importedNamespace = importingNamespace;
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(importedNamespace.ComputeMembershipsOfVisibilityOperation(VisibilityKind.Public, []), Is.EqualTo([membership]));
+                Assert.That(importedNamespace.ComputeMembershipsOfVisibilityOperation(VisibilityKind.Private, []), Is.EqualTo([privatelyImportedMembership]));
+                Assert.That(importedNamespace.ComputeMembershipsOfVisibilityOperation(VisibilityKind.Protected, []), Is.Empty);
+                Assert.That(importedNamespace.ComputeMembershipsOfVisibilityOperation(null, []), Is.EquivalentTo([membership, privatelyImportedMembership]));
+            }
         }
     }
 }

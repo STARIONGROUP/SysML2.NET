@@ -20,6 +20,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
     using SysML2.NET.Core.POCO.Kernel.Metadata;
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Decorators;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="FeatureExtensions" /> class provides extensions methods for
@@ -178,26 +179,19 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 throw new ArgumentNullException(nameof(featureSubject));
             }
 
-            var featuringTypes = featureSubject.OwnedRelationship
-                .OfType<ITypeFeaturing>()
-                .Where(typeFeaturing => ReferenceEquals(typeFeaturing.FeatureOfType, featureSubject))
-                .Select(typeFeaturing => typeFeaturing.FeaturingType)
-                .Where(featuringType => featuringType != null)
-                .Distinct()
-                .ToList();
+            var featuringTypes = new List<IType>();
+            var visited = new HashSet<IFeature>();
 
-            var chainingFeatures = featureSubject.OwnedRelationship
-                .OfType<IFeatureChaining>()
-                .Select(featureChaining => featureChaining.ChainingFeature)
-                .Where(chainingFeature => chainingFeature != null)
-                .ToList();
-
-            if (chainingFeatures.Count > 0)
+            for (var current = featureSubject; current != null && visited.Add(current); current = current.chainingFeature.FirstOrDefault())
             {
-                featuringTypes = [..featuringTypes.Union(chainingFeatures[0].featuringType)];
+                featuringTypes.AddRange(current.OwnedRelationship
+                    .OfType<ITypeFeaturing>()
+                    .Where(typeFeaturing => ReferenceEquals(typeFeaturing.FeatureOfType, current))
+                    .Select(typeFeaturing => typeFeaturing.FeaturingType)
+                    .Where(featuringType => featuringType != null));
             }
 
-            return featuringTypes;
+            return [..featuringTypes.Distinct()];
         }
 
         /// <summary>
@@ -552,14 +546,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 throw new ArgumentNullException(nameof(featureSubject));
             }
 
-            if (featureSubject.DeclaredShortName != null || featureSubject.DeclaredName != null)
-            {
-                return featureSubject.DeclaredShortName;
-            }
-
-            var namingFeature = featureSubject.NamingFeature();
-
-            return namingFeature?.EffectiveShortName();
+            return FindNamedFeature(featureSubject)?.DeclaredShortName;
         }
 
         /// <summary>
@@ -598,14 +585,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 throw new ArgumentNullException(nameof(featureSubject));
             }
 
-            if (featureSubject.DeclaredShortName != null || featureSubject.DeclaredName != null)
-            {
-                return featureSubject.DeclaredName;
-            }
-
-            var namingFeature = featureSubject.NamingFeature();
-
-            return namingFeature?.EffectiveName();
+            return FindNamedFeature(featureSubject)?.DeclaredName;
         }
 
         /// <summary>
@@ -874,22 +854,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 return false;
             }
 
-            if (featureSubject.ownedFeature.Count != 0 || otherType.ownedFeature.Count != 0)
-            {
-                return false;
-            }
-
-            var selfRedefined = new HashSet<IFeature>(
-                featureSubject.OwnedRelationship
-                    .OfType<IRedefinition>()
-                    .Where(r => r.RedefinedFeature != null)
-                    .SelectMany(r => r.RedefinedFeature.AllRedefinedFeatures()));
-
-            var otherRedefined = otherFeature.AllRedefinedFeatures();
-
-            var hasCommonRedefinition = otherRedefined.Any(selfRedefined.Contains);
-
-            return hasCommonRedefinition && featureSubject.CanAccess(otherFeature);
+            return HoldsBetween(FeatureAccessRule.IsCompatibleWith, featureSubject, otherFeature);
         }
 
         /// <summary>
@@ -995,15 +960,35 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 throw new ArgumentNullException(nameof(featureSubject));
             }
 
-            var notOwnedBySelf = featureSubject.featuringType
-                .Where(featuringType => !ReferenceEquals(featuringType.owner, featureSubject));
+            var result = new List<IType>();
+            var visited = new HashSet<IFeature>();
+            var pending = new Stack<(IFeature Feature, bool AreFeaturingTypesAdded)>();
+            pending.Push((featureSubject, false));
 
-            var ownedBySelf = featureSubject.featuringType
-                .Where(featuringType => ReferenceEquals(featuringType.owner, featureSubject))
-                .OfType<IFeature>()
-                .SelectMany(ownedFeaturingType => ownedFeaturingType.AsCartesianProduct());
+            while (pending.TryPop(out var step))
+            {
+                if (step.AreFeaturingTypesAdded)
+                {
+                    result.AddRange(step.Feature.type);
+                    continue;
+                }
 
-            return [..notOwnedBySelf.Union(ownedBySelf).Union(featureSubject.type)];
+                if (!visited.Add(step.Feature))
+                {
+                    continue;
+                }
+
+                var featuringTypes = step.Feature.featuringType.ToLookup(featuringType => ReferenceEquals(featuringType.owner, step.Feature));
+                result.AddRange(featuringTypes[false]);
+                pending.Push((step.Feature, true));
+
+                foreach (var ownedFeaturingType in featuringTypes[true].OfType<IFeature>().Reverse())
+                {
+                    pending.Push((ownedFeaturingType, false));
+                }
+            }
+
+            return [..result.Distinct()];
         }
 
         /// <summary>
@@ -1034,20 +1019,22 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 throw new ArgumentNullException(nameof(featureSubject));
             }
 
-            if (featureSubject.type.Count != 1 || featureSubject.featuringType.Count != 1)
+            var visited = new HashSet<IFeature>();
+
+            for (var current = featureSubject; current != null && visited.Add(current); current = current.featuringType[0] as IFeature)
             {
-                return false;
+                if (current.type.Count != 1 || current.featuringType.Count != 1)
+                {
+                    return false;
+                }
+
+                if (current.featuringType[0].owner != current)
+                {
+                    return true;
+                }
             }
 
-            var firstFeaturingType = featureSubject.featuringType[0];
-
-            if (firstFeaturingType.owner != featureSubject)
-            {
-                return true;
-            }
-
-            return firstFeaturingType is IFeature featuringFeature
-                   && featuringFeature.IsCartesianProduct();
+            return false;
         }
 
         /// <summary>
@@ -1240,24 +1227,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 return true;
             }
 
-            if (featureSubject.IsVariable && featureSubject.owningType != null && type.Specializes(featureSubject.owningType))
-            {
-                return true;
-            }
-
-            var chainingFeatures = featureSubject.chainingFeature;
-
-            if (chainingFeatures.Count > 0)
-            {
-                var firstChaining = chainingFeatures[0];
-
-                if (firstChaining.IsVariable && firstChaining.owningType != null && type.Specializes(firstChaining.owningType))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return IsVariableFeatureOf(featureSubject, type);
         }
 
         /// <summary>
@@ -1300,40 +1270,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 throw new ArgumentNullException(nameof(featureSubject));
             }
 
-            var anythingMembership = featureSubject.ResolveGlobal("Base::Anything");
-            var anythingType = anythingMembership?.MemberElement as IType;
-
-            var visited = new HashSet<IType>();
-            var queue = new Queue<IType>(featureSubject.featuringType);
-
-            while (queue.Count > 0)
-            {
-                var current = queue.Dequeue();
-
-                if (!visited.Add(current))
-                {
-                    continue;
-                }
-
-                if (current is IFeature currentFeature)
-                {
-                    var innerFeaturingTypes = currentFeature.featuringType;
-
-                    if (innerFeaturingTypes.Count == 0 && anythingType != null)
-                    {
-                        queue.Enqueue(anythingType);
-                    }
-                    else
-                    {
-                        foreach (var innerType in innerFeaturingTypes)
-                        {
-                            queue.Enqueue(innerType);
-                        }
-                    }
-                }
-            }
-
-            return visited.Any(feature.IsFeaturedWithin);
+            return HoldsBetween(FeatureAccessRule.CanAccess, featureSubject, feature);
         }
 
         /// <summary>
@@ -1398,6 +1335,181 @@ namespace SysML2.NET.Core.POCO.Core.Features
             return type is IFeature typeFeature
                    && typeFeature.featuringType.Contains(featureSubject.owningType)
                    && typeFeature.RedefinesFromLibrary("Occurrences::Occurrence::snapshots");
+        }
+
+        /// <summary>
+        /// The mutually dependent rules that decide whether one Feature can access another.
+        /// </summary>
+        private enum FeatureAccessRule
+        {
+            /// <summary>
+            /// Feature::isCompatibleWith
+            /// </summary>
+            IsCompatibleWith,
+
+            /// <summary>
+            /// Feature::canAccess
+            /// </summary>
+            CanAccess,
+
+            /// <summary>
+            /// The accessed Feature is featured within a Type or within one of the Types that transitively feature it
+            /// </summary>
+            IsFeaturedWithinReach
+        }
+
+        /// <summary>
+        /// Determines whether a Feature, or the first Feature of its chain, is a variable Feature owned by a generalization of a Type.
+        /// </summary>
+        /// <param name="feature">
+        /// The <see cref="IFeature"/>
+        /// </param>
+        /// <param name="type">
+        /// The <see cref="IType"/>
+        /// </param>
+        /// <returns>
+        /// True when it is
+        /// </returns>
+        private static bool IsVariableFeatureOf(IFeature feature, IType type)
+        {
+            return IsVariableAndOwnedByGeneralization(feature)
+                   || (feature.chainingFeature.FirstOrDefault() is { } firstChaining && IsVariableAndOwnedByGeneralization(firstChaining));
+
+            bool IsVariableAndOwnedByGeneralization(IFeature candidate)
+            {
+                return candidate.IsVariable && candidate.owningType != null && type.Specializes(candidate.owningType);
+            }
+        }
+
+        /// <summary>
+        /// Determines whether two Features have no owned Features and share a redefined Feature.
+        /// </summary>
+        /// <param name="feature">
+        /// The first <see cref="IFeature"/>
+        /// </param>
+        /// <param name="otherFeature">
+        /// The second <see cref="IFeature"/>
+        /// </param>
+        /// <returns>
+        /// True when they do
+        /// </returns>
+        private static bool HasCommonRedefinition(IFeature feature, IFeature otherFeature)
+        {
+            if (feature.ownedFeature.Count != 0 || otherFeature.ownedFeature.Count != 0)
+            {
+                return false;
+            }
+
+            var redefinedFeatures = feature.OwnedRelationship
+                .OfType<IRedefinition>()
+                .Where(redefinition => redefinition.RedefinedFeature != null)
+                .SelectMany(redefinition => redefinition.RedefinedFeature.AllRedefinedFeatures())
+                .ToHashSet();
+
+            return otherFeature.AllRedefinedFeatures().Any(redefinedFeatures.Contains);
+        }
+
+        /// <summary>
+        /// Determines whether a <see cref="FeatureAccessRule"/> holds between two Features.
+        /// </summary>
+        /// <param name="rule">
+        /// The <see cref="FeatureAccessRule"/>
+        /// </param>
+        /// <param name="subject">
+        /// The <see cref="IFeature"/> the rule starts from
+        /// </param>
+        /// <param name="feature">
+        /// The <see cref="IFeature"/> the rule is about
+        /// </param>
+        /// <returns>
+        /// True when it holds
+        /// </returns>
+        private static bool HoldsBetween(FeatureAccessRule rule, IFeature subject, IFeature feature)
+        {
+            return LeastFixedPoint.Holds<(FeatureAccessRule, IType, IFeature, IType)>((rule, subject, feature, null), QueryAccessAlternatives);
+        }
+
+        /// <summary>
+        /// Returns the alternatives under which a <see cref="FeatureAccessRule"/> holds, for <see cref="LeastFixedPoint"/>.
+        /// </summary>
+        /// <param name="node">
+        /// The rule, the Type or Feature it starts from, the Feature it is about, and Base::Anything where the rule needs it
+        /// </param>
+        /// <returns>
+        /// The alternatives, each listing the nodes that must all hold
+        /// </returns>
+        private static IEnumerable<IReadOnlyCollection<(FeatureAccessRule Rule, IType Subject, IFeature Feature, IType Anything)>> QueryAccessAlternatives(
+            (FeatureAccessRule Rule, IType Subject, IFeature Feature, IType Anything) node)
+        {
+            var (rule, subject, feature, anything) = node;
+            var subjectFeature = subject as IFeature;
+
+            switch (rule)
+            {
+                case FeatureAccessRule.IsCompatibleWith when subject.Specializes(feature):
+                    return [[]];
+
+                case FeatureAccessRule.IsCompatibleWith:
+                    return HasCommonRedefinition(subjectFeature, feature) ? [[(FeatureAccessRule.CanAccess, subject, feature, null)]] : [];
+
+                case FeatureAccessRule.CanAccess:
+                    var resolvedAnything = subjectFeature.ResolveGlobal("Base::Anything")?.MemberElement as IType;
+
+                    return WithinReachOf(subjectFeature.featuringType, resolvedAnything);
+            }
+
+            if (IsVariableFeatureOf(feature, subject))
+            {
+                return [[]];
+            }
+
+            List<IType> outerTypes = subjectFeature?.featuringType ?? [];
+
+            if (subjectFeature != null && outerTypes.Count == 0 && anything != null)
+            {
+                outerTypes = [anything];
+            }
+
+            var alternatives = WithinReachOf(outerTypes, anything);
+            var undecidedTypes = feature.featuringType.Where(featuringType => !subject.Specializes(featuringType)).ToList();
+
+            return undecidedTypes.All(featuringType => subjectFeature != null && featuringType is IFeature)
+                ? alternatives.Append([..undecidedTypes.OfType<IFeature>().Select(featuringType => (FeatureAccessRule.IsCompatibleWith, subject, featuringType, (IType)null))])
+                : alternatives;
+
+            IEnumerable<IReadOnlyCollection<(FeatureAccessRule, IType, IFeature, IType)>> WithinReachOf(List<IType> types, IType reachedAnything)
+            {
+                return types.Select(type => new[] { (FeatureAccessRule.IsFeaturedWithinReach, type, feature, reachedAnything) });
+            }
+        }
+
+        /// <summary>
+        /// Finds the Feature that supplies the effective names of a Feature: itself when it declares one, else the first that does along its naming Features.
+        /// </summary>
+        /// <param name="start">
+        /// The <see cref="IFeature"/> to name
+        /// </param>
+        /// <returns>
+        /// The naming <see cref="IFeature"/>, or null when no Feature declares a name
+        /// </returns>
+        private static IFeature FindNamedFeature(IFeature start)
+        {
+            if (DeclaresName(start))
+            {
+                return start;
+            }
+
+            var visited = new HashSet<IFeature> { start };
+            var current = start.NamingFeature();
+
+            while (current != null && !DeclaresName(current))
+            {
+                current = visited.Add(current) ? current.NamingFeature() : null;
+            }
+
+            return current;
+
+            static bool DeclaresName(IFeature feature) => feature.DeclaredShortName != null || feature.DeclaredName != null;
         }
 
         /// <summary>

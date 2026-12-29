@@ -10,6 +10,7 @@
 namespace SysML2.NET.Core.POCO.Systems.Ports
 {
     using System;
+    using System.Collections.Generic;
     using System.Linq;
 
     using SysML2.NET.Decorators;
@@ -88,11 +89,17 @@ namespace SysML2.NET.Core.POCO.Systems.Ports
                 throw new ArgumentNullException(nameof(conjugatedPortDefinitionSubject));
             }
 
-            var originalName = conjugatedPortDefinitionSubject.originalPortDefinition?.name;
+            var visited = new HashSet<IPortDefinition>();
+            IPortDefinition current = conjugatedPortDefinitionSubject;
 
-            return originalName is null
+            while (current is IConjugatedPortDefinition conjugatedPortDefinition && visited.Add(current))
+            {
+                current = conjugatedPortDefinition.originalPortDefinition;
+            }
+
+            return current is null or IConjugatedPortDefinition || current.name is not { } originalName
                 ? null
-                : $"~{originalName}";
+                : $"{new string('~', visited.Count)}{originalName}";
         }
     }
 }
