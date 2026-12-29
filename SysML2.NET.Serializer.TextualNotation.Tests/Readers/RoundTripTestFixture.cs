@@ -1,0 +1,193 @@
+// -------------------------------------------------------------------------------------------------
+// <copyright file="RoundTripTestFixture.cs" company="Starion Group S.A.">
+//
+//   Copyright (C) 2022-2026 Starion Group S.A.
+//   SPDX-License-Identifier: Apache-2.0
+//
+// </copyright>
+// ------------------------------------------------------------------------------------------------
+
+namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+
+    using Microsoft.Extensions.DependencyInjection;
+
+    using NUnit.Framework;
+
+    using SysML2.NET.Core.POCO.Root.Namespaces;
+    using SysML2.NET.Semantics.Extensions;
+    using SysML2.NET.Semantics.Implied;
+    using SysML2.NET.Serializer.TextualNotation.Readers;
+    using SysML2.NET.Serializer.TextualNotation.Readers.Parsing;
+    using SysML2.NET.Serializer.TextualNotation.Readers.Resolution;
+    using SysML2.NET.Serializer.TextualNotation.Readers.Synthesis;
+    using SysML2.NET.Serializer.TextualNotation.Writers;
+
+    [TestFixture]
+    public class RoundTripTestFixture
+    {
+        private const string Same = "same model";
+        private const string NotRead = "text is not read";
+        private const string NotWritten = "writer throws";
+        private const string NotParsed = "written text does not parse";
+        private const string NotResolved = "written text does not resolve";
+        private const string Differs = "model differs";
+
+        private static readonly Dictionary<string, string> LibraryLedger = new()
+        {
+            ["DerivationConnections.sysml"] = NotParsed,
+            ["Items.sysml"] = NotParsed,
+            ["Interfaces.sysml"] = NotParsed,
+            ["Actions.sysml"] = NotParsed,
+            ["CausationConnections.sysml"] = NotResolved,
+            ["Time.sysml"] = NotResolved,
+            ["ISQAtomicNuclear.sysml"] = NotResolved,
+            ["Attributes.sysml"] = NotResolved,
+            ["SysML.sysml"] = Differs
+        };
+
+        private static readonly Dictionary<string, string> BaselineLedger = new()
+        {
+            ["AHFNorwayTopics.sysml"] = NotRead,
+            ["BindingConnectorsExample.sysml"] = NotRead,
+            ["FlowUsageExample.sysml"] = NotRead,
+            ["InterfaceExample.sysml"] = NotRead,
+            ["9-Verification-simplified.sysml"] = NotRead,
+            ["AnalysisTest.sysml"] = NotRead,
+            ["13b-Safety and Security Features Element Group-1.sysml"] = NotParsed,
+            ["13b-Safety and Security Features Element Group-2.sysml"] = NotParsed,
+            ["ActionTest.sysml"] = NotParsed,
+            ["DecisionTest.sysml"] = NotParsed,
+            ["5-State-based Behavior-2.sysml"] = Differs,
+            ["AssignmentTest.sysml"] = Differs,
+            ["StateTest.sysml"] = Differs
+        };
+
+        private ServiceProvider serviceProvider;
+        private IServiceScope scope;
+        private IImpliedRelationshipProvider impliedRelationshipProvider;
+        private List<string> libraryNames;
+        private List<SyntaxModel> libraryModels;
+        private List<INamespace> libraryRoots;
+
+        [OneTimeSetUp]
+        public void OneTimeSetUp()
+        {
+            var files = LibraryCorpus.QueryFiles().ToList();
+
+            this.libraryNames = [..files.Select(file => file.ArgDisplayNames[0])];
+            this.libraryModels = [..files.Select(file => Synthesize((string)file.Arguments[0], (TextualNotationLanguage)file.Arguments[1]))];
+            this.libraryRoots = [..this.libraryModels.Select(model => model.Root)];
+
+            var services = new ServiceCollection();
+            services.AddSysML2Semantics(options => options.EnableLibrarySpecializations = true);
+            services.AddLibraryTypeIndex(this.libraryRoots);
+
+            this.serviceProvider = services.BuildServiceProvider();
+            this.scope = this.serviceProvider.CreateScope();
+            this.impliedRelationshipProvider = this.scope.ServiceProvider.GetRequiredService<IImpliedRelationshipProvider>();
+
+            new NameResolver(null, this.impliedRelationshipProvider).Resolve(this.libraryModels);
+        }
+
+        [OneTimeTearDown]
+        public void OneTimeTearDown()
+        {
+            this.scope.Dispose();
+            this.serviceProvider.Dispose();
+        }
+
+        [Test]
+        public void ReadWriteRead_OnSystemsModelLibraries_GivesTheSameModelExceptForTheLedger()
+        {
+            var outcomes = new Dictionary<string, string>();
+
+            for (var index = 0; index < this.libraryModels.Count; index++)
+            {
+                if (this.libraryNames[index].EndsWith(".sysml", StringComparison.Ordinal))
+                {
+                    outcomes[this.libraryNames[index]] = this.QueryOutcome(this.libraryModels[index], this.libraryRoots);
+                }
+            }
+
+            var failures = outcomes.Where(outcome => outcome.Value != Same).ToDictionary(outcome => outcome.Key, outcome => outcome.Value);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(outcomes, Has.Count.EqualTo(58));
+                Assert.That(failures, Is.EquivalentTo(LibraryLedger));
+            }
+        }
+
+        [Test]
+        public void ReadWriteRead_OnWriterBaselines_GivesTheSameModelExceptForTheLedger()
+        {
+            var baselines = LibraryCorpus.QueryWriterBaselines().ToList();
+            var models = baselines.Select(baseline => Synthesize((string)baseline.Arguments[0], TextualNotationLanguage.SysML)).ToList();
+
+            new NameResolver(new RootNamespaceIndex(this.libraryRoots), this.impliedRelationshipProvider).Resolve(models);
+
+            var roots = this.libraryRoots.Concat(models.Select(model => model.Root)).ToList();
+            var outcomes = new Dictionary<string, string>();
+
+            for (var index = 0; index < models.Count; index++)
+            {
+                var name = baselines[index].ArgDisplayNames[0].Split('/', '\\')[^1];
+
+                outcomes[name] = models[index].Diagnostics.Count != 0 ? NotRead : this.QueryOutcome(models[index], roots);
+            }
+
+            var failures = outcomes.Where(outcome => outcome.Value != Same).ToDictionary(outcome => outcome.Key, outcome => outcome.Value);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(outcomes, Has.Count.EqualTo(92));
+                Assert.That(failures, Is.EquivalentTo(BaselineLedger));
+            }
+        }
+
+        private static SyntaxModel Synthesize(string text, TextualNotationLanguage language)
+        {
+            TextualNotationParser parser = language == TextualNotationLanguage.KerML ? new KerMLParser() : new SysMLParser();
+
+            return new ModelSynthesizer().Synthesize(parser.Parse(text));
+        }
+
+        private string QueryOutcome(SyntaxModel model, List<INamespace> roots)
+        {
+            string written;
+
+            try
+            {
+                using var writerContext = new TextualNotationWriterContext(model.Root, roots, this.impliedRelationshipProvider);
+
+                var stringBuilder = new IndentedStringBuilder();
+                NamespaceTextualNotationBuilder.BuildRootNamespace(model.Root, writerContext, stringBuilder);
+                written = stringBuilder.ToString();
+            }
+            catch (Exception exception) when (exception is NotSupportedException or InvalidOperationException or NullReferenceException or ArgumentException)
+            {
+                return NotWritten;
+            }
+
+            var reread = Synthesize(written, TextualNotationLanguage.SysML);
+
+            if (reread.Diagnostics.Count != 0)
+            {
+                return NotParsed;
+            }
+
+            new NameResolver(new RootNamespaceIndex(roots.Where(root => !ReferenceEquals(root, model.Root))), this.impliedRelationshipProvider).Resolve([reread]);
+
+            if (reread.Diagnostics.Count != 0)
+            {
+                return NotResolved;
+            }
+
+            return ModelOutline.Write(model.Root).SequenceEqual(ModelOutline.Write(reread.Root)) ? Same : Differs;
+        }
+    }
+}

@@ -44,6 +44,16 @@ namespace SysML2.NET.CodeGenerator.Generators.UmlHandleBarsGenerators
         private const string SymbolicKeywordKindExtensionsTemplateName = "core-lexical-symbolic-keyword-kind-extensions-template";
 
         /// <summary>
+        /// The name of the template that emits the KerML reserved keywords.
+        /// </summary>
+        private const string KerMLKeywordsTemplateName = "core-lexical-kerml-keywords-template";
+
+        /// <summary>
+        /// The name of the template that emits the symbols of both grammars.
+        /// </summary>
+        private const string SymbolsTemplateName = "core-lexical-symbols-template";
+
+        /// <summary>
         /// Register the custom helpers
         /// </summary>
         protected override void RegisterHelpers()
@@ -58,6 +68,8 @@ namespace SysML2.NET.CodeGenerator.Generators.UmlHandleBarsGenerators
             this.RegisterTemplate(KeywordsTemplateName);
             this.RegisterTemplate(SymbolicKeywordKindTemplateName);
             this.RegisterTemplate(SymbolicKeywordKindExtensionsTemplateName);
+            this.RegisterTemplate(KerMLKeywordsTemplateName);
+            this.RegisterTemplate(SymbolsTemplateName);
         }
 
         /// <summary>
@@ -88,6 +100,86 @@ namespace SysML2.NET.CodeGenerator.Generators.UmlHandleBarsGenerators
 
             await this.GenerateKeywordsAsync(textualNotationSpecification, outputDirectory);
             await this.GenerateSymbolicKeywordKindAsync(textualNotationSpecification, outputDirectory);
+        }
+
+        /// <summary>
+        /// Generates the lexical support classes a reader of both languages needs beside the SysML ones:
+        /// the KerML reserved keywords and the symbols of both grammars.
+        /// </summary>
+        /// <param name="kermlSpecification">The KerML grammar.</param>
+        /// <param name="sysmlSpecification">The SysML grammar.</param>
+        /// <param name="outputDirectory">The directory the files are written to.</param>
+        /// <returns>An awaitable <see cref="Task" />.</returns>
+        /// <exception cref="ArgumentNullException">An argument is <c>null</c>.</exception>
+        public async Task GenerateReaderLexicalRulesAsync(TextualNotationSpecification kermlSpecification, TextualNotationSpecification sysmlSpecification, DirectoryInfo outputDirectory)
+        {
+            ArgumentNullException.ThrowIfNull(kermlSpecification);
+            ArgumentNullException.ThrowIfNull(sysmlSpecification);
+            ArgumentNullException.ThrowIfNull(outputDirectory);
+
+            var keywords = QueryReservedTerminals(kermlSpecification, "RESERVED_KEYWORD").ToList();
+            var keywordsGenerated = this.CodeCleanup(this.Templates[KerMLKeywordsTemplateName](new { Keywords = keywords }));
+
+            await WriteAsync(keywordsGenerated, outputDirectory, "KerMLKeywords.cs");
+
+            TextualNotationSpecification[] specifications = [kermlSpecification, sysmlSpecification];
+
+            var symbols = specifications
+                .SelectMany(specification => QueryReservedTerminals(specification, "RESERVED_SYMBOL").Concat(QuerySyntacticTerminals(specification)))
+                .Where(terminal => !terminal.ContainsAnyLetter())
+                .Distinct()
+                .OrderByDescending(symbol => symbol.Length)
+                .ThenBy(symbol => symbol, StringComparer.Ordinal)
+                .ToList();
+
+            var symbolsGenerated = this.CodeCleanup(this.Templates[SymbolsTemplateName](new { Symbols = symbols }));
+
+            await WriteAsync(symbolsGenerated, outputDirectory, "Symbols.cs");
+        }
+
+        /// <summary>
+        /// Queries the terminals listed by a lexical rule that enumerates reserved words or symbols.
+        /// </summary>
+        /// <param name="specification">The grammar.</param>
+        /// <param name="ruleName">The name of the enumerating rule.</param>
+        /// <returns>The terminals, empty when the grammar has no such rule.</returns>
+        private static IEnumerable<string> QueryReservedTerminals(TextualNotationSpecification specification, string ruleName)
+        {
+            return specification.Rules
+                .Where(rule => rule.RuleName == ruleName)
+                .SelectMany(rule => rule.Alternatives)
+                .SelectMany(alternative => alternative.Elements.OfType<TerminalElement>())
+                .Select(terminal => terminal.Value)
+                .Where(value => !string.IsNullOrWhiteSpace(value));
+        }
+
+        /// <summary>
+        /// Queries the terminals written by the syntactic rules of a grammar.
+        /// </summary>
+        /// <param name="specification">The grammar.</param>
+        /// <returns>The terminals.</returns>
+        private static IEnumerable<string> QuerySyntacticTerminals(TextualNotationSpecification specification)
+        {
+            return specification.Rules
+                .Where(rule => !rule.RuleName.IsAllUpperSnake())
+                .SelectMany(rule => rule.Alternatives)
+                .SelectMany(alternative => QueryTerminals(alternative.Elements));
+        }
+
+        /// <summary>
+        /// Queries the terminals of a sequence of elements, at any depth.
+        /// </summary>
+        /// <param name="elements">The elements.</param>
+        /// <returns>The terminals.</returns>
+        private static IEnumerable<string> QueryTerminals(IEnumerable<RuleElement> elements)
+        {
+            return elements.SelectMany(element => element switch
+            {
+                TerminalElement terminalElement => [terminalElement.Value],
+                AssignmentElement assignmentElement => QueryTerminals([assignmentElement.Value]),
+                GroupElement groupElement => groupElement.Alternatives.SelectMany(alternative => QueryTerminals(alternative.Elements)),
+                _ => Enumerable.Empty<string>()
+            });
         }
 
         /// <summary>

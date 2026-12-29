@@ -372,3 +372,306 @@ NaryConnectorPart   = '(' ownedRelationship += ConnectorEndMember ',' ownedRelat
 n-ary form. The writer prefers the binary form at exactly two ends — a house convention, not a
 requirement. `IsValidForBinaryConnectorPart`, `IsValidForBinaryConnectorDeclaration` and
 `IsValidForBinaryInterfacePart` each count `EndFeatureMembership` children for it.
+
+## Reader: the generated parser
+
+The same KEBNF rule model that drives the writer also drives a reader. This section is about text →
+syntax tree; everything above it is about model → text.
+
+```
+KEBNF grammar files (Resources/*.kebnf)
+  loaded by GrammarLoader.LoadReaderTextualNotationSpecification   (writer errata + reader errata)
+  analysed by Grammar/Analysis/GrammarAnalysis                     (FIRST / FOLLOW, decisions)
+  turned into methods by Grammar/Parsing/ParserEmitter
+  via Templates/Uml/core-textual-notation-parser-template.hbs
+  emits SysML2.NET.Serializer.TextualNotation/Readers/Parsing/AutoGenParser/{KerMLParser,SysMLParser}.cs
+```
+
+The SysML parser is generated from the SysML rules plus every KerML rule SysML does not restate, the
+same merge the builder generator uses. Hand-written code lives beside the generated files in
+`SysML2.NET.Serializer.TextualNotation/Readers/Parsing/` as the base class `TextualNotationParser`.
+
+### What a rule becomes
+
+Every rule and every part of a rule is one method `bool Parse…(SyntaxNode node, Func<bool> next)`:
+
+- It returns `true` only when the production matches **and** the continuation `next` succeeds. On
+  `false` the cursor, the assignments of `node` and its metaclass are as they were on entry
+  (`Mark` / `Reset`). A method that leaves state behind after a failure is a defect.
+- Alternatives are tried in the order the grammar writes them. `Predict(FirstN)` skips an alternative
+  whose first token cannot be the current one; an alternative that can match nothing has no guard.
+- `x?` tries with `x`, then without. The attempt with `x` only counts when it consumed a token.
+- `x*` is a `while` loop: an element is kept when it matches and an admissible token follows it.
+  When `GrammarAnalysis` decides the repetition with one token, that is all. Otherwise the loop
+  remembers the state after each element and, when what follows the repetition does not parse,
+  gives elements back one at a time and tries again (`FeatureChainPrefix`: `a.b.c` in a flow end).
+  It does not re-parse an element another way; no text in the test corpora needs that.
+  `x+` is `x` followed by `x*`.
+- No repetition recurses, so the call stack grows with the nesting of the text and not with the
+  number of members of a body. `Mark` checks the remaining stack, and running out is reported as the
+  diagnostic "The text is nested more deeply than can be parsed." — never as a stack overflow of the
+  host. `SyntaxNode.Clone` and the hand-coded sequence expression are iterative for the same reason.
+- The rule's target narrows the metaclass of `node` (`Refine`), never widens it. A rule called
+  inline under `*` or `+` leaves the metaclass as the caller stated it (`ParseRepeated`):
+  `RootNamespace : Namespace = PackageBodyElement*` stays a `Namespace`.
+
+| grammar | generated call |
+|---|---|
+| `'keyword'` | `Match("keyword")` |
+| `p = NAME`, `p += NAME` | `AssignToken(node, "p", isAddition, TokenKind.Name)` |
+| `p ?= 'k'`, `p = 'k'` | `AssignTerminal(node, "p", isAddition, "k", isBoolean)` |
+| `p = [QualifiedName]`, `p = ~[QualifiedName]` | `AssignReference(node, "p", isAddition, isConjugated, expectedMetaclass)` |
+| `p += Rule` (Rule builds a metaclass) | `AssignRule(node, "p", isAddition, "Metaclass", …ParseRule…, next)` — a child `SyntaxNode` |
+| `p = Rule` (Rule builds text, e.g. `VisibilityIndicator`) | `AssignText(node, "p", …)` — the matched text |
+| `Rule` | `ParseRule(node, next)` — the same element |
+| `{ p = value }`, `{ p += q }` | `AssignValue(node, "p", isAddition, value)` — consumes nothing |
+
+The result is an untyped `SyntaxTree`: `SyntaxNode`s carrying a metaclass name and the assignments in
+the order of the text. Property names are the grammar's, apart from the misspellings the reader errata
+correct; mapping them onto the abstract syntax is the job of the synthesizer and resolving
+`QualifiedNameSyntax` values that of the name resolver, not of the parser.
+
+### Hand-coded rules
+
+`ParserEmitter.HandCodedRuleNames` are written by hand because the grammar is left-recursive or
+needs more than the rule model expresses:
+
+| rule | why | where |
+|---|---|---|
+| `OwnedExpression` and the operator levels below it | left recursion; KerML §8.2.5.8.1 Table 6 fixes precedence and associativity | `TextualNotationParser.Expressions.cs` |
+| `PrimaryExpression`, `NonFeatureChainPrimaryExpression`, `SequenceExpressionList` | left recursion through the postfix forms | same |
+| `QualifiedName` | one token sequence, read by `ReadQualifiedName` | `TextualNotationParser.cs` |
+| `ImportDeclaration`, `MembershipImport`, `NamespaceImport` | the alternatives share a prefix of unbounded length and a filter package is synthesized around the import | `TextualNotationParser.Imports.cs` |
+
+The expression productions are flat (`ArgumentMember` derives any `OwnedExpression`) and Table 6 only
+ranks the readings where there is more than one. An operand that has a single reading is therefore
+accepted wherever an operand can start: an operator-first classification (`not @Safety`, SysML §7.26.2)
+and a conditional (`a + if b ? 1 else 2`).
+
+`ParserEmitter.BaseDeclaredRuleNames` are the generated rules the hand-written code calls; the base
+class declares them `abstract` and the generator emits them as `protected override`. The emitter
+throws when a rule it has to generate is left-recursive, or assigns properties of a target that is
+not a metaclass — add the rule to the hand-coded set or record an erratum, never weaken the check.
+
+### Regenerating
+
+```bash
+dotnet test SysML2.NET.CodeGenerator.Tests/SysML2.NET.CodeGenerator.Tests.csproj --filter UmlCoreTextualNotationParserGeneratorTestFixture
+cp SysML2.NET.CodeGenerator.Tests/bin/Debug/net10.0/UML/_SysML2.NET.Core.UmlCoreTextualNotationParserGenerator/*.cs SysML2.NET.Serializer.TextualNotation/Readers/Parsing/AutoGenParser/
+dotnet test SysML2.NET.Serializer.TextualNotation.Tests/SysML2.NET.Serializer.TextualNotation.Tests.csproj --filter "FullyQualifiedName~Tests.Readers"
+```
+
+`TextualNotationParserTestFixture` parses every `.kerml` / `.sysml` file of the standard libraries and
+every writer baseline under `Expected/`. That measures acceptance of valid notation only.
+
+### Reader errata
+
+A writer may avoid notation the grammar cannot derive; a reader has to accept what the specification
+and its normative libraries write. `GrammarErrata.ReaderProductionEntries` holds the corrections that
+apply to the reader only — the writer's grammar and its generated builders are untouched by them.
+Each entry carries its justification; the table is an index, `GrammarErrata.cs` is the record.
+
+| rule | published production | reader reads | evidence |
+|---|---|---|---|
+| `Invariant` (KerML §8.2.5.7.4) | `FeatureDeclaration` mandatory | `FeatureDeclaration?` | Kernel Semantic Library: `inv { … }` |
+| `ExpressionBody` (SysML, not stated) | falls back on KerML `'{' FunctionBodyPart '}'` | `'{' CalculationBodyPart '}'` | Systems Model Library, `TradeStudies`; the clause admits more than one reading |
+| `SatisfyRequirementUsage` (SysML §8.2.2.21.2) | `'assert' ( isNegated ?= 'not' ) 'satisfy'` | `'assert'? ( isNegated ?= 'not' )? 'satisfy'` | SysML §7.21.4; #124 item 9 |
+| `DefaultReferenceUsage` (SysML §8.2.2.6.3) | `RefPrefix Usage` | `( isEnd ?= 'end' \| RefPrefix ) Usage` | SysML §7.13.2; #124 item 7 |
+| `FlowEndSubsetting` (SysML §8.2.2.16) | no `'.'` after the referenced feature | `[QualifiedName] '.'` | SysML §7.16.2; KerML `FlowEnd` §8.2.5.9.2 |
+| `ForVariableDeclarationMember` (SysML §8.2.2.17.7) | owns a `UsageDeclaration` | owns a `ForVariableDeclaration` | `ForLoopActionUsage::loopVariable` is a `ReferenceUsage` (SysML §8.3.17); the production is declared and unused |
+| `EntryTransitionMember` (SysML §8.2.2.18.1) | `'then'` before `TargetSuccession` | no `'then'` of its own | #124 item 8, as the writer |
+| `LibraryPackage` (KerML §8.2.5.13, SysML §8.2.2.5.1) | `'standard'` mandatory | `'standard'?` | KerML §8.3.4.13.3: `isStandard` is true only for standard libraries |
+| `SendNode` (SysML §8.2.2.17.4) | `ActionUsageDeclaration?` only | also `ActionNodeUsageDeclaration` | SysML §7.17.7: `action sendReading send …` |
+| `EnumeratedValue` (SysML §8.2.2.8) | no prefix metadata | `UsageExtensionKeyword*` first | SysML §7.27.4; #124 item 11 |
+| `TypeResultMember` (KerML §8.2.5.8.1) | target `ResultParameterMembership` | target `ReturnParameterMembership` | no such metaclass; KerML §8.3.4.7.3 |
+| `FeatureSpecializationPart` (KerML §8.2.4.3.1, SysML §8.2.2.6.5) | `FeatureSpecialization+ MultiplicityPart? FeatureSpecialization*` | `FeatureSpecialization+ ( MultiplicityPart FeatureSpecialization* )?` | not a defect: the same texts, derived in one way where the published form has n |
+| `OwnedSubclassification` (SysML §8.2.2.6.5) | `superClassifier` | `superclassifier` | no such property; KerML §8.3.3.2.3 |
+| `OwnedReferenceSubsetting` (SysML §8.2.2.6.5) | `referenceFeature` | `referencedFeature` | no such property; KerML §8.3.3.3.9 |
+| `OwnedExpressionMember` (KerML §8.2.5.8.1) | `ownedFeatureMember` | `ownedMemberFeature` | no such property; KerML §8.3.3.1.6 |
+| `InitialNodeMember` (SysML §8.2.2.17.1) | `FeatureMembership` with `memberFeature` | `Membership` with `memberElement` | a FeatureMembership owns its feature (KerML §8.3.3.1.6), so it cannot refer to one; the clause admits more than one reading |
+| `AnnotatingElement` (SysML §8.2.2.4.1) | `MetadataFeature` | `MetadataUsage` | the SysML grammar defines no `MetadataFeature`, which leaves `MetadataUsage` (§8.2.2.27) unreachable; SysML §7.27.2 |
+
+Divergences that need no erratum:
+
+- **`ESCAPE_SEQUENCE`.** The `.kebnf` lists `'\f' | '\n' | '\t' | '\r' | '\v'`; KerML §8.2.2.3 Table 4
+  lists `\'`, `\"`, `\b`, `\f`, `\t`, `\n` and `\\`. The lexer follows Table 4.
+- **Filter packages.** `import P::*[a][b]` is read as one filter `Package` with one member per
+  bracket, and in SysML its inner import is given `visibility = 'public'` (`FilterPackageImport`).
+- **Cast.** `ClassificationExpression` assigns `TypeResultMember` and then `EmptyResultMember`, so
+  `a as B` is read with two `ReturnParameterMembership`s, as the production states. Whether the model
+  builder keeps both is decided there.
+- **Explicit import visibility.** The `Import` production of both grammars makes
+  `VisibilityIndicator` mandatory, and KerML §7.2.5.4 / SysML §7.5.3 say the visibility of an import
+  is always shown explicitly; `import P::*;` without one is rejected.
+
+## Reader: synthesis (syntax tree → elements)
+
+`ModelSynthesizer` (`SysML2.NET.Serializer.TextualNotation/Readers/Synthesis/`) turns a `SyntaxTree`
+into POCOs: one element per `SyntaxNode`, of the metaclass the node names, with the ownership in the
+order of the text. It resolves no name; every `QualifiedNameSyntax` becomes a `SyntaxReference`
+(owner, property, name) in the resulting `SyntaxModel`.
+
+The generated `SyntaxElementFactory` (`AutoGenSynthesis/`, generator
+`UmlCoreTextualNotationElementFactoryGenerator`, template
+`core-textual-notation-element-factory-template.hbs`) creates an element by metaclass name, classifies
+a property (`Stored`, `OwnedRelatedElement`, `Derived`, `Undefined`) and assigns a stored property by
+name. A property that the grammar assigns and the abstract syntax derives from ownership
+(`ownedMemberElement`, `ownedMemberFeature`, …) is applied as ownership.
+
+Values the notation has no place for, and where they come from:
+
+| Value | Rule |
+|---|---|
+| `Usage::isComposite` | SysML §8.2.2.6.2 note 1, applied literally: a usage without `ref` is composite unless one of the listed cases holds. A non-port usage owned by a port definition or port usage is therefore read composite, and `validatePortDefinitionOwnedUsagesNotComposite` reports it. |
+| a nested `ConjugatedPortDefinition` | SysML §8.2.2.12 note 1 |
+| `~[QualifiedName]` | SysML §8.2.2.12 note 2: recorded against `conjugatedPortDefinition`, resolved to the conjugated port definition of the named port definition |
+| `Feature::direction` of a parameter | `validateParameterMembershipParameterDirection` (KerML §8.3.4.6.4): `in`, or `out` for a return parameter |
+| `Feature::isEnd` | `validateEndFeatureMembershipIsEnd` (KerML §8.3.3.3.3) |
+| `isAbstract` of a variation | `validateDefinitionVariationIsAbstract`, `validateUsageVariationIsAbstract` (SysML §8.3.6.2, §8.3.6.4) |
+| the source end of an owned relationship | the `owning…` end of each relationship subsets its source end (`Specialization::owningType` ⊂ `specific`, …), so the owner is the source when the notation states none; for an annotation that owns its annotating element the owner is the `annotatedElement` |
+| comment and textual representation bodies | KerML §8.2.3.3.2 note 1, §8.2.3.3.3 |
+
+Not done here: `isConstant` of an end usage that may vary in time (SysML §8.2.2.6.2 note 2), the
+direction of a flow feature (KerML §8.2.5.9.2 note 1) and every implied relationship (KerML §8.4.2).
+A `LiteralInteger` beyond the range of `int` is reported, because the POCO cannot hold it.
+
+## Reader: name resolution
+
+`NameResolver` (`Readers/Resolution/`) resolves the `SyntaxReference`s of a set of `SyntaxModel`s by
+KerML §8.2.3.5 and assigns each property through `SyntaxElementFactory.TryAssign`, so that an element
+of the wrong metaclass is a name resolution error. Root namespaces outside the set are reached through
+`IGlobalNamespace` (`RootNamespaceIndex` is the implementation over a fixed set of root namespaces).
+
+- **Order.** A name is resolved when it is first needed, and names that depend on each other are
+  retried in rounds: first only results that leaned on no pending name are accepted, then those that
+  resolved, then all (KerML §8.2.3.5.1, implementation note). A lookup that leaned on a pending name
+  is not cached.
+- **Local namespace.** `QueryLocalNamespace` follows KerML §8.2.3.5.2 per context relationship. For a
+  relationship kind the clause does not list, the namespace that contains the relationship is used.
+- **Inheritance.** Members are inherited through the stated specializations, the conjugation, the
+  last chaining feature and, when an `IImpliedRelationshipProvider` is given, the implied
+  specializations (KerML §8.4.2). Redefined features are removed as `Type::removeRedefinedFeatures`
+  states, the implied redefinitions below included.
+- **Implied relationships that names depend on.** Implied relationships are not added to the model
+  (see the writer's name resolution, which asks the provider on demand). The resolver derives the
+  ones a name can depend on itself, so that they hold while names are still pending: the redefinition
+  of an end feature or result parameter without an owned redefinition by the feature at the same
+  position of each general type, inherited ones counted (KerML checkFeatureEndRedefinition,
+  checkFeatureResultRedefinition), which also names the feature; the instantiated type of an invocation or constructor expression; and
+  the referent that the result of a feature reference or feature chain expression specializes.
+- **Feature chain expressions.** The name after `.` is resolved relative to the result parameter of
+  the argument (KerML §8.2.3.5.2): among its non-private members, then outward from it. For an index
+  or select expression the result of its first argument is used.
+- **Assignment referent.** The name after `assign <target>.` is resolved the same way relative to the
+  target expression, and without a target as any other name of the action. SysML §7.17.9 states what
+  the referent is; no clause states its local namespace, so this is a reading.
+- **Filtered imports.** The inner import of a filter package is public in both languages. The KerML
+  grammar is silent on it; with the default visibility `import A::*[c]` would bring in nothing.
+- **Global namespace.** Two root namespaces that both have a public member of one name: the first is
+  taken. KerML §8.2.3.5.4 leaves the choice undetermined.
+
+Reading where the specification conflicts with itself: KerML §8.2.3.5.1 resolves the redefined feature
+of a redefinition relative to the general types of the owning type only. The normative model libraries
+(KerML Clause 9, SysML Clause 9) contain redefinitions that this rule cannot resolve: of a feature that
+a general type already redefined under another name (`redefines source` under `SpaceLink` in
+`Occurrences`), and of a feature of the enclosing package (`causes :>> causes` in
+`CausationConnections`). The resolver applies the rule first; a name it leaves unresolved is looked
+for among the features the general types redefine, then from the namespace that contains the owning
+type. The clause admits more than one reading.
+
+Known gaps:
+
+- The implied redefinition of a parameter that is neither a result nor an end
+  (KerML checkFeatureParameterRedefinition) is not derived, so an unnamed parameter takes no name and
+  does not hide the parameter it redefines.
+- A feature named through an implied redefinition is not found under the short name it takes.
+- The first condition of `Type::removeRedefinedFeatures` is applied over every supertype, not only
+  over the memberships that are inherited in the end.
+- Filter conditions of an import are not evaluated, so a filtered import brings in every member.
+- A redefinition inside an element declared with a user-defined keyword is resolved relative to the
+  stated general types only; the base type that the semantic metadata implies is not used.
+
+## Reader: identifiers
+
+`ModelSynthesizer` gives each element the identifier its `Func<Guid>` supplies and sets `elementId` to
+the same value. `NameBasedIdentifierAssigner` (`Readers/Identification/`) replaces them, after name
+resolution, by the name-based version 5 UUIDs of KerML §9.1: a named top-level element by the URL
+prefix plus its name, each element it contains by `path()` within that identifier. Reading the same
+text again gives the same identifiers, which the clause allows for models other than the libraries.
+Two elements can have one `path()` (the first owned related element and the first owned relationship
+of a relationship; two members of one qualified name); the later one is identified by hashing its path
+again within the identifier already given, which keeps identifiers unique and repeatable.
+
+- KerML §9.1 does not say how the root namespace, or an element that no named top-level element
+  contains, is identified. Their `path()` is taken within the identifier of the first named top-level
+  element.
+- `path()` uses `qualifiedName`, hence `name`. A feature whose name comes from an implied redefinition
+  has no name in the model, because implied relationships are not added to it. `NameResolver` records
+  the name it derives in `SyntaxModel.ImpliedNames`, and the assigner computes `path()` and
+  `qualifiedName` itself with that name, so the identifier of such a feature is not the hash of what
+  `Element.Path()` returns for it. An unnamed parameter that is neither a result nor an end has no
+  recorded name and keeps a positional path.
+
+## Reader: round trip (text → model → text → model)
+
+`RoundTripTestFixture` reads a text, writes the model with the textual notation writer, reads the
+written text and compares the two models element by element (`ModelOutline`: metaclass, every stored
+property, references by position). It measures the reader and the writer together and proves neither
+against the specification. A file that does not come back as the same model is listed in the ledger
+of the fixture with its outcome; the test fails when a listed file starts to pass, or another to fail.
+
+A comment body holds a line feed for each line terminator, whatever the text has
+(KerML §8.2.2.1 leaves the character sequence of a line terminator to the implementation).
+
+Systems and Domain Library files (58): 49 come back the same. Causes of the other 9, each a writer
+defect reproduced on a few lines:
+
+| Cause | Example | Files |
+|---|---|---|
+| The argument of a `->` invocation is dropped when it is a plain feature reference | `x->f(y)` is written `x->f` | `DerivationConnections`, `Items`, `Interfaces` |
+| A redefinition after a subsetting is written into the subsetting list | `:> s :>> t` is written `:> s, t` | `CausationConnections`, `SysML` |
+| An import is written under a name that only resolves through that import | `import Q::D; alias E for D;` is written `import E;` | `Time`, `ISQAtomicNuclear`, `Attributes` |
+| A body expression as a feature value is dropped | `default {true}` is written `default =` | `Actions` |
+
+Writer baseline files (92): 79 come back the same. The other 13:
+
+| Cause | Files |
+|---|---|
+| Imports a package of a file that is not among the baselines | `AHFNorwayTopics`, `BindingConnectorsExample`, `FlowUsageExample`, `InterfaceExample` |
+| The baseline names a member that is not visible under that name | `AnalysisTest` (through a private membership), `9-Verification-simplified` |
+| `accept … then …` is written back as `transition then … { accept …; }` | `5-State-based Behavior-2`, `AssignmentTest`, `StateTest` |
+| `if … then …;` in an action body is written back as `first then …;` | `ActionTest`, `DecisionTest` |
+| The type of `@ T` in a filter is dropped | both `13b-Safety and Security Features Element Group` files |
+
+## Reader: comparison with the XMI of the examples
+
+A measurement, not a test: for the 92 examples that have both an XMI file (`Validation/`) and a writer
+baseline (`Expected/`), the model read from the baseline text was compared with the model
+deserialized from the XMI, element by element, without the targets of references (the XMI
+deserializer leaves references into the libraries unset in this comparison). The XMI comes from the
+pilot implementation and is a question, not a verdict.
+
+Two differences were reader defects and are fixed: the loop variable of a `for` loop (see the
+erratum `ForVariableDeclarationMember`) and the direction of the feature of a flow end, which
+`NameResolver` assigns after resolution as `owningType.directionOf(redefinedFeature)`
+(KerML §8.2.5.9.2 note 1, SysML §8.2.2.16 note 1).
+
+After leaving out the first five rows below, 26 of the 92 models are identical. Each remaining
+difference is one of the others; none is settled against the specification yet.
+
+| Difference | The XMI has | The reader has | Standing |
+|---|---|---|---|
+| Empty multiplicity | an `OwningMembership` with an empty `Multiplicity` on many usages | nothing | no production creates it |
+| Result parameters | a result parameter on every expression, as `Feature` | those of `EmptyResultMember`, as `ReferenceUsage` | the reader follows the SysML productions |
+| Expression parameters | `Feature` | `ReferenceUsage` where the SysML production says so | as above |
+| Visibility of a parameter membership of an expression | `private` | `public`, the default | no production assigns it |
+| `TransitionSuccession` | `SuccessionAsUsage` | `Succession` | SysML §8.2.2.18.3 declares `TransitionSuccession : Succession` |
+| Feature chain expression | an extra feature under the first argument | nothing | no production creates it |
+| Sequence expression `(a, b)` | operands as parameters with a feature value | operands owned through `FeatureMembership` | KerML §8.2.5.8.2 `SequenceOperatorExpression`; the operands are then no `argument` of the expression |
+| `isComposite` of a `SuccessionAsUsage` or `BindingConnectorAsUsage` | `false` | `true` | SysML §8.2.2.6.2 note 1 read literally: a usage without `ref` is composite |
+| `isComposite` of an assert constraint in an attribute usage | `true` | `false` | SysML §8.2.2.6.2 note 1: the owning type is an `AttributeUsage` |
+| `isConstant` of an end usage | `true` | `false` | **gap**: SysML §8.2.2.6.2 note 2 requires it when `mayTimeVary`, which depends on implied specializations |
+| Classification without operand, `@ T` | a first operand that refers to `self` | the type operand only | KerML §8.2.5.8.1 makes the operand optional and names no implicit one |
+| Filter of a filtered import | `private` | `public`, the default | no production assigns it |
+| Loop variable membership | `protected` | `public`, the default | no production assigns it |
+

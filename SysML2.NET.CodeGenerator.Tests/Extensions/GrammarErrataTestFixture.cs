@@ -131,6 +131,41 @@ namespace SysML2.NET.CodeGenerator.Tests.Extensions
         }
 
         [Test]
+        public void VerifyApplyReaderProductions()
+        {
+            const string satisfyOriginal = "OccurrenceUsagePrefix 'assert' ( isNegated ?= 'not' ) 'satisfy'";
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(GrammarErrata.ApplyReaderProductions(null), Is.Null);
+                Assert.That(GrammarErrata.ApplyReaderProductions(string.Empty), Is.Empty);
+                Assert.That(GrammarErrata.ApplyReaderProductions("   "), Is.EqualTo("   "));
+                Assert.That(GrammarErrata.ApplyReaderProductions("Foo : Bar =\r\n      Baz"), Is.EqualTo("Foo : Bar =\n      Baz"));
+                Assert.That(GrammarErrata.ApplyReaderProductions(satisfyOriginal), Is.EqualTo("OccurrenceUsagePrefix 'assert'? ( isNegated ?= 'not' )? 'satisfy'"));
+                Assert.That(GrammarErrata.ApplyReaderProductions("DefaultReferenceUsage : ReferenceUsage =\r\n    RefPrefix Usage"), Does.Contain("( isEnd ?= 'end' | RefPrefix ) Usage"));
+                Assert.That(GrammarErrata.ApplyReaderProductions(CaseBodyItemOriginal), Does.Contain("CalculationBodyItem"));
+                Assert.That(GrammarErrata.ApplyProductions(satisfyOriginal), Is.EqualTo(satisfyOriginal));
+            }
+        }
+
+        [Test]
+        public void VerifyQueryUnappliedReaderErrata()
+        {
+            var textualRulesFolder = Path.Combine(TestContext.CurrentContext.TestDirectory, "datamodel");
+
+            GrammarLoader.LoadReaderTextualNotationSpecification(Path.Combine(textualRulesFolder, "KerML-textual-bnf.kebnf"));
+            GrammarLoader.LoadReaderTextualNotationSpecification(Path.Combine(textualRulesFolder, "SysML-textual-bnf.kebnf"));
+
+            var unapplied = GrammarErrata.QueryUnappliedReaderErrata();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(unapplied.Select(erratum => erratum.RuleName), Is.Empty);
+                Assert.That(GrammarErrata.QueryUnappliedErrata().Select(erratum => erratum.RuleName), Is.Empty);
+            }
+        }
+
+        [Test]
         public void VerifyApplyTarget()
         {
             using (Assert.EnterMultipleScope())
