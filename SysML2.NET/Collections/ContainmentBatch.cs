@@ -50,7 +50,7 @@ namespace SysML2.NET.Collections
                 return;
             }
 
-            current = null;
+            CloseCurrent();
 
             foreach (var deferredList in this.deferredLists)
             {
@@ -89,6 +89,14 @@ namespace SysML2.NET.Collections
 
             current.deferredLists.Add(list);
             return true;
+        }
+
+        /// <summary>
+        /// Leaves the current thread without an open batch.
+        /// </summary>
+        private static void CloseCurrent()
+        {
+            current = null;
         }
     }
 }
