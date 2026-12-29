@@ -40,9 +40,10 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         internal static SourceScopeChain BuildChain(INamespace start, INamespace matchFloorScope)
         {
             var scopes = new List<INamespace>();
+            var visited = new HashSet<INamespace>();
             var current = start;
 
-            while (current != null)
+            while (current != null && visited.Add(current))
             {
                 scopes.Add(current);
                 current = current.owningNamespace;

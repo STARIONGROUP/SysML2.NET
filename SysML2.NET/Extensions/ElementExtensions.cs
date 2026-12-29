@@ -408,7 +408,9 @@ namespace SysML2.NET.Extensions
         /// <returns><c>true</c> if the <paramref name="candidateAncestor"/> is in the chain</returns>
         private static bool IsContainedTransitivelyBy(IElement element, IElement candidateAncestor)
         {
-            for (var current = OwnerOf(element); current != null; current = OwnerOf(current))
+            var visited = new HashSet<IElement>();
+
+            for (var current = OwnerOf(element); current != null && visited.Add(current); current = OwnerOf(current))
             {
                 if (current == candidateAncestor)
                 {

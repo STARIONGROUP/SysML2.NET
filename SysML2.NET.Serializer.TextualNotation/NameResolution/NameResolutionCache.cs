@@ -235,8 +235,9 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         private string QueryImportPath(IElement target)
         {
             var namedAncestors = new List<IElement>();
+            var visited = new HashSet<IElement> { target };
 
-            for (var ancestor = target.owningNamespace; ancestor != null; ancestor = ancestor.owningNamespace)
+            for (var ancestor = target.owningNamespace; ancestor != null && visited.Add(ancestor); ancestor = ancestor.owningNamespace)
             {
                 if (string.IsNullOrWhiteSpace(SegmentNaming.QueryPreferredEscapedSegment(ancestor)))
                 {
