@@ -1210,6 +1210,51 @@ namespace SysML2.NET.Tests.Extend
             }
         }
 
+        [Test]
+        public void ComputeDirectionOfExcludingOperation_WithStackedDiamonds_WalksEachSupertypeOnce()
+        {
+            var rootType = new Type();
+            var subtype = rootType;
+
+            for (var level = 0; level < 22; level++)
+            {
+                var leftType = CreateSubtype(subtype);
+                var rightType = CreateSubtype(subtype);
+                subtype = CreateSubtype(leftType, rightType);
+            }
+
+            var feature = new Feature { Direction = FeatureDirectionKind.In };
+
+            Assert.That(subtype.ComputeDirectionOfExcludingOperation(feature, []), Is.Null);
+
+            // the cycle reaches the subject again before the Type that owns the Feature.
+            var owningType = new Type();
+            owningType.AssignOwnership(new FeatureMembership(), feature);
+            rootType.AssignOwnership(new Specialization { Specific = rootType, General = subtype });
+
+            Assert.That(subtype.ComputeDirectionOfExcludingOperation(feature, []), Is.Null);
+
+            rootType.AssignOwnership(new Specialization { Specific = rootType, General = owningType });
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(subtype.ComputeDirectionOfExcludingOperation(feature, []), Is.EqualTo(FeatureDirectionKind.In));
+                Assert.That(subtype.ComputeDirectionOfExcludingOperation(feature, [rootType]), Is.Null);
+            }
+        }
+
+        private static Type CreateSubtype(params Type[] supertypes)
+        {
+            var subtype = new Type();
+
+            foreach (var supertype in supertypes)
+            {
+                subtype.AssignOwnership(new Specialization { Specific = subtype, General = supertype });
+            }
+
+            return subtype;
+        }
+
         private static List<Type> CreateSpecializationChain(int length)
         {
             var types = Enumerable.Range(0, length).Select(_ => new Type()).ToList();

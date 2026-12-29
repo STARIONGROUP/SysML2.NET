@@ -17,6 +17,7 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
     using SysML2.NET.Core.Root.Namespaces;
     using SysML2.NET.Core.POCO.Root.Annotations;
     using SysML2.NET.Core.POCO.Root.Elements;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="NamespaceImportExtensions"/> class provides extensions methods for
@@ -59,15 +60,17 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
                 return [];
             }
 
+            var excludedNamespaces = ExcludedNamespaces.From(excluded);
+
             // `if excluded->includes(importedNamespace) then Sequence{}` is the first branch of the OCL and
             // is the circularity guard of KerML §8.2.3.5.1 — without it a Namespace that imports one of its
             // own ancestors re-enters that ancestor indefinitely.
-            if (excluded != null && excluded.Contains(namespaceImportSubject.ImportedNamespace))
+            if (excludedNamespaces.Excludes(namespaceImportSubject.ImportedNamespace))
             {
                 return [];
             }
 
-            return namespaceImportSubject.ImportedNamespace.VisibleMemberships(excluded ?? [], namespaceImportSubject.IsRecursive, namespaceImportSubject.IsImportAll);
+            return excludedNamespaces.QueryVisibleMemberships(namespaceImportSubject.ImportedNamespace, namespaceImportSubject.IsRecursive, namespaceImportSubject.IsImportAll);
         }
     }
 }

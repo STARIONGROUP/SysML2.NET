@@ -13,6 +13,7 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
     using System.Collections.Generic;
 
     using SysML2.NET.Decorators;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="MembershipImportExtensions" /> class provides extensions methods for
@@ -57,14 +58,16 @@ namespace SysML2.NET.Core.POCO.Root.Namespaces
 
             List<IMembership> importedMembership = membershipImportSubject.ImportedMembership == null ? [] : [membershipImportSubject.ImportedMembership];
 
+            var excludedNamespaces = ExcludedNamespaces.From(excluded);
+
             if (!membershipImportSubject.IsRecursive
                 || membershipImportSubject.importedElement is not INamespace importedNamespace
-                || (excluded != null && excluded.Contains(importedNamespace)))
+                || excludedNamespaces.Excludes(importedNamespace))
             {
                 return importedMembership;
             }
 
-            var visibleMemberships = importedNamespace.VisibleMemberships(excluded, true, membershipImportSubject.IsImportAll);
+            var visibleMemberships = excludedNamespaces.QueryVisibleMemberships(importedNamespace, true, membershipImportSubject.IsImportAll);
 
             return [.. importedMembership, .. visibleMemberships];
         }

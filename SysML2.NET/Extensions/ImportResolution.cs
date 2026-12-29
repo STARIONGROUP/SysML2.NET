@@ -17,7 +17,7 @@ namespace SysML2.NET.Extensions
     /// The excluded Namespaces of a query on one Namespace, together with the Memberships its Imports resolve to, so that each
     /// Import is resolved at most once per query.
     /// </summary>
-    internal sealed class ImportResolution : List<INamespace>
+    internal sealed class ImportResolution : ExcludedNamespaces
     {
         /// <summary>
         /// The Memberships resolved so far, per Import.
@@ -39,7 +39,7 @@ namespace SysML2.NET.Extensions
         /// </summary>
         /// <param name="importingNamespace">The Namespace whose Imports are resolved</param>
         /// <param name="excluded">The excluded Namespaces</param>
-        internal ImportResolution(INamespace importingNamespace, IEnumerable<INamespace> excluded) : base(excluded)
+        internal ImportResolution(INamespace importingNamespace, List<INamespace> excluded) : base(From(excluded))
         {
             this.importingNamespace = importingNamespace;
         }
@@ -75,7 +75,7 @@ namespace SysML2.NET.Extensions
         {
             if (!this.membershipsByImport.TryGetValue(import, out var memberships))
             {
-                memberships = import.ImportedMemberships([..this, this.importingNamespace]);
+                memberships = import.ImportedMemberships(this.Including(this.importingNamespace));
                 this.membershipsByImport.Add(import, memberships);
             }
 

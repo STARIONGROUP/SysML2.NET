@@ -112,6 +112,15 @@ namespace SysML2.NET.Extensions
         }
 
         /// <summary>
+        /// Counts a reentrant derivation met by an earlier computation whose result is reused.
+        /// </summary>
+        internal static void RecordReentry()
+        {
+            current ??= new ComputationState();
+            current.ReentryCount++;
+        }
+
+        /// <summary>
         /// The derivations of one computation, whichever threads it runs on.
         /// </summary>
         private sealed class ComputationState
