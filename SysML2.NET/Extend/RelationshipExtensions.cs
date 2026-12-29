@@ -15,6 +15,7 @@ namespace SysML2.NET.Core.POCO.Root.Elements
 
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Decorators;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="RelationshipExtensions" /> class provides extensions methods for
@@ -73,6 +74,18 @@ namespace SysML2.NET.Core.POCO.Root.Elements
                 throw new ArgumentNullException(nameof(relationshipSubject));
             }
 
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack(relationshipSubject, ComputeRedefinedLibraryNamespaceOperation);
+            }
+
+            using var activation = DerivationGuard.Enter(typeof(RelationshipExtensions), relationshipSubject);
+
+            if (activation.IsReentrant)
+            {
+                return null;
+            }
+
             return relationshipSubject.OwningRelatedElement != null
                 ? relationshipSubject.OwningRelatedElement.LibraryNamespace()
                 : relationshipSubject.OwningRelationship?.LibraryNamespace();
@@ -107,6 +120,18 @@ namespace SysML2.NET.Core.POCO.Root.Elements
             if (relationshipSubject == null)
             {
                 throw new ArgumentNullException(nameof(relationshipSubject));
+            }
+
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack(relationshipSubject, ComputeRedefinedPathOperation);
+            }
+
+            using var activation = DerivationGuard.Enter(typeof(RelationshipExtensions), relationshipSubject);
+
+            if (activation.IsReentrant)
+            {
+                return string.Empty;
             }
 
             if (relationshipSubject.OwningRelationship == null && relationshipSubject.OwningRelatedElement != null)

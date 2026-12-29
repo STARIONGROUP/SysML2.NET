@@ -20,6 +20,7 @@ namespace SysML2.NET.Core.POCO.Kernel.Functions
     using SysML2.NET.Core.POCO.Kernel.FeatureValues;
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Decorators;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="ExpressionExtensions" /> class provides extensions methods for
@@ -146,6 +147,19 @@ namespace SysML2.NET.Core.POCO.Kernel.Functions
                 throw new ArgumentNullException(nameof(expressionSubject));
             }
 
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack((expressionSubject, visited),
+                    static state => state.expressionSubject.ComputeModelLevelEvaluableOperation(state.visited));
+            }
+
+            using var activation = DerivationGuard.Enter(typeof(ExpressionExtensions), expressionSubject);
+
+            if (activation.IsReentrant)
+            {
+                return false;
+            }
+
             visited ??= [];
 
             if (!expressionSubject.ownedSpecialization.All(specialization => specialization.IsImplied))
@@ -214,6 +228,19 @@ namespace SysML2.NET.Core.POCO.Kernel.Functions
             if (expressionSubject == null)
             {
                 throw new ArgumentNullException(nameof(expressionSubject));
+            }
+
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack((expressionSubject, target),
+                    static state => state.expressionSubject.ComputeEvaluateOperation(state.target));
+            }
+
+            using var activation = DerivationGuard.Enter(typeof(ExpressionExtensions), expressionSubject, target);
+
+            if (activation.IsReentrant)
+            {
+                return [];
             }
 
             var resultExprs = expressionSubject.ownedFeatureMembership

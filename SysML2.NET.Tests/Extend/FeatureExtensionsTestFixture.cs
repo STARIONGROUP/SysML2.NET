@@ -9,7 +9,9 @@
 
 namespace SysML2.NET.Tests.Extend
 {
+    using System.Linq;
     using System;
+    using System.Collections.Generic;
 
     using NUnit.Framework;
 
@@ -958,6 +960,149 @@ namespace SysML2.NET.Tests.Extend
 
                 Assert.That(subject.ComputeRedefinesFromLibraryOperation("LibType"), Is.False);
             }
+        }
+
+        [Test]
+        public void ComputeEffectiveNames_WithLongOrCircularRedefinition_ReturnsFirstDeclaredNames()
+        {
+            var features = Enumerable.Range(0, 50_000).Select(_ => new Feature()).ToList();
+
+            for (var featureIndex = 0; featureIndex < features.Count - 1; featureIndex++)
+            {
+                AssignRedefinition(features[featureIndex], features[featureIndex + 1]);
+            }
+
+            Assert.That(features[0].ComputeRedefinedEffectiveNameOperation(), Is.Null);
+
+            features[^1].DeclaredName = "declared";
+            features[^1].DeclaredShortName = "short";
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(features[0].ComputeRedefinedEffectiveNameOperation(), Is.EqualTo("declared"));
+                Assert.That(features[0].ComputeRedefinedEffectiveShortNameOperation(), Is.EqualTo("short"));
+            }
+
+            var firstFeature = new Feature();
+            var secondFeature = new Feature();
+            AssignRedefinition(firstFeature, secondFeature);
+            AssignRedefinition(secondFeature, firstFeature);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstFeature.ComputeRedefinedEffectiveNameOperation(), Is.Null);
+                Assert.That(firstFeature.ComputeRedefinedEffectiveShortNameOperation(), Is.Null);
+            }
+        }
+
+        [Test]
+        public void ComputeFeaturingType_WithLongOrCircularChaining_ReturnsFeaturingTypesOfFirstChainingFeatures()
+        {
+            var features = Enumerable.Range(0, 20_000).Select(_ => new Feature()).ToList();
+
+            for (var featureIndex = 0; featureIndex < features.Count - 1; featureIndex++)
+            {
+                features[featureIndex].AssignOwnership(new FeatureChaining { ChainingFeature = features[featureIndex + 1] });
+            }
+
+            var firstType = new Type();
+            var lastType = new Type();
+            features[0].AssignOwnership(new TypeFeaturing { FeatureOfType = features[0], FeaturingType = firstType });
+            features[^1].AssignOwnership(new TypeFeaturing { FeatureOfType = features[^1], FeaturingType = lastType });
+
+            Assert.That(features[0].ComputeFeaturingType(), Is.EqualTo([firstType, lastType]));
+
+            features[^1].AssignOwnership(new FeatureChaining { ChainingFeature = features[0] });
+
+            Assert.That(features[0].ComputeFeaturingType(), Is.EqualTo([firstType, lastType]));
+        }
+
+        [Test]
+        public void ComputeRedefinedIsCompatibleWithOperation_WithCircularFeaturing_ReturnsFalse()
+        {
+            var redefinedFeature = new Feature();
+            var firstFeature = new Feature();
+            var secondFeature = new Feature();
+
+            foreach (var feature in new[] { firstFeature, secondFeature })
+            {
+                AssignRedefinition(feature, redefinedFeature);
+                feature.AssignOwnership(new TypeFeaturing { FeatureOfType = feature, FeaturingType = feature });
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstFeature.ComputeRedefinedIsCompatibleWithOperation(secondFeature), Is.False);
+                Assert.That(firstFeature.ComputeRedefinedIsCompatibleWithOperation(redefinedFeature), Is.True);
+            }
+        }
+
+        [Test]
+        public void ComputeCanAccessOperation_WithLongFeaturingChains_ReturnsWhetherAnOuterTypeIsShared()
+        {
+            var redefinedFeature = new Feature();
+            var firstChain = CreateFeaturingChain(100, redefinedFeature);
+            var secondChain = CreateFeaturingChain(100, redefinedFeature);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstChain[0].ComputeCanAccessOperation(secondChain[0]), Is.False);
+                Assert.That(firstChain[0].ComputeRedefinedIsCompatibleWithOperation(secondChain[0]), Is.False);
+            }
+
+            var sharedType = new Type();
+            firstChain[^1].AssignOwnership(new TypeFeaturing { FeatureOfType = firstChain[^1], FeaturingType = sharedType });
+            secondChain[^1].AssignOwnership(new TypeFeaturing { FeatureOfType = secondChain[^1], FeaturingType = sharedType });
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstChain[0].ComputeCanAccessOperation(secondChain[0]), Is.True);
+                Assert.That(firstChain[0].ComputeRedefinedIsCompatibleWithOperation(secondChain[0]), Is.True);
+            }
+        }
+
+        private static List<Feature> CreateFeaturingChain(int length, Feature redefinedFeature)
+        {
+            var features = Enumerable.Range(0, length).Select(_ => new Feature()).ToList();
+
+            for (var featureIndex = 0; featureIndex < length; featureIndex++)
+            {
+                AssignRedefinition(features[featureIndex], redefinedFeature);
+
+                if (featureIndex + 1 < length)
+                {
+                    features[featureIndex].AssignOwnership(new TypeFeaturing { FeatureOfType = features[featureIndex], FeaturingType = features[featureIndex + 1] });
+                }
+            }
+
+            return features;
+        }
+
+        [Test]
+        public void ComputeCartesianProductOperations_WithCircularOwnership_Terminate()
+        {
+            var firstFeature = new Feature();
+            var secondFeature = new Feature();
+            AssignOwnedFeaturingType(firstFeature, secondFeature);
+            AssignOwnedFeaturingType(secondFeature, firstFeature);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstFeature.ComputeAsCartesianProductOperation(), Is.Empty);
+                Assert.That(firstFeature.ComputeIsCartesianProductOperation(), Is.False);
+            }
+        }
+
+        private static void AssignOwnedFeaturingType(Feature owner, Feature featuringType)
+        {
+            var membership = new OwningMembership();
+            ElementExtensions.SynchronizeOwnedRelationships(owner, [membership, new TypeFeaturing { FeatureOfType = owner, FeaturingType = featuringType }]);
+            ElementExtensions.SynchronizeOwnedRelatedElements(membership, [featuringType]);
+        }
+
+        private static void AssignRedefinition(Feature redefiningFeature, Feature redefinedFeature)
+        {
+            redefiningFeature.AssignOwnership(new Redefinition { RedefiningFeature = redefiningFeature, RedefinedFeature = redefinedFeature });
         }
     }
 }

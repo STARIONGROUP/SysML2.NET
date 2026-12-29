@@ -16,10 +16,13 @@ namespace SysML2.NET.Tests.Extend
     using SysML2.NET.Core.Core.Types;
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
+    using SysML2.NET.Core.POCO.Kernel.Behaviors;
+    using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Core.POCO.Systems.Actions;
     using SysML2.NET.Core.POCO.Systems.DefinitionAndUsage;
     using SysML2.NET.Core.POCO.Systems.Parts;
     using SysML2.NET.Core.POCO.Systems.States;
+    using SysML2.NET.Core.Root.Namespaces;
     using SysML2.NET.Core.Systems.States;
     using SysML2.NET.Extensions;
 
@@ -109,6 +112,25 @@ namespace SysML2.NET.Tests.Extend
             redefiningSubject.AssignOwnership(new Redefinition { RedefinedFeature = namingFeature });
 
             Assert.That(redefiningSubject.ComputeRedefinedNamingFeatureOperation(), Is.SameAs(namingFeature));
+        }
+
+        [Test]
+        public void ComputeRedefinedNamingFeatureOperation_WithNameDependingOnItself_ReturnsNull()
+        {
+            var actionDefinition = new ActionDefinition();
+            var transitionUsage = new TransitionUsage();
+            transitionUsage.AssignOwnership(new FeatureTyping { TypedFeature = transitionUsage, Type = actionDefinition });
+
+            var payloadUsage = new ReferenceUsage { Direction = FeatureDirectionKind.In };
+            transitionUsage.AssignOwnership(new ParameterMembership(), new ReferenceUsage { Direction = FeatureDirectionKind.In });
+            transitionUsage.AssignOwnership(new ParameterMembership(), payloadUsage);
+            actionDefinition.AssignOwnership(new NamespaceImport { ImportedNamespace = transitionUsage, Visibility = VisibilityKind.Public });
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(payloadUsage.ComputeRedefinedNamingFeatureOperation(), Is.Null);
+                Assert.That(payloadUsage.name, Is.Null);
+            }
         }
     }
 }

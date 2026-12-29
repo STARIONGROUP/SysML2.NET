@@ -592,6 +592,12 @@ namespace SysML2.NET.Core.POCO.Core.Types
                 throw new ArgumentNullException(nameof(typeSubject));
             }
 
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack((typeSubject, excluded, isRecursive, includeAll),
+                    static state => state.typeSubject.ComputeRedefinedVisibleMembershipsOperation(state.excluded, state.isRecursive, state.includeAll));
+            }
+
             var safeExcluded = excluded ?? [];
 
             // Call NamespaceExtensions directly: Type.VisibleMemberships is wired back to this method,
@@ -641,11 +647,9 @@ namespace SysML2.NET.Core.POCO.Core.Types
                 throw new ArgumentNullException(nameof(typeSubject));
             }
 
-            var inheritable = new List<IMembership>();
+            var step = WalkInheritance(typeSubject, new InheritanceQuery(excludedNamespaces, excludedTypes, excludeImplied));
 
-            CollectInheritableMemberships(typeSubject, new InheritanceQuery(excludedNamespaces, excludedTypes, excludeImplied), inheritable);
-
-            return typeSubject.RemoveRedefinedFeatures(inheritable);
+            return typeSubject.RemoveRedefinedFeatures(step.InheritableMemberships);
         }
 
         /// <summary>
@@ -653,7 +657,7 @@ namespace SysML2.NET.Core.POCO.Core.Types
         /// specialization path being walked and the results that may be reused across branches of it.
         /// </summary>
         /// <remarks>
-        /// <c>excludedNamespaces</c> and <c>excludeImplied</c> are passed down the recursion unchanged, so
+        /// <c>excludedNamespaces</c> and <c>excludeImplied</c> are the same for every Type walked, so
         /// within one query the only thing that varies is the path — which is why
         /// <see cref="PathIndependentResults"/> can be keyed on the Type alone.
         /// <para>The model is a mutable object graph, so the memo must not outlive a traversal of it. By
@@ -696,7 +700,7 @@ namespace SysML2.NET.Core.POCO.Core.Types
 
             /// <summary>
             /// Gets the Types on the specialization path currently being walked, mutated in place as the
-            /// recursion descends and ascends.
+            /// walk descends and ascends.
             /// </summary>
             internal HashSet<IType> PathTypes { get; }
 
@@ -717,83 +721,65 @@ namespace SysML2.NET.Core.POCO.Core.Types
         }
 
         /// <summary>
-        /// Collects the inheritable Memberships of a Type into <paramref name="result"/>, and reports whether
-        /// the subtree it walked is independent of the path that reached it.
+        /// One Type on the specialization path being walked, with the Memberships inheritable through it so far.
         /// </summary>
-        /// <remarks>
-        /// <para>
-        /// This helper and <see cref="ResolveNonPrivateMemberships"/> carry the mutual recursion
-        /// <c>inheritedMemberships -&gt; inheritableMemberships -&gt; nonPrivateMemberships -&gt;
-        /// inheritedMemberships</c>. The public operations keep their <see cref="List{T}"/> signatures, but
-        /// the recursion runs through these helpers so the excluded Types can be ONE set pushed on descent
-        /// and popped on return, rather than a fresh List allocated per supertype per level and searched
-        /// with an O(n) <c>Contains</c>. Calling the helpers directly bypasses POCO dispatch, which is safe
-        /// ONLY because none of those three operations is redefined by any subclass — every POCO wires all
-        /// three to the methods in this file. Introducing a redefinition means routing that arm back through
-        /// the POCO instance member.
-        /// </para>
-        /// <para>
-        /// The returned flag is false as soon as the cycle guard rejects a supertype anywhere below this
-        /// Type. It gates memoisation: in an ACYCLIC hierarchy every Type on the path to a Type T is a
-        /// subtype of T, so no path node can also be one of T's supertypes and the guard never fires —
-        /// making T's result reusable. The guard firing means the graph is circular through this Type, the
-        /// answer genuinely differs per path (KerML §8.2.3.5.1), and nothing here may be reused.
-        /// </para>
-        /// </remarks>
-        /// <param name="typeSubject">
-        /// The subject <see cref="IType"/>
-        /// </param>
-        /// <param name="query">
-        /// The state of the top-level inheritance query
-        /// </param>
-        /// <param name="result">
-        /// The accumulator the Memberships are appended to
-        /// </param>
-        /// <returns>
-        /// True when no cycle guard fired in the walked subtree
-        /// </returns>
-        private static bool CollectInheritableMemberships(IType typeSubject, InheritanceQuery query, List<IMembership> result)
+        private sealed class InheritanceStep
         {
-            var addedSelf = query.PathTypes.Add(typeSubject);
-
-            // Failing to add means this Type is ALREADY on the path, i.e. a cycle closes on the subject
-            // itself — path-dependent by construction.
-            var isPathIndependent = addedSelf;
-
-            try
+            /// <summary>
+            /// Initializes a new instance of the <see cref="InheritanceStep"/> class and puts its Type on the path.
+            /// </summary>
+            /// <param name="type">
+            /// The <see cref="IType"/> walked
+            /// </param>
+            /// <param name="query">
+            /// The state of the top-level inheritance query
+            /// </param>
+            internal InheritanceStep(IType type, InheritanceQuery query)
             {
-                foreach (var supertype in typeSubject.Supertypes(query.ExcludeImplied).Where(supertype => supertype != null))
-                {
-                    if (query.PathTypes.Contains(supertype))
-                    {
-                        isPathIndependent = false;
-                        continue;
-                    }
-
-                    result.AddRange(ResolveNonPrivateMemberships(supertype, query, out var supertypeIsPathIndependent));
-
-                    isPathIndependent &= supertypeIsPathIndependent;
-                }
-            }
-            finally
-            {
-                if (addedSelf)
-                {
-                    query.PathTypes.Remove(typeSubject);
-                }
+                this.Type = type;
+                this.InitialReentryCount = DerivationGuard.ReentryCount;
+                this.IsAddedToPath = query.PathTypes.Add(type);
+                this.IsPathIndependent = this.IsAddedToPath;
+                this.PendingSupertypes = new Queue<IType>(type.Supertypes(query.ExcludeImplied).Where(supertype => supertype != null));
             }
 
-            return isPathIndependent;
+            /// <summary>
+            /// Gets the Type walked.
+            /// </summary>
+            internal IType Type { get; }
+
+            /// <summary>
+            /// Gets the <see cref="DerivationGuard.ReentryCount"/> when the step began.
+            /// </summary>
+            internal int InitialReentryCount { get; }
+
+            /// <summary>
+            /// Gets the supertypes still to be walked.
+            /// </summary>
+            internal Queue<IType> PendingSupertypes { get; }
+
+            /// <summary>
+            /// Gets the Memberships inheritable from the supertypes walked so far.
+            /// </summary>
+            internal List<IMembership> InheritableMemberships { get; } = [];
+
+            /// <summary>
+            /// Gets a value indicating whether this step put its Type on the path.
+            /// </summary>
+            internal bool IsAddedToPath { get; }
+
+            /// <summary>
+            /// Gets or sets a value indicating whether the result is the same for every path that reaches the Type.
+            /// </summary>
+            internal bool IsPathIndependent { get; set; }
         }
 
         /// <summary>
-        /// Returns the public, protected and inherited Memberships of a Type, reusing an earlier result when
-        /// that Type proved independent of the path reaching it.
+        /// Walks the supertypes of a Type depth first, collecting the Memberships it can inherit.
         /// </summary>
         /// <remarks>
-        /// See <see cref="CollectInheritableMemberships"/> for why the recursion runs through these helpers
-        /// and what makes a result reusable. The returned list may be the memoised instance, so callers must
-        /// read from it and never mutate it.
+        /// A supertype already on the path is skipped (KerML §8.2.3.5.1), which makes the results below it path-dependent and
+        /// therefore not reusable.
         /// </remarks>
         /// <param name="typeSubject">
         /// The subject <see cref="IType"/>
@@ -801,39 +787,84 @@ namespace SysML2.NET.Core.POCO.Core.Types
         /// <param name="query">
         /// The state of the top-level inheritance query
         /// </param>
-        /// <param name="isPathIndependent">
-        /// True when no cycle guard fired in the walked subtree
+        /// <returns>
+        /// The completed <see cref="InheritanceStep"/> of the subject
+        /// </returns>
+        private static InheritanceStep WalkInheritance(IType typeSubject, InheritanceQuery query)
+        {
+            var path = new Stack<InheritanceStep>();
+            path.Push(new InheritanceStep(typeSubject, query));
+
+            while (true)
+            {
+                var step = path.Peek();
+
+                if (step.PendingSupertypes.TryDequeue(out var supertype))
+                {
+                    if (query.PathTypes.Contains(supertype))
+                    {
+                        step.IsPathIndependent = false;
+                    }
+                    else if (query.PathIndependentResults.TryGetValue(supertype, out var reusable))
+                    {
+                        step.InheritableMemberships.AddRange(reusable);
+                    }
+                    else
+                    {
+                        path.Push(new InheritanceStep(supertype, query));
+                    }
+
+                    continue;
+                }
+
+                path.Pop();
+
+                if (step.IsAddedToPath)
+                {
+                    query.PathTypes.Remove(step.Type);
+                }
+
+                if (path.Count == 0)
+                {
+                    return step;
+                }
+
+                var subtypeStep = path.Peek();
+                subtypeStep.InheritableMemberships.AddRange(CollectNonPrivateMemberships(step, query));
+                subtypeStep.IsPathIndependent &= step.IsPathIndependent;
+            }
+        }
+
+        /// <summary>
+        /// Returns the public, protected and inherited Memberships of the Type of a completed step, recording them for reuse
+        /// when they are path-independent.
+        /// </summary>
+        /// <param name="step">
+        /// The completed <see cref="InheritanceStep"/>
+        /// </param>
+        /// <param name="query">
+        /// The state of the top-level inheritance query
         /// </param>
         /// <returns>
         /// The collected <see cref="IMembership"/>
         /// </returns>
-        private static List<IMembership> ResolveNonPrivateMemberships(IType typeSubject, InheritanceQuery query, out bool isPathIndependent)
+        private static List<IMembership> CollectNonPrivateMemberships(InheritanceStep step, InheritanceQuery query)
         {
-            if (query.PathIndependentResults.TryGetValue(typeSubject, out var reusable))
-            {
-                isPathIndependent = true;
-
-                return reusable;
-            }
-
-            // The OCL joins the three parts with `union`, which deduplicates — but only within THIS call.
-            // inheritableMemberships deliberately concatenates its supertypes' results without deduplicating
-            // across them, so the seen-set must not outlive this invocation.
             var seen = new HashSet<IMembership>();
             var result = new List<IMembership>();
 
-            AppendDistinct(result, seen, typeSubject.MembershipsOfVisibility(VisibilityKind.Public, query.ExcludedNamespaces));
-            AppendDistinct(result, seen, typeSubject.MembershipsOfVisibility(VisibilityKind.Protected, query.ExcludedNamespaces));
+            var resolution = new ImportResolution(step.Type, query.ExcludedNamespaces);
 
-            var inheritable = new List<IMembership>();
+            AppendDistinct(result, seen, step.Type.MembershipsOfVisibility(VisibilityKind.Public, resolution));
+            AppendDistinct(result, seen, step.Type.MembershipsOfVisibility(VisibilityKind.Protected, resolution));
+            AppendDistinct(result, seen, step.Type.RemoveRedefinedFeatures(step.InheritableMemberships));
 
-            isPathIndependent = CollectInheritableMemberships(typeSubject, query, inheritable);
+            // A result that includes a reentrant derivation is provisional, so it must not be reused.
+            step.IsPathIndependent &= step.InitialReentryCount == DerivationGuard.ReentryCount;
 
-            AppendDistinct(result, seen, typeSubject.RemoveRedefinedFeatures(inheritable));
-
-            if (isPathIndependent)
+            if (step.IsPathIndependent)
             {
-                query.PathIndependentResults[typeSubject] = result;
+                query.PathIndependentResults[step.Type] = result;
             }
 
             return result;
@@ -894,11 +925,7 @@ namespace SysML2.NET.Core.POCO.Core.Types
                 throw new ArgumentNullException(nameof(typeSubject));
             }
 
-            var result = new List<IMembership>();
-
-            CollectInheritableMemberships(typeSubject, new InheritanceQuery(excludedNamespaces, excludedTypes, excludeImplied), result);
-
-            return result;
+            return WalkInheritance(typeSubject, new InheritanceQuery(excludedNamespaces, excludedTypes, excludeImplied)).InheritableMemberships;
         }
 
         /// <summary>
@@ -944,7 +971,14 @@ namespace SysML2.NET.Core.POCO.Core.Types
                 throw new ArgumentNullException(nameof(typeSubject));
             }
 
-            return ResolveNonPrivateMemberships(typeSubject, new InheritanceQuery(excludedNamespaces, excludedTypes, excludeImplied), out _);
+            var query = new InheritanceQuery(excludedNamespaces, excludedTypes, excludeImplied);
+
+            return
+            [
+                ..query.PathIndependentResults.TryGetValue(typeSubject, out var reusable)
+                    ? reusable
+                    : CollectNonPrivateMemberships(WalkInheritance(typeSubject, query), query)
+            ];
         }
 
         /// <summary>
@@ -1159,44 +1193,66 @@ namespace SysML2.NET.Core.POCO.Core.Types
                 throw new ArgumentNullException(nameof(feature));
             }
 
-            var excludedWithSelf = new List<IType>(excluded ?? []) { typeSubject };
+            var featureOwningType = feature.owningType;
 
-            if (feature.owningType == typeSubject)
+            if (featureOwningType == typeSubject)
             {
                 return feature.Direction;
             }
 
-            FeatureDirectionKind? direction = null;
+            var pathTypes = new HashSet<IType>(excluded ?? []) { typeSubject };
+            var path = new Stack<(IType Type, Queue<IType> PendingSupertypes)>();
+            path.Push((typeSubject, new Queue<IType>(typeSubject.Supertypes(false))));
 
-            foreach (var supertype in typeSubject.Supertypes(false))
+            while (path.Count > 0)
             {
-                if (supertype == null || excludedWithSelf.Contains(supertype))
+                var (currentType, pendingSupertypes) = path.Peek();
+
+                if (!pendingSupertypes.TryDequeue(out var supertype))
+                {
+                    path.Pop();
+                    pathTypes.Remove(currentType);
+                    continue;
+                }
+
+                if (supertype == null || pathTypes.Contains(supertype))
                 {
                     continue;
                 }
 
-                var supertypeDirection = supertype.DirectionOfExcluding(feature, excludedWithSelf);
-
-                if (supertypeDirection != null)
+                if (featureOwningType != supertype)
                 {
-                    direction = supertypeDirection;
-                    break;
+                    pathTypes.Add(supertype);
+                    path.Push((supertype, new Queue<IType>(supertype.Supertypes(false))));
+                    continue;
+                }
+
+                if (feature.Direction is { } direction)
+                {
+                    return path.Count(step => step.Type.isConjugated) % 2 == 0 ? direction : ReverseDirection(direction);
                 }
             }
 
-            if (direction == null)
+            return null;
+        }
+
+        /// <summary>
+        /// Returns the direction of a Feature as seen through one Conjugation.
+        /// </summary>
+        /// <param name="direction">
+        /// The <see cref="FeatureDirectionKind"/> relative to the original Type
+        /// </param>
+        /// <returns>
+        /// The <see cref="FeatureDirectionKind"/> relative to the conjugated Type
+        /// </returns>
+        private static FeatureDirectionKind ReverseDirection(FeatureDirectionKind direction)
+        {
+            return direction switch
             {
-                return null;
-            }
-
-            return typeSubject.isConjugated
-                ? direction switch
-                {
-                    FeatureDirectionKind.In => FeatureDirectionKind.Out,
-                    FeatureDirectionKind.Out => FeatureDirectionKind.In,
-                    _ => direction
-                }
-                : direction;
+                FeatureDirectionKind.In => FeatureDirectionKind.Out,
+                FeatureDirectionKind.Out => FeatureDirectionKind.In,
+                _ => direction
+            };
         }
 
         /// <summary>

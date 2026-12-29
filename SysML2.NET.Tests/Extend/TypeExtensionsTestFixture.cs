@@ -1170,5 +1170,98 @@ namespace SysML2.NET.Tests.Extend
                 Assert.That(result[0], Is.SameAs(multiplicity));
             }
         }
+
+        [Test]
+        public void ComputeInheritedMembershipsOperation_WithLongSpecializationChain_ReturnsMembershipsOfLastSupertype()
+        {
+            var types = CreateSpecializationChain(20_000);
+            var membership = new FeatureMembership { Visibility = VisibilityKind.Public };
+            types[^1].AssignOwnership(membership, new Feature { DeclaredName = "inherited" });
+            types[^1].AssignOwnership(new FeatureMembership { Visibility = VisibilityKind.Private }, new Feature { DeclaredName = "hidden" });
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(types[0].ComputeInheritedMembershipsOperation([], [], false), Is.EqualTo([membership]));
+                Assert.That(types[0].ComputeInheritableMembershipsOperation([], [], false), Is.EqualTo([membership]));
+                Assert.That(types[0].ComputeNonPrivateMembershipsOperation([], [], false), Is.EqualTo([membership]));
+            }
+        }
+
+        [Test]
+        public void ComputeDirectionOfExcludingOperation_WithLongSupertypeChain_ReversesDirectionPerConjugation()
+        {
+            var types = CreateSpecializationChain(20_000);
+            var feature = new Feature { Direction = FeatureDirectionKind.In };
+            types[^1].AssignOwnership(new FeatureMembership(), feature);
+
+            var conjugatedType = new Type();
+            conjugatedType.AssignOwnership(new Conjugation { ConjugatedType = conjugatedType, OriginalType = types[0] });
+
+            var twiceConjugatedType = new Type();
+            twiceConjugatedType.AssignOwnership(new Conjugation { ConjugatedType = twiceConjugatedType, OriginalType = conjugatedType });
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(types[0].ComputeDirectionOfExcludingOperation(feature, []), Is.EqualTo(FeatureDirectionKind.In));
+                Assert.That(conjugatedType.ComputeDirectionOfExcludingOperation(feature, []), Is.EqualTo(FeatureDirectionKind.Out));
+                Assert.That(twiceConjugatedType.ComputeDirectionOfExcludingOperation(feature, []), Is.EqualTo(FeatureDirectionKind.In));
+                Assert.That(types[0].ComputeDirectionOfExcludingOperation(feature, [types[1]]), Is.Null);
+                Assert.That(types[0].ComputeDirectionOfExcludingOperation(new Feature(), []), Is.Null);
+            }
+        }
+
+        private static List<Type> CreateSpecializationChain(int length)
+        {
+            var types = Enumerable.Range(0, length).Select(_ => new Type()).ToList();
+
+            for (var typeIndex = 0; typeIndex < length - 1; typeIndex++)
+            {
+                types[typeIndex].AssignOwnership(new Specialization { Specific = types[typeIndex], General = types[typeIndex + 1] });
+            }
+
+            return types;
+        }
+
+        [Test]
+        public void ComputeRedefinedVisibleMembershipsOperation_WithAlternatingSpecializationsAndImports_ReturnsImportedMembership()
+        {
+            var importedType = new Type();
+            var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+            importedType.AssignOwnership(membership, new Type { DeclaredName = "imported" });
+
+            for (var level = 0; level < 1_500; level++)
+            {
+                var supertype = new Type();
+                supertype.AssignOwnership(new NamespaceImport { ImportedNamespace = importedType, Visibility = VisibilityKind.Public });
+                supertype.AssignOwnership(new NamespaceImport { ImportedNamespace = new Namespace(), Visibility = VisibilityKind.Protected });
+
+                importedType = new Type();
+                importedType.AssignOwnership(new Specialization { Specific = importedType, General = supertype });
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(importedType.ComputeRedefinedVisibleMembershipsOperation([], false, false), Is.EqualTo([membership]));
+                Assert.That(new Type().ComputeRedefinedVisibleMembershipsOperation([], false, false), Is.Empty);
+            }
+        }
+
+        [Test]
+        public void ComputeNonPrivateMembershipsOperation_WithinInheritanceScope_ReturnsListOwnedByCaller()
+        {
+            var supertype = new Type();
+            var membership = new OwningMembership { Visibility = VisibilityKind.Public };
+            supertype.AssignOwnership(membership, new Type());
+
+            var subtype = new Type();
+            subtype.AssignOwnership(new Specialization { Specific = subtype, General = supertype });
+
+            using var scope = InheritanceScope.Begin();
+
+            supertype.ComputeNonPrivateMembershipsOperation([], [], false).Clear();
+            supertype.ComputeNonPrivateMembershipsOperation([], [], false).Clear();
+
+            Assert.That(subtype.ComputeInheritedMembershipsOperation([], [], false), Is.EqualTo([membership]));
+        }
     }
 }

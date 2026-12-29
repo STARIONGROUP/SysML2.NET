@@ -235,35 +235,48 @@ namespace SysML2.NET.Core.POCO.Root.Elements
                 throw new ArgumentNullException(nameof(elementSubject));
             }
 
-            if (elementSubject.owningNamespace == null)
-            {
-                return null;
-            }
+            var segments = new List<string>();
+            var visited = new HashSet<IElement>();
 
-            if (elementSubject.name != null)
+            for (var current = elementSubject; visited.Add(current); current = current.owningNamespace)
             {
-                var membersWithTheName = elementSubject.owningNamespace.ownedMember.Where(x => x.name == elementSubject.name).ToList();
+                var owningNamespace = current.owningNamespace;
 
-                if (membersWithTheName.IndexOf(elementSubject) != 0)
+                if (owningNamespace == null || IsHiddenByHomonym(current, owningNamespace) || current.EscapedName() is not { } escapedName)
                 {
                     return null;
                 }
+
+                segments.Add(escapedName);
+
+                if (owningNamespace.owner == null)
+                {
+                    segments.Reverse();
+
+                    return string.Join("::", segments);
+                }
             }
 
-            if (elementSubject.owningNamespace.owner == null)
-            {
-                return elementSubject.EscapedName();
-            }
+            return null;
+        }
 
-            var parentQualifiedName = elementSubject.owningNamespace.qualifiedName;
-            var currentEscaped = elementSubject.EscapedName();
+        /// <summary>
+        /// Determines whether an earlier member of the owning Namespace has the same name as an Element.
+        /// </summary>
+        /// <param name="element">
+        /// The named <see cref="IElement"/>
+        /// </param>
+        /// <param name="owningNamespace">
+        /// The <see cref="INamespace"/> that owns it
+        /// </param>
+        /// <returns>
+        /// True when the Element is not the first owned member with its name
+        /// </returns>
+        private static bool IsHiddenByHomonym(IElement element, INamespace owningNamespace)
+        {
+            var name = element.name;
 
-            if (parentQualifiedName == null || currentEscaped == null)
-            {
-                return null;
-            }
-
-            return $"{parentQualifiedName}::{currentEscaped}";
+            return name != null && !ReferenceEquals(owningNamespace.ownedMember.FirstOrDefault(member => member.name == name), element);
         }
 
         /// <summary>

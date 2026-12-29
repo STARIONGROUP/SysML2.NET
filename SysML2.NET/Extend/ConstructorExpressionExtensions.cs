@@ -16,6 +16,7 @@ namespace SysML2.NET.Core.POCO.Kernel.Expressions
     using SysML2.NET.Decorators;
 
     using SysML2.NET.Core.POCO.Core.Features;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="ConstructorExpressionExtensions" /> class provides extensions methods for
@@ -48,6 +49,19 @@ namespace SysML2.NET.Core.POCO.Kernel.Expressions
             if (constructorExpressionSubject == null)
             {
                 throw new ArgumentNullException(nameof(constructorExpressionSubject));
+            }
+
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack((constructorExpressionSubject, visited),
+                    static state => state.constructorExpressionSubject.ComputeRedefinedModelLevelEvaluableOperation(state.visited));
+            }
+
+            using var activation = DerivationGuard.Enter(typeof(ConstructorExpressionExtensions), constructorExpressionSubject);
+
+            if (activation.IsReentrant)
+            {
+                return false;
             }
 
             return constructorExpressionSubject.argument.All(argument => argument.ModelLevelEvaluable(visited));

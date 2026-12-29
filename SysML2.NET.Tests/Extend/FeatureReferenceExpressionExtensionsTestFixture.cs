@@ -195,5 +195,31 @@ namespace SysML2.NET.Tests.Extend
                 Assert.That(recursionResult[0], Is.SameAs(literalValue));
             }
         }
+
+        [Test]
+        public void ComputeRedefinedEvaluateOperation_WithCircularFeatureValues_ReturnsEmpty()
+        {
+            var target = new Type();
+            var firstReferent = new Feature();
+            var secondReferent = new Feature();
+            AssignRedefiningFeature(target, firstReferent, secondReferent);
+            AssignRedefiningFeature(target, secondReferent, firstReferent);
+
+            var expression = new FeatureReferenceExpression();
+            expression.AssignOwnership(new Membership { MemberElement = firstReferent });
+
+            Assert.That(expression.ComputeRedefinedEvaluateOperation(target), Is.Empty);
+        }
+
+        private static void AssignRedefiningFeature(Type target, Feature redefinedFeature, Feature valueReferent)
+        {
+            var value = new FeatureReferenceExpression();
+            value.AssignOwnership(new Membership { MemberElement = valueReferent });
+
+            var redefiningFeature = new Feature();
+            redefiningFeature.AssignOwnership(new Redefinition { RedefiningFeature = redefiningFeature, RedefinedFeature = redefinedFeature });
+            redefiningFeature.AssignOwnership(new FeatureValue(), value);
+            target.AssignOwnership(new FeatureMembership(), redefiningFeature);
+        }
     }
 }

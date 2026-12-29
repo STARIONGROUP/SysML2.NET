@@ -9,6 +9,7 @@
 
 namespace SysML2.NET.Tests.Extend
 {
+    using System.Linq;
     using System;
     using System.Collections.Generic;
 
@@ -17,6 +18,7 @@ namespace SysML2.NET.Tests.Extend
     using SysML2.NET.Core.Core.Types;
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
+    using SysML2.NET.Core.POCO.Kernel.Expressions;
     using SysML2.NET.Core.POCO.Kernel.FeatureValues;
     using SysML2.NET.Core.POCO.Kernel.Functions;
     using SysML2.NET.Core.POCO.Root.Elements;
@@ -267,6 +269,70 @@ namespace SysML2.NET.Tests.Extend
             unresolvedFirstExpression.AssignOwnership(new ReturnParameterMembership(), resolvedFeature);
 
             Assert.That(unresolvedFirstExpression.ComputeResult(), Is.SameAs(resolvedFeature));
+        }
+
+        [Test]
+        public void ComputeExpressionOperations_WithDeeplyNestedOrCircularResultExpressions_ReturnResult()
+        {
+            var expressions = Enumerable.Range(0, 10_000).Select(_ => new Expression()).ToList();
+
+            for (var expressionIndex = expressions.Count - 2; expressionIndex >= 0; expressionIndex--)
+            {
+                expressions[expressionIndex].AssignOwnership(new ResultExpressionMembership(), expressions[expressionIndex + 1]);
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(expressions[0].ComputeModelLevelEvaluableOperation([]), Is.True);
+                Assert.That(expressions[0].ComputeEvaluateOperation(null), Is.Empty);
+            }
+
+            var literal = new LiteralBoolean();
+            expressions[^1].AssignOwnership(new ResultExpressionMembership(), literal);
+
+            Assert.That(expressions[0].ComputeEvaluateOperation(null), Is.EqualTo([literal]));
+
+            List<Expression> circularExpressions = [new(), new()];
+
+            for (var expressionIndex = 0; expressionIndex < circularExpressions.Count; expressionIndex++)
+            {
+                var membership = new ResultExpressionMembership();
+                SysML2.NET.Extensions.ElementExtensions.SynchronizeOwnedRelationships(circularExpressions[expressionIndex], [membership]);
+                SysML2.NET.Extensions.ElementExtensions.SynchronizeOwnedRelatedElements(membership, [circularExpressions[1 - expressionIndex]]);
+            }
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(circularExpressions[0].ComputeModelLevelEvaluableOperation([]), Is.False);
+                Assert.That(circularExpressions[0].ComputeEvaluateOperation(null), Is.Empty);
+            }
+        }
+
+        [Test]
+        public void ComputeExpressionOperations_WithOperandOfAnotherMetaclass_UseItsRedefinition()
+        {
+            var operand = new RedefiningExpression { IsEvaluable = true };
+            var expression = new Expression();
+            expression.AssignOwnership(new ResultExpressionMembership(), operand);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(expression.ComputeModelLevelEvaluableOperation([]), Is.True);
+                Assert.That(expression.ComputeEvaluateOperation(null), Is.EqualTo([operand]));
+            }
+
+            operand.IsEvaluable = false;
+
+            Assert.That(expression.ComputeModelLevelEvaluableOperation([]), Is.False);
+        }
+
+        private sealed class RedefiningExpression : Expression, IExpression
+        {
+            public bool IsEvaluable { get; set; }
+
+            bool IExpression.ModelLevelEvaluable(List<IFeature> visited) => this.IsEvaluable;
+
+            List<IElement> IExpression.Evaluate(IElement target) => [this];
         }
     }
 }

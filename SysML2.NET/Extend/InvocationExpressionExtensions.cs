@@ -17,6 +17,7 @@ namespace SysML2.NET.Core.POCO.Kernel.Expressions
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Decorators;
+    using SysML2.NET.Extensions;
 
     /// <summary>
     /// The <see cref="InvocationExpressionExtensions" /> class provides extensions methods for
@@ -50,6 +51,19 @@ namespace SysML2.NET.Core.POCO.Kernel.Expressions
             if (invocationExpressionSubject == null)
             {
                 throw new ArgumentNullException(nameof(invocationExpressionSubject));
+            }
+
+            if (!DerivationGuard.HasSufficientStack)
+            {
+                return DerivationGuard.ContinueOnNewStack((invocationExpressionSubject, visited),
+                    static state => state.invocationExpressionSubject.ComputeRedefinedModelLevelEvaluableOperation(state.visited));
+            }
+
+            using var activation = DerivationGuard.Enter(typeof(InvocationExpressionExtensions), invocationExpressionSubject);
+
+            if (activation.IsReentrant)
+            {
+                return false;
             }
 
             return invocationExpressionSubject.argument.All(argument => argument.ModelLevelEvaluable(visited))
