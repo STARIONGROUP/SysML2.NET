@@ -473,7 +473,65 @@ namespace SysML2.NET.Tests.Extend
             var originalSpecialization = new Specialization { Specific = originalType, General = originalSupertype };
             originalType.AssignOwnership(originalSpecialization);
 
-            Assert.That(conjugatedSubject.ComputeSpecializesOperation(originalSupertype), Is.True);
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(conjugatedSubject.ComputeSpecializesOperation(originalSupertype), Is.True);
+                Assert.That(conjugatedSubject.ComputeSpecializesOperation(originalType), Is.True);
+                Assert.That(conjugatedSubject.ComputeSpecializesOperation(unrelated), Is.False);
+                Assert.That(conjugatedSubject.ComputeSpecializesOperation(conjugatedSubject), Is.False);
+            }
+
+            // a conjugated type specializes itself only when its OriginalType does.
+            originalType.AssignOwnership(new Specialization { Specific = originalType, General = conjugatedSubject });
+
+            Assert.That(conjugatedSubject.ComputeSpecializesOperation(conjugatedSubject), Is.True);
+
+            var incompleteSubject = new Type();
+            incompleteSubject.AssignOwnership(new Conjugation { ConjugatedType = incompleteSubject });
+
+            Assert.That(incompleteSubject.ComputeSpecializesOperation(supertype), Is.False);
+        }
+
+        [Test]
+        public void ComputeSpecializesOperation_WithLongConjugationChain_ReturnsResultOfLastOriginalType()
+        {
+            const int conjugationCount = 100_000;
+
+            var firstType = new Type();
+            var lastType = firstType;
+
+            for (var conjugationIndex = 0; conjugationIndex < conjugationCount; conjugationIndex++)
+            {
+                var originalType = new Type();
+                lastType.AssignOwnership(new Conjugation { ConjugatedType = lastType, OriginalType = originalType });
+                lastType = originalType;
+            }
+
+            var supertype = new Type();
+            lastType.AssignOwnership(new Specialization { Specific = lastType, General = supertype });
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstType.ComputeSpecializesOperation(supertype), Is.True);
+                Assert.That(firstType.ComputeSpecializesOperation(lastType), Is.True);
+                Assert.That(firstType.ComputeSpecializesOperation(new Type()), Is.False);
+            }
+        }
+
+        [Test]
+        public void ComputeSpecializesOperation_WithConjugationCycle_ReturnsFalse()
+        {
+            var firstType = new Type();
+            var secondType = new Type();
+            firstType.AssignOwnership(new Conjugation { ConjugatedType = firstType, OriginalType = secondType });
+            secondType.AssignOwnership(new Conjugation { ConjugatedType = secondType, OriginalType = firstType });
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(firstType.ComputeSpecializesOperation(secondType), Is.False);
+                Assert.That(firstType.ComputeSpecializesOperation(firstType), Is.False);
+                Assert.That(firstType.ComputeSpecializesOperation(new Type()), Is.False);
+            }
         }
 
         [Test]

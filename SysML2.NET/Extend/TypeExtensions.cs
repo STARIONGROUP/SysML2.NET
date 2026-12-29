@@ -1323,14 +1323,20 @@ namespace SysML2.NET.Core.POCO.Core.Types
                 throw new ArgumentNullException(nameof(supertype));
             }
 
-            if (typeSubject.isConjugated)
-            {
-                var originalType = typeSubject.ownedConjugator?.OriginalType;
+            var currentType = typeSubject;
+            var visited = new HashSet<IType>();
 
-                return originalType != null && originalType.Specializes(supertype);
+            while (currentType.isConjugated)
+            {
+                if (!visited.Add(currentType) || currentType.ownedConjugator?.OriginalType is not { } originalType)
+                {
+                    return false;
+                }
+
+                currentType = originalType;
             }
 
-            return typeSubject.AllSupertypes().Contains(supertype);
+            return currentType.AllSupertypes().Contains(supertype);
         }
 
         /// <summary>
