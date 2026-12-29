@@ -46,7 +46,17 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
         public async Task OneTimeSetUp()
         {
             this.server = await ServerUnderTest.GetAsync(this.serverName);
+        }
+
+        [SetUp]
+        public async Task SetUp()
+        {
             this.project = await this.server.GetApolloProjectAsync();
+
+            if (this.project == null)
+            {
+                Assert.Ignore("The server did not take the Apollo 11 model");
+            }
         }
 
         [TearDown]

@@ -31,6 +31,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
             {
                 Assert.That(dtos.Select(dto => dto.GetType()), Is.EquivalentTo((Type[])[typeof(LibraryPackage), typeof(OwningMembership), typeof(Package)]));
                 Assert.That(dtos.Select(dto => dto.Id), Is.Unique);
+                Assert.That(new LibraryModel(Guid.Empty).Root.Id, Is.EqualTo(DeterministicGuid.Create(Guid.Empty, "library/UsedLibrary")).And.Not.EqualTo(model.Root.Id));
                 Assert.That(model.Root.DeclaredName, Is.EqualTo("UsedLibrary"));
                 Assert.That(membership.OwningRelatedElement, Is.EqualTo(model.Root.Id));
                 Assert.That(membership.OwnedRelatedElement, Is.EqualTo((Guid[])[model.Used.Id]));

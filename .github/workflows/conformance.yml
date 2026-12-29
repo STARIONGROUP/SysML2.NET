@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   conformance:
-    name: Conformance against Flexo and SysON
+    name: Conformance against Flexo, SysON and Fabric
     runs-on: ubuntu-latest
     timeout-minutes: 90
 

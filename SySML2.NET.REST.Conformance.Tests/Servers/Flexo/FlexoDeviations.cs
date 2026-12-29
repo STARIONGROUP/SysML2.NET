@@ -71,6 +71,19 @@ namespace SySML2.NET.REST.Conformance.Tests.Servers.Flexo
         };
 
         /// <summary>
+        /// Gets the deviation that the default branch of a new project names a head that is no commit
+        /// </summary>
+        public static ServerDeviation NewBranchHeadNotCommit { get; } = new()
+        {
+            Title = "the default branch of a new project names a head that is no commit of the project",
+            Operations = "GET /projects/{projectId}/branches/{branchId} and GET /projects/{projectId}/commits",
+            Expected = "no head, or a head that the commits of the project list",
+            Observed = "a head that the commits of the project do not list, and whose GET answers 404; the first commit names no previous commit",
+            Specification = "Systems Modeling API and Services, Clause 7.1.2, Branch, whose head is the commit to which the branch is currently pointing",
+            Explains = observation => observation is { Expectation: Expectation.ContentIsCorrect, Operation: "GET /projects/{projectId}/commits" } && observation.Detail.StartsWith("the head of the new branch", StringComparison.Ordinal)
+        };
+
+        /// <summary>
         /// Gets the deviation that a commit to a new branch can be refused
         /// </summary>
         public static ServerDeviation CommitRefusedAfterBranch { get; } = new()
@@ -362,6 +375,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Servers.Flexo
             ErrorWithoutErrorBody,
             InstanceOfRejected,
             MergeWithoutBodyFails,
+            NewBranchHeadNotCommit,
             OtherDataListedAsElements,
             PreviousCommitNotArray,
             ProjectUsageAsArray,

@@ -38,6 +38,11 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
         private string scope;
 
         /// <summary>
+        /// The namespace UUID that the ids are derived in
+        /// </summary>
+        private readonly Guid namespaceId;
+
+        /// <summary>
         /// The created elements with their conversion, in creation order
         /// </summary>
         private readonly List<(string Name, PocoElement Poco, Func<DtoElement> Convert)> entries = [];
@@ -48,9 +53,23 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
         /// <param name="scope">
         /// The prefix of the names that the ids of the first step are derived from, e.g. the step name
         /// </param>
-        public ModelBuilder(string scope)
+        public ModelBuilder(string scope) : this(scope, DeterministicGuid.ScenarioNamespace)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ModelBuilder"/> class that derives its ids in a namespace of its own
+        /// </summary>
+        /// <param name="scope">
+        /// The prefix of the names that the ids of the first step are derived from, e.g. the step name
+        /// </param>
+        /// <param name="namespaceId">
+        /// The namespace UUID that the ids are derived in, e.g. the identifier of the project the model is committed to
+        /// </param>
+        public ModelBuilder(string scope, Guid namespaceId)
         {
             this.scope = scope;
+            this.namespaceId = namespaceId;
         }
 
         /// <summary>
@@ -146,7 +165,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios.Models
 
             var poco = new TPoco
             {
-                Id = DeterministicGuid.Create(scopedName)
+                Id = DeterministicGuid.Create(this.namespaceId, scopedName)
             };
 
             poco.ElementId = poco.Id.ToString();

@@ -203,7 +203,7 @@ namespace SySML2.NET.REST.Conformance.Tests.Scenarios
 
             this.checks.Content(commit.Id, Is.EqualTo(this.server.SeedCommitId), "the identifier of the commit");
             this.checks.Content(commit.OwningProject, Is.EqualTo(this.server.ProjectId), "the owning project of the commit");
-            this.checks.Content(commit.PreviousCommit, Is.Null.Or.Empty, "the previous commits of the first commit");
+            this.checks.Content(commit.PreviousCommit ?? [], Is.EqualTo(this.server.SeedPreviousCommitIds), "the previous commits of the seed commit");
         }
 
         [Test]
