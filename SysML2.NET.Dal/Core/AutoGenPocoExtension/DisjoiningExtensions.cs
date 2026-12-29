@@ -15,7 +15,6 @@
 namespace SysML2.NET.Dal
 {
     using System;
-    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Linq;
 
@@ -69,7 +68,7 @@ namespace SysML2.NET.Dal
 
         /// <summary>
         /// Updates the Reference properties, containment included, of the <see cref="Core.POCO.Core.Types.Disjoining"/> using the data (identifiers)
-        /// encapsulated in the DTO and the provided cache to find the referenced object, preserving the order of the DTO.
+        /// encapsulated in the DTO and the provided lookup to find the referenced object, preserving the order of the DTO.
         /// </summary>
         /// <param name="poco">
         /// The <see cref="Core.POCO.Core.Types.Disjoining"/> that is to be updated
@@ -77,14 +76,16 @@ namespace SysML2.NET.Dal
         /// <param name="dto">
         /// The DTO that is used to update the <see cref="Core.DTO.Core.Types.Disjoining"/> with
         /// </param>
-        /// <param name="cache">
-        /// The <see cref="ConcurrentDictionary{Guid, Lazy}"/> that contains the
-        /// <see cref="Core.POCO.Root.Elements.IElement"/>s that are know and cached.
+        /// <param name="lookup">
+        /// The <see cref="IElementLookup"/> that resolves identifiers and collects those it cannot resolve
         /// </param>
         /// <exception cref="ArgumentNullException">
-        /// Thrown when the <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="cache"/> is null
+        /// Thrown when the <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="lookup"/> is null
         /// </exception>
-        public static void UpdateReferenceProperties(this Core.POCO.Core.Types.Disjoining poco, Core.DTO.Core.Types.Disjoining dto, ConcurrentDictionary<Guid, Lazy<Core.POCO.Root.Elements.IElement>> cache)
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when an identifier resolves to a POCO of the wrong kind
+        /// </exception>
+        public static void UpdateReferenceProperties(this Core.POCO.Core.Types.Disjoining poco, Core.DTO.Core.Types.Disjoining dto, IElementLookup lookup)
         {
             if (poco == null)
             {
@@ -96,31 +97,17 @@ namespace SysML2.NET.Dal
                 throw new ArgumentNullException(nameof(dto), $"the {nameof(dto)} may not be null");
             }
 
-            if (cache == null)
+            if (lookup == null)
             {
-                throw new ArgumentNullException(nameof(cache), $"the {nameof(cache)} may not be null");
+                throw new ArgumentNullException(nameof(lookup), $"the {nameof(lookup)} may not be null");
             }
 
-            if (cache.TryGetValue(dto.DisjoiningType, out var disjoiningTypePoco))
-            {
-                poco.DisjoiningType = (Core.POCO.Core.Types.IType)disjoiningTypePoco.Value;
-            }
-            else
-            {
-                poco.DisjoiningType = null;
-            }
+            poco.DisjoiningType = lookup.Resolve<Core.POCO.Core.Types.IType>(poco, "disjoiningType", dto.DisjoiningType);
 
-            if (cache.TryGetValue(dto.TypeDisjoined, out var typeDisjoinedPoco))
-            {
-                poco.TypeDisjoined = (Core.POCO.Core.Types.IType)typeDisjoinedPoco.Value;
-            }
-            else
-            {
-                poco.TypeDisjoined = null;
-            }
+            poco.TypeDisjoined = lookup.Resolve<Core.POCO.Core.Types.IType>(poco, "typeDisjoined", dto.TypeDisjoined);
 
 
-            poco.UpdateContainment(dto, cache);
+            poco.UpdateContainment(dto, lookup);
         }
 
         /// <summary>

@@ -15,7 +15,6 @@
 namespace SysML2.NET.Dal
 {
     using System;
-    using System.Collections.Concurrent;
     using System.Collections.Generic;
 
     using Microsoft.Extensions.Logging;
@@ -559,7 +558,7 @@ namespace SysML2.NET.Dal
 
         /// <summary>
         /// Updates the Reference properties, containment included, of the <see cref="Core.POCO.Root.Elements.IElement"/> using the data (identifiers) encapsulated in the DTO
-        /// and the provided cache to find the referenced object.
+        /// and the provided lookup to find the referenced object.
         /// </summary>
         /// <param name="poco">
         /// The <see cref="Core.POCO.Root.Elements.IElement"/> that is to be updated
@@ -567,12 +566,19 @@ namespace SysML2.NET.Dal
         /// <param name="dto">
         /// The DTO that is used to update the <see cref="Core.DTO.Root.Elements.IElement"/> with
         /// </param>
-        /// <param name="cache">
-        /// The <see cref="ConcurrentDictionary{String, Lazy}"/> that contains the
-        /// ModelThings that are know and cached.
+        /// <param name="lookup">
+        /// The <see cref="IElementLookup"/> that resolves identifiers and collects those it cannot resolve
         /// </param>
-        /// <exception cref="ArgumentNullException"></exception>
-        public static void UpdateReferenceProperties(this Core.POCO.Root.Elements.IElement poco, Core.DTO.Root.Elements.IElement dto, ConcurrentDictionary<Guid, Lazy<Core.POCO.Root.Elements.IElement>> cache)
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when the <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="lookup"/> is null
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when an identifier resolves to a POCO of the wrong kind
+        /// </exception>
+        /// <exception cref="NotSupportedException">
+        /// Thrown when the concrete type of the <paramref name="poco"/> is not a generated metaclass
+        /// </exception>
+        public static void UpdateReferenceProperties(this Core.POCO.Root.Elements.IElement poco, Core.DTO.Root.Elements.IElement dto, IElementLookup lookup)
         {
             if (poco == null)
             {
@@ -584,513 +590,513 @@ namespace SysML2.NET.Dal
                 throw new ArgumentNullException(nameof(dto), $"the {nameof(dto)} may not be null");
             }
 
-            if (cache == null)
+            if (lookup == null)
             {
-                throw new ArgumentNullException(nameof(cache), $"the {nameof(cache)} may not be null");
+                throw new ArgumentNullException(nameof(lookup), $"the {nameof(lookup)} may not be null");
             }
 
             switch (poco)
             {
                 case Core.POCO.Systems.Actions.AcceptActionUsage acceptActionUsagePoco:
-                    acceptActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.AcceptActionUsage)dto, cache);
+                    acceptActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.AcceptActionUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.ActionDefinition actionDefinitionPoco:
-                    actionDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.ActionDefinition)dto, cache);
+                    actionDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.ActionDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.ActionUsage actionUsagePoco:
-                    actionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.ActionUsage)dto, cache);
+                    actionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.ActionUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.ActorMembership actorMembershipPoco:
-                    actorMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.ActorMembership)dto, cache);
+                    actorMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.ActorMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.Allocations.AllocationDefinition allocationDefinitionPoco:
-                    allocationDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Allocations.AllocationDefinition)dto, cache);
+                    allocationDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Allocations.AllocationDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Allocations.AllocationUsage allocationUsagePoco:
-                    allocationUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Allocations.AllocationUsage)dto, cache);
+                    allocationUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Allocations.AllocationUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.AnalysisCases.AnalysisCaseDefinition analysisCaseDefinitionPoco:
-                    analysisCaseDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.AnalysisCases.AnalysisCaseDefinition)dto, cache);
+                    analysisCaseDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.AnalysisCases.AnalysisCaseDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.AnalysisCases.AnalysisCaseUsage analysisCaseUsagePoco:
-                    analysisCaseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.AnalysisCases.AnalysisCaseUsage)dto, cache);
+                    analysisCaseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.AnalysisCases.AnalysisCaseUsage)dto, lookup);
                     break;
                 case Core.POCO.Root.Annotations.AnnotatingElement annotatingElementPoco:
-                    annotatingElementPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.AnnotatingElement)dto, cache);
+                    annotatingElementPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.AnnotatingElement)dto, lookup);
                     break;
                 case Core.POCO.Root.Annotations.Annotation annotationPoco:
-                    annotationPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.Annotation)dto, cache);
+                    annotationPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.Annotation)dto, lookup);
                     break;
                 case Core.POCO.Systems.Constraints.AssertConstraintUsage assertConstraintUsagePoco:
-                    assertConstraintUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Constraints.AssertConstraintUsage)dto, cache);
+                    assertConstraintUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Constraints.AssertConstraintUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.AssignmentActionUsage assignmentActionUsagePoco:
-                    assignmentActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.AssignmentActionUsage)dto, cache);
+                    assignmentActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.AssignmentActionUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Associations.Association associationPoco:
-                    associationPoco.UpdateReferenceProperties((Core.DTO.Kernel.Associations.Association)dto, cache);
+                    associationPoco.UpdateReferenceProperties((Core.DTO.Kernel.Associations.Association)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Associations.AssociationStructure associationStructurePoco:
-                    associationStructurePoco.UpdateReferenceProperties((Core.DTO.Kernel.Associations.AssociationStructure)dto, cache);
+                    associationStructurePoco.UpdateReferenceProperties((Core.DTO.Kernel.Associations.AssociationStructure)dto, lookup);
                     break;
                 case Core.POCO.Systems.Attributes.AttributeDefinition attributeDefinitionPoco:
-                    attributeDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Attributes.AttributeDefinition)dto, cache);
+                    attributeDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Attributes.AttributeDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Attributes.AttributeUsage attributeUsagePoco:
-                    attributeUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Attributes.AttributeUsage)dto, cache);
+                    attributeUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Attributes.AttributeUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Behaviors.Behavior behaviorPoco:
-                    behaviorPoco.UpdateReferenceProperties((Core.DTO.Kernel.Behaviors.Behavior)dto, cache);
+                    behaviorPoco.UpdateReferenceProperties((Core.DTO.Kernel.Behaviors.Behavior)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Connectors.BindingConnector bindingConnectorPoco:
-                    bindingConnectorPoco.UpdateReferenceProperties((Core.DTO.Kernel.Connectors.BindingConnector)dto, cache);
+                    bindingConnectorPoco.UpdateReferenceProperties((Core.DTO.Kernel.Connectors.BindingConnector)dto, lookup);
                     break;
                 case Core.POCO.Systems.Connections.BindingConnectorAsUsage bindingConnectorAsUsagePoco:
-                    bindingConnectorAsUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Connections.BindingConnectorAsUsage)dto, cache);
+                    bindingConnectorAsUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Connections.BindingConnectorAsUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Functions.BooleanExpression booleanExpressionPoco:
-                    booleanExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.BooleanExpression)dto, cache);
+                    booleanExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.BooleanExpression)dto, lookup);
                     break;
                 case Core.POCO.Systems.Calculations.CalculationDefinition calculationDefinitionPoco:
-                    calculationDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Calculations.CalculationDefinition)dto, cache);
+                    calculationDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Calculations.CalculationDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Calculations.CalculationUsage calculationUsagePoco:
-                    calculationUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Calculations.CalculationUsage)dto, cache);
+                    calculationUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Calculations.CalculationUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Cases.CaseDefinition caseDefinitionPoco:
-                    caseDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Cases.CaseDefinition)dto, cache);
+                    caseDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Cases.CaseDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Cases.CaseUsage caseUsagePoco:
-                    caseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Cases.CaseUsage)dto, cache);
+                    caseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Cases.CaseUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Classes.Class classPoco:
-                    classPoco.UpdateReferenceProperties((Core.DTO.Kernel.Classes.Class)dto, cache);
+                    classPoco.UpdateReferenceProperties((Core.DTO.Kernel.Classes.Class)dto, lookup);
                     break;
                 case Core.POCO.Core.Classifiers.Classifier classifierPoco:
-                    classifierPoco.UpdateReferenceProperties((Core.DTO.Core.Classifiers.Classifier)dto, cache);
+                    classifierPoco.UpdateReferenceProperties((Core.DTO.Core.Classifiers.Classifier)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.CollectExpression collectExpressionPoco:
-                    collectExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.CollectExpression)dto, cache);
+                    collectExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.CollectExpression)dto, lookup);
                     break;
                 case Core.POCO.Root.Annotations.Comment commentPoco:
-                    commentPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.Comment)dto, cache);
+                    commentPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.Comment)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.ConcernDefinition concernDefinitionPoco:
-                    concernDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.ConcernDefinition)dto, cache);
+                    concernDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.ConcernDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.ConcernUsage concernUsagePoco:
-                    concernUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.ConcernUsage)dto, cache);
+                    concernUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.ConcernUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Ports.ConjugatedPortDefinition conjugatedPortDefinitionPoco:
-                    conjugatedPortDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.ConjugatedPortDefinition)dto, cache);
+                    conjugatedPortDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.ConjugatedPortDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Ports.ConjugatedPortTyping conjugatedPortTypingPoco:
-                    conjugatedPortTypingPoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.ConjugatedPortTyping)dto, cache);
+                    conjugatedPortTypingPoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.ConjugatedPortTyping)dto, lookup);
                     break;
                 case Core.POCO.Core.Types.Conjugation conjugationPoco:
-                    conjugationPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Conjugation)dto, cache);
+                    conjugationPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Conjugation)dto, lookup);
                     break;
                 case Core.POCO.Systems.Connections.ConnectionDefinition connectionDefinitionPoco:
-                    connectionDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Connections.ConnectionDefinition)dto, cache);
+                    connectionDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Connections.ConnectionDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Connections.ConnectionUsage connectionUsagePoco:
-                    connectionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Connections.ConnectionUsage)dto, cache);
+                    connectionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Connections.ConnectionUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Connectors.Connector connectorPoco:
-                    connectorPoco.UpdateReferenceProperties((Core.DTO.Kernel.Connectors.Connector)dto, cache);
+                    connectorPoco.UpdateReferenceProperties((Core.DTO.Kernel.Connectors.Connector)dto, lookup);
                     break;
                 case Core.POCO.Systems.Constraints.ConstraintDefinition constraintDefinitionPoco:
-                    constraintDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Constraints.ConstraintDefinition)dto, cache);
+                    constraintDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Constraints.ConstraintDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Constraints.ConstraintUsage constraintUsagePoco:
-                    constraintUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Constraints.ConstraintUsage)dto, cache);
+                    constraintUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Constraints.ConstraintUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.ConstructorExpression constructorExpressionPoco:
-                    constructorExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.ConstructorExpression)dto, cache);
+                    constructorExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.ConstructorExpression)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.CrossSubsetting crossSubsettingPoco:
-                    crossSubsettingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.CrossSubsetting)dto, cache);
+                    crossSubsettingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.CrossSubsetting)dto, lookup);
                     break;
                 case Core.POCO.Kernel.DataTypes.DataType dataTypePoco:
-                    dataTypePoco.UpdateReferenceProperties((Core.DTO.Kernel.DataTypes.DataType)dto, cache);
+                    dataTypePoco.UpdateReferenceProperties((Core.DTO.Kernel.DataTypes.DataType)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.DecisionNode decisionNodePoco:
-                    decisionNodePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.DecisionNode)dto, cache);
+                    decisionNodePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.DecisionNode)dto, lookup);
                     break;
                 case Core.POCO.Systems.DefinitionAndUsage.Definition definitionPoco:
-                    definitionPoco.UpdateReferenceProperties((Core.DTO.Systems.DefinitionAndUsage.Definition)dto, cache);
+                    definitionPoco.UpdateReferenceProperties((Core.DTO.Systems.DefinitionAndUsage.Definition)dto, lookup);
                     break;
                 case Core.POCO.Root.Dependencies.Dependency dependencyPoco:
-                    dependencyPoco.UpdateReferenceProperties((Core.DTO.Root.Dependencies.Dependency)dto, cache);
+                    dependencyPoco.UpdateReferenceProperties((Core.DTO.Root.Dependencies.Dependency)dto, lookup);
                     break;
                 case Core.POCO.Core.Types.Differencing differencingPoco:
-                    differencingPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Differencing)dto, cache);
+                    differencingPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Differencing)dto, lookup);
                     break;
                 case Core.POCO.Core.Types.Disjoining disjoiningPoco:
-                    disjoiningPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Disjoining)dto, cache);
+                    disjoiningPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Disjoining)dto, lookup);
                     break;
                 case Core.POCO.Root.Annotations.Documentation documentationPoco:
-                    documentationPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.Documentation)dto, cache);
+                    documentationPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.Documentation)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Packages.ElementFilterMembership elementFilterMembershipPoco:
-                    elementFilterMembershipPoco.UpdateReferenceProperties((Core.DTO.Kernel.Packages.ElementFilterMembership)dto, cache);
+                    elementFilterMembershipPoco.UpdateReferenceProperties((Core.DTO.Kernel.Packages.ElementFilterMembership)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.EndFeatureMembership endFeatureMembershipPoco:
-                    endFeatureMembershipPoco.UpdateReferenceProperties((Core.DTO.Core.Features.EndFeatureMembership)dto, cache);
+                    endFeatureMembershipPoco.UpdateReferenceProperties((Core.DTO.Core.Features.EndFeatureMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.Enumerations.EnumerationDefinition enumerationDefinitionPoco:
-                    enumerationDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Enumerations.EnumerationDefinition)dto, cache);
+                    enumerationDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Enumerations.EnumerationDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Enumerations.EnumerationUsage enumerationUsagePoco:
-                    enumerationUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Enumerations.EnumerationUsage)dto, cache);
+                    enumerationUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Enumerations.EnumerationUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Occurrences.EventOccurrenceUsage eventOccurrenceUsagePoco:
-                    eventOccurrenceUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Occurrences.EventOccurrenceUsage)dto, cache);
+                    eventOccurrenceUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Occurrences.EventOccurrenceUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.States.ExhibitStateUsage exhibitStateUsagePoco:
-                    exhibitStateUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.States.ExhibitStateUsage)dto, cache);
+                    exhibitStateUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.States.ExhibitStateUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Functions.Expression expressionPoco:
-                    expressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.Expression)dto, cache);
+                    expressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.Expression)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.Feature featurePoco:
-                    featurePoco.UpdateReferenceProperties((Core.DTO.Core.Features.Feature)dto, cache);
+                    featurePoco.UpdateReferenceProperties((Core.DTO.Core.Features.Feature)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.FeatureChainExpression featureChainExpressionPoco:
-                    featureChainExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.FeatureChainExpression)dto, cache);
+                    featureChainExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.FeatureChainExpression)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.FeatureChaining featureChainingPoco:
-                    featureChainingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.FeatureChaining)dto, cache);
+                    featureChainingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.FeatureChaining)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.FeatureInverting featureInvertingPoco:
-                    featureInvertingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.FeatureInverting)dto, cache);
+                    featureInvertingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.FeatureInverting)dto, lookup);
                     break;
                 case Core.POCO.Core.Types.FeatureMembership featureMembershipPoco:
-                    featureMembershipPoco.UpdateReferenceProperties((Core.DTO.Core.Types.FeatureMembership)dto, cache);
+                    featureMembershipPoco.UpdateReferenceProperties((Core.DTO.Core.Types.FeatureMembership)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.FeatureReferenceExpression featureReferenceExpressionPoco:
-                    featureReferenceExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.FeatureReferenceExpression)dto, cache);
+                    featureReferenceExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.FeatureReferenceExpression)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.FeatureTyping featureTypingPoco:
-                    featureTypingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.FeatureTyping)dto, cache);
+                    featureTypingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.FeatureTyping)dto, lookup);
                     break;
                 case Core.POCO.Kernel.FeatureValues.FeatureValue featureValuePoco:
-                    featureValuePoco.UpdateReferenceProperties((Core.DTO.Kernel.FeatureValues.FeatureValue)dto, cache);
+                    featureValuePoco.UpdateReferenceProperties((Core.DTO.Kernel.FeatureValues.FeatureValue)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Interactions.Flow flowPoco:
-                    flowPoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.Flow)dto, cache);
+                    flowPoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.Flow)dto, lookup);
                     break;
                 case Core.POCO.Systems.Flows.FlowDefinition flowDefinitionPoco:
-                    flowDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Flows.FlowDefinition)dto, cache);
+                    flowDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Flows.FlowDefinition)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Interactions.FlowEnd flowEndPoco:
-                    flowEndPoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.FlowEnd)dto, cache);
+                    flowEndPoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.FlowEnd)dto, lookup);
                     break;
                 case Core.POCO.Systems.Flows.FlowUsage flowUsagePoco:
-                    flowUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Flows.FlowUsage)dto, cache);
+                    flowUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Flows.FlowUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.ForkNode forkNodePoco:
-                    forkNodePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.ForkNode)dto, cache);
+                    forkNodePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.ForkNode)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.ForLoopActionUsage forLoopActionUsagePoco:
-                    forLoopActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.ForLoopActionUsage)dto, cache);
+                    forLoopActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.ForLoopActionUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.FramedConcernMembership framedConcernMembershipPoco:
-                    framedConcernMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.FramedConcernMembership)dto, cache);
+                    framedConcernMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.FramedConcernMembership)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Functions.Function functionPoco:
-                    functionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.Function)dto, cache);
+                    functionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.Function)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.IfActionUsage ifActionUsagePoco:
-                    ifActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.IfActionUsage)dto, cache);
+                    ifActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.IfActionUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.UseCases.IncludeUseCaseUsage includeUseCaseUsagePoco:
-                    includeUseCaseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.UseCases.IncludeUseCaseUsage)dto, cache);
+                    includeUseCaseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.UseCases.IncludeUseCaseUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.IndexExpression indexExpressionPoco:
-                    indexExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.IndexExpression)dto, cache);
+                    indexExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.IndexExpression)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Interactions.Interaction interactionPoco:
-                    interactionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.Interaction)dto, cache);
+                    interactionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.Interaction)dto, lookup);
                     break;
                 case Core.POCO.Systems.Interfaces.InterfaceDefinition interfaceDefinitionPoco:
-                    interfaceDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Interfaces.InterfaceDefinition)dto, cache);
+                    interfaceDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Interfaces.InterfaceDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Interfaces.InterfaceUsage interfaceUsagePoco:
-                    interfaceUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Interfaces.InterfaceUsage)dto, cache);
+                    interfaceUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Interfaces.InterfaceUsage)dto, lookup);
                     break;
                 case Core.POCO.Core.Types.Intersecting intersectingPoco:
-                    intersectingPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Intersecting)dto, cache);
+                    intersectingPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Intersecting)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Functions.Invariant invariantPoco:
-                    invariantPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.Invariant)dto, cache);
+                    invariantPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.Invariant)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.InvocationExpression invocationExpressionPoco:
-                    invocationExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.InvocationExpression)dto, cache);
+                    invocationExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.InvocationExpression)dto, lookup);
                     break;
                 case Core.POCO.Systems.Items.ItemDefinition itemDefinitionPoco:
-                    itemDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Items.ItemDefinition)dto, cache);
+                    itemDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Items.ItemDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Items.ItemUsage itemUsagePoco:
-                    itemUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Items.ItemUsage)dto, cache);
+                    itemUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Items.ItemUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.JoinNode joinNodePoco:
-                    joinNodePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.JoinNode)dto, cache);
+                    joinNodePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.JoinNode)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Packages.LibraryPackage libraryPackagePoco:
-                    libraryPackagePoco.UpdateReferenceProperties((Core.DTO.Kernel.Packages.LibraryPackage)dto, cache);
+                    libraryPackagePoco.UpdateReferenceProperties((Core.DTO.Kernel.Packages.LibraryPackage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.LiteralBoolean literalBooleanPoco:
-                    literalBooleanPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralBoolean)dto, cache);
+                    literalBooleanPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralBoolean)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.LiteralExpression literalExpressionPoco:
-                    literalExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralExpression)dto, cache);
+                    literalExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralExpression)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.LiteralInfinity literalInfinityPoco:
-                    literalInfinityPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralInfinity)dto, cache);
+                    literalInfinityPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralInfinity)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.LiteralInteger literalIntegerPoco:
-                    literalIntegerPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralInteger)dto, cache);
+                    literalIntegerPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralInteger)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.LiteralRational literalRationalPoco:
-                    literalRationalPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralRational)dto, cache);
+                    literalRationalPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralRational)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.LiteralString literalStringPoco:
-                    literalStringPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralString)dto, cache);
+                    literalStringPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.LiteralString)dto, lookup);
                     break;
                 case Core.POCO.Root.Namespaces.Membership membershipPoco:
-                    membershipPoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.Membership)dto, cache);
+                    membershipPoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.Membership)dto, lookup);
                     break;
                 case Core.POCO.Systems.Views.MembershipExpose membershipExposePoco:
-                    membershipExposePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.MembershipExpose)dto, cache);
+                    membershipExposePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.MembershipExpose)dto, lookup);
                     break;
                 case Core.POCO.Root.Namespaces.MembershipImport membershipImportPoco:
-                    membershipImportPoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.MembershipImport)dto, cache);
+                    membershipImportPoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.MembershipImport)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.MergeNode mergeNodePoco:
-                    mergeNodePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.MergeNode)dto, cache);
+                    mergeNodePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.MergeNode)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Metadata.Metaclass metaclassPoco:
-                    metaclassPoco.UpdateReferenceProperties((Core.DTO.Kernel.Metadata.Metaclass)dto, cache);
+                    metaclassPoco.UpdateReferenceProperties((Core.DTO.Kernel.Metadata.Metaclass)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.MetadataAccessExpression metadataAccessExpressionPoco:
-                    metadataAccessExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.MetadataAccessExpression)dto, cache);
+                    metadataAccessExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.MetadataAccessExpression)dto, lookup);
                     break;
                 case Core.POCO.Systems.Metadata.MetadataDefinition metadataDefinitionPoco:
-                    metadataDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Metadata.MetadataDefinition)dto, cache);
+                    metadataDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Metadata.MetadataDefinition)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Metadata.MetadataFeature metadataFeaturePoco:
-                    metadataFeaturePoco.UpdateReferenceProperties((Core.DTO.Kernel.Metadata.MetadataFeature)dto, cache);
+                    metadataFeaturePoco.UpdateReferenceProperties((Core.DTO.Kernel.Metadata.MetadataFeature)dto, lookup);
                     break;
                 case Core.POCO.Systems.Metadata.MetadataUsage metadataUsagePoco:
-                    metadataUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Metadata.MetadataUsage)dto, cache);
+                    metadataUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Metadata.MetadataUsage)dto, lookup);
                     break;
                 case Core.POCO.Core.Types.Multiplicity multiplicityPoco:
-                    multiplicityPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Multiplicity)dto, cache);
+                    multiplicityPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Multiplicity)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Multiplicities.MultiplicityRange multiplicityRangePoco:
-                    multiplicityRangePoco.UpdateReferenceProperties((Core.DTO.Kernel.Multiplicities.MultiplicityRange)dto, cache);
+                    multiplicityRangePoco.UpdateReferenceProperties((Core.DTO.Kernel.Multiplicities.MultiplicityRange)dto, lookup);
                     break;
                 case Core.POCO.Root.Namespaces.Namespace namespacePoco:
-                    namespacePoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.Namespace)dto, cache);
+                    namespacePoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.Namespace)dto, lookup);
                     break;
                 case Core.POCO.Systems.Views.NamespaceExpose namespaceExposePoco:
-                    namespaceExposePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.NamespaceExpose)dto, cache);
+                    namespaceExposePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.NamespaceExpose)dto, lookup);
                     break;
                 case Core.POCO.Root.Namespaces.NamespaceImport namespaceImportPoco:
-                    namespaceImportPoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.NamespaceImport)dto, cache);
+                    namespaceImportPoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.NamespaceImport)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.NullExpression nullExpressionPoco:
-                    nullExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.NullExpression)dto, cache);
+                    nullExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.NullExpression)dto, lookup);
                     break;
                 case Core.POCO.Systems.Cases.ObjectiveMembership objectiveMembershipPoco:
-                    objectiveMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Cases.ObjectiveMembership)dto, cache);
+                    objectiveMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Cases.ObjectiveMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.Occurrences.OccurrenceDefinition occurrenceDefinitionPoco:
-                    occurrenceDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Occurrences.OccurrenceDefinition)dto, cache);
+                    occurrenceDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Occurrences.OccurrenceDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Occurrences.OccurrenceUsage occurrenceUsagePoco:
-                    occurrenceUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Occurrences.OccurrenceUsage)dto, cache);
+                    occurrenceUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Occurrences.OccurrenceUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.OperatorExpression operatorExpressionPoco:
-                    operatorExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.OperatorExpression)dto, cache);
+                    operatorExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.OperatorExpression)dto, lookup);
                     break;
                 case Core.POCO.Root.Namespaces.OwningMembership owningMembershipPoco:
-                    owningMembershipPoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.OwningMembership)dto, cache);
+                    owningMembershipPoco.UpdateReferenceProperties((Core.DTO.Root.Namespaces.OwningMembership)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Packages.Package packagePoco:
-                    packagePoco.UpdateReferenceProperties((Core.DTO.Kernel.Packages.Package)dto, cache);
+                    packagePoco.UpdateReferenceProperties((Core.DTO.Kernel.Packages.Package)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Behaviors.ParameterMembership parameterMembershipPoco:
-                    parameterMembershipPoco.UpdateReferenceProperties((Core.DTO.Kernel.Behaviors.ParameterMembership)dto, cache);
+                    parameterMembershipPoco.UpdateReferenceProperties((Core.DTO.Kernel.Behaviors.ParameterMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.Parts.PartDefinition partDefinitionPoco:
-                    partDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Parts.PartDefinition)dto, cache);
+                    partDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Parts.PartDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Parts.PartUsage partUsagePoco:
-                    partUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Parts.PartUsage)dto, cache);
+                    partUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Parts.PartUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Interactions.PayloadFeature payloadFeaturePoco:
-                    payloadFeaturePoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.PayloadFeature)dto, cache);
+                    payloadFeaturePoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.PayloadFeature)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.PerformActionUsage performActionUsagePoco:
-                    performActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.PerformActionUsage)dto, cache);
+                    performActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.PerformActionUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Ports.PortConjugation portConjugationPoco:
-                    portConjugationPoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.PortConjugation)dto, cache);
+                    portConjugationPoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.PortConjugation)dto, lookup);
                     break;
                 case Core.POCO.Systems.Ports.PortDefinition portDefinitionPoco:
-                    portDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.PortDefinition)dto, cache);
+                    portDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.PortDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Ports.PortUsage portUsagePoco:
-                    portUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.PortUsage)dto, cache);
+                    portUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Ports.PortUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Functions.Predicate predicatePoco:
-                    predicatePoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.Predicate)dto, cache);
+                    predicatePoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.Predicate)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.Redefinition redefinitionPoco:
-                    redefinitionPoco.UpdateReferenceProperties((Core.DTO.Core.Features.Redefinition)dto, cache);
+                    redefinitionPoco.UpdateReferenceProperties((Core.DTO.Core.Features.Redefinition)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.ReferenceSubsetting referenceSubsettingPoco:
-                    referenceSubsettingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.ReferenceSubsetting)dto, cache);
+                    referenceSubsettingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.ReferenceSubsetting)dto, lookup);
                     break;
                 case Core.POCO.Systems.DefinitionAndUsage.ReferenceUsage referenceUsagePoco:
-                    referenceUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.DefinitionAndUsage.ReferenceUsage)dto, cache);
+                    referenceUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.DefinitionAndUsage.ReferenceUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Views.RenderingDefinition renderingDefinitionPoco:
-                    renderingDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Views.RenderingDefinition)dto, cache);
+                    renderingDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Views.RenderingDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Views.RenderingUsage renderingUsagePoco:
-                    renderingUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.RenderingUsage)dto, cache);
+                    renderingUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.RenderingUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.RequirementConstraintMembership requirementConstraintMembershipPoco:
-                    requirementConstraintMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.RequirementConstraintMembership)dto, cache);
+                    requirementConstraintMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.RequirementConstraintMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.RequirementDefinition requirementDefinitionPoco:
-                    requirementDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.RequirementDefinition)dto, cache);
+                    requirementDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.RequirementDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.RequirementUsage requirementUsagePoco:
-                    requirementUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.RequirementUsage)dto, cache);
+                    requirementUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.RequirementUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.VerificationCases.RequirementVerificationMembership requirementVerificationMembershipPoco:
-                    requirementVerificationMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.VerificationCases.RequirementVerificationMembership)dto, cache);
+                    requirementVerificationMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.VerificationCases.RequirementVerificationMembership)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Functions.ResultExpressionMembership resultExpressionMembershipPoco:
-                    resultExpressionMembershipPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.ResultExpressionMembership)dto, cache);
+                    resultExpressionMembershipPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.ResultExpressionMembership)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Functions.ReturnParameterMembership returnParameterMembershipPoco:
-                    returnParameterMembershipPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.ReturnParameterMembership)dto, cache);
+                    returnParameterMembershipPoco.UpdateReferenceProperties((Core.DTO.Kernel.Functions.ReturnParameterMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.SatisfyRequirementUsage satisfyRequirementUsagePoco:
-                    satisfyRequirementUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.SatisfyRequirementUsage)dto, cache);
+                    satisfyRequirementUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.SatisfyRequirementUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Expressions.SelectExpression selectExpressionPoco:
-                    selectExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.SelectExpression)dto, cache);
+                    selectExpressionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Expressions.SelectExpression)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.SendActionUsage sendActionUsagePoco:
-                    sendActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.SendActionUsage)dto, cache);
+                    sendActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.SendActionUsage)dto, lookup);
                     break;
                 case Core.POCO.Core.Types.Specialization specializationPoco:
-                    specializationPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Specialization)dto, cache);
+                    specializationPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Specialization)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.StakeholderMembership stakeholderMembershipPoco:
-                    stakeholderMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.StakeholderMembership)dto, cache);
+                    stakeholderMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.StakeholderMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.States.StateDefinition stateDefinitionPoco:
-                    stateDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.States.StateDefinition)dto, cache);
+                    stateDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.States.StateDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.States.StateSubactionMembership stateSubactionMembershipPoco:
-                    stateSubactionMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.States.StateSubactionMembership)dto, cache);
+                    stateSubactionMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.States.StateSubactionMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.States.StateUsage stateUsagePoco:
-                    stateUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.States.StateUsage)dto, cache);
+                    stateUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.States.StateUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Behaviors.Step stepPoco:
-                    stepPoco.UpdateReferenceProperties((Core.DTO.Kernel.Behaviors.Step)dto, cache);
+                    stepPoco.UpdateReferenceProperties((Core.DTO.Kernel.Behaviors.Step)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Structures.Structure structurePoco:
-                    structurePoco.UpdateReferenceProperties((Core.DTO.Kernel.Structures.Structure)dto, cache);
+                    structurePoco.UpdateReferenceProperties((Core.DTO.Kernel.Structures.Structure)dto, lookup);
                     break;
                 case Core.POCO.Core.Classifiers.Subclassification subclassificationPoco:
-                    subclassificationPoco.UpdateReferenceProperties((Core.DTO.Core.Classifiers.Subclassification)dto, cache);
+                    subclassificationPoco.UpdateReferenceProperties((Core.DTO.Core.Classifiers.Subclassification)dto, lookup);
                     break;
                 case Core.POCO.Systems.Requirements.SubjectMembership subjectMembershipPoco:
-                    subjectMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.SubjectMembership)dto, cache);
+                    subjectMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Requirements.SubjectMembership)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.Subsetting subsettingPoco:
-                    subsettingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.Subsetting)dto, cache);
+                    subsettingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.Subsetting)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Connectors.Succession successionPoco:
-                    successionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Connectors.Succession)dto, cache);
+                    successionPoco.UpdateReferenceProperties((Core.DTO.Kernel.Connectors.Succession)dto, lookup);
                     break;
                 case Core.POCO.Systems.Connections.SuccessionAsUsage successionAsUsagePoco:
-                    successionAsUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Connections.SuccessionAsUsage)dto, cache);
+                    successionAsUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Connections.SuccessionAsUsage)dto, lookup);
                     break;
                 case Core.POCO.Kernel.Interactions.SuccessionFlow successionFlowPoco:
-                    successionFlowPoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.SuccessionFlow)dto, cache);
+                    successionFlowPoco.UpdateReferenceProperties((Core.DTO.Kernel.Interactions.SuccessionFlow)dto, lookup);
                     break;
                 case Core.POCO.Systems.Flows.SuccessionFlowUsage successionFlowUsagePoco:
-                    successionFlowUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Flows.SuccessionFlowUsage)dto, cache);
+                    successionFlowUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Flows.SuccessionFlowUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.TerminateActionUsage terminateActionUsagePoco:
-                    terminateActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.TerminateActionUsage)dto, cache);
+                    terminateActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.TerminateActionUsage)dto, lookup);
                     break;
                 case Core.POCO.Root.Annotations.TextualRepresentation textualRepresentationPoco:
-                    textualRepresentationPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.TextualRepresentation)dto, cache);
+                    textualRepresentationPoco.UpdateReferenceProperties((Core.DTO.Root.Annotations.TextualRepresentation)dto, lookup);
                     break;
                 case Core.POCO.Systems.States.TransitionFeatureMembership transitionFeatureMembershipPoco:
-                    transitionFeatureMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.States.TransitionFeatureMembership)dto, cache);
+                    transitionFeatureMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.States.TransitionFeatureMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.States.TransitionUsage transitionUsagePoco:
-                    transitionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.States.TransitionUsage)dto, cache);
+                    transitionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.States.TransitionUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.TriggerInvocationExpression triggerInvocationExpressionPoco:
-                    triggerInvocationExpressionPoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.TriggerInvocationExpression)dto, cache);
+                    triggerInvocationExpressionPoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.TriggerInvocationExpression)dto, lookup);
                     break;
                 case Core.POCO.Core.Types.Type typePoco:
-                    typePoco.UpdateReferenceProperties((Core.DTO.Core.Types.Type)dto, cache);
+                    typePoco.UpdateReferenceProperties((Core.DTO.Core.Types.Type)dto, lookup);
                     break;
                 case Core.POCO.Core.Features.TypeFeaturing typeFeaturingPoco:
-                    typeFeaturingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.TypeFeaturing)dto, cache);
+                    typeFeaturingPoco.UpdateReferenceProperties((Core.DTO.Core.Features.TypeFeaturing)dto, lookup);
                     break;
                 case Core.POCO.Core.Types.Unioning unioningPoco:
-                    unioningPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Unioning)dto, cache);
+                    unioningPoco.UpdateReferenceProperties((Core.DTO.Core.Types.Unioning)dto, lookup);
                     break;
                 case Core.POCO.Systems.DefinitionAndUsage.Usage usagePoco:
-                    usagePoco.UpdateReferenceProperties((Core.DTO.Systems.DefinitionAndUsage.Usage)dto, cache);
+                    usagePoco.UpdateReferenceProperties((Core.DTO.Systems.DefinitionAndUsage.Usage)dto, lookup);
                     break;
                 case Core.POCO.Systems.UseCases.UseCaseDefinition useCaseDefinitionPoco:
-                    useCaseDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.UseCases.UseCaseDefinition)dto, cache);
+                    useCaseDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.UseCases.UseCaseDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.UseCases.UseCaseUsage useCaseUsagePoco:
-                    useCaseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.UseCases.UseCaseUsage)dto, cache);
+                    useCaseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.UseCases.UseCaseUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.DefinitionAndUsage.VariantMembership variantMembershipPoco:
-                    variantMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.DefinitionAndUsage.VariantMembership)dto, cache);
+                    variantMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.DefinitionAndUsage.VariantMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.VerificationCases.VerificationCaseDefinition verificationCaseDefinitionPoco:
-                    verificationCaseDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.VerificationCases.VerificationCaseDefinition)dto, cache);
+                    verificationCaseDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.VerificationCases.VerificationCaseDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.VerificationCases.VerificationCaseUsage verificationCaseUsagePoco:
-                    verificationCaseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.VerificationCases.VerificationCaseUsage)dto, cache);
+                    verificationCaseUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.VerificationCases.VerificationCaseUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Views.ViewDefinition viewDefinitionPoco:
-                    viewDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewDefinition)dto, cache);
+                    viewDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Views.ViewpointDefinition viewpointDefinitionPoco:
-                    viewpointDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewpointDefinition)dto, cache);
+                    viewpointDefinitionPoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewpointDefinition)dto, lookup);
                     break;
                 case Core.POCO.Systems.Views.ViewpointUsage viewpointUsagePoco:
-                    viewpointUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewpointUsage)dto, cache);
+                    viewpointUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewpointUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Views.ViewRenderingMembership viewRenderingMembershipPoco:
-                    viewRenderingMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewRenderingMembership)dto, cache);
+                    viewRenderingMembershipPoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewRenderingMembership)dto, lookup);
                     break;
                 case Core.POCO.Systems.Views.ViewUsage viewUsagePoco:
-                    viewUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewUsage)dto, cache);
+                    viewUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Views.ViewUsage)dto, lookup);
                     break;
                 case Core.POCO.Systems.Actions.WhileLoopActionUsage whileLoopActionUsagePoco:
-                    whileLoopActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.WhileLoopActionUsage)dto, cache);
+                    whileLoopActionUsagePoco.UpdateReferenceProperties((Core.DTO.Systems.Actions.WhileLoopActionUsage)dto, lookup);
                     break;
                 default:
                     throw new NotSupportedException($"{poco.GetType().Name} not yet supported");

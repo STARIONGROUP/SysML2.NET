@@ -10,9 +10,6 @@
 namespace SysML2.NET.Dal
 {
     using System;
-    using System.Collections.Concurrent;
-    using System.Collections.Generic;
-    using System.Linq;
 
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Extensions;
@@ -29,20 +26,25 @@ namespace SysML2.NET.Dal
         {
             /// <summary>
             /// Updates the owned relationships, owned related elements and owner of the <paramref name="poco"/> from the <paramref name="dto"/>,
-            /// resolving identifiers through the <paramref name="cache"/>; elements no longer owned are detached, never deleted.
+            /// resolving identifiers through the <paramref name="lookup"/>; elements no longer owned are detached, never deleted.
             /// </summary>
             /// <param name="dto">The DTO the <paramref name="poco"/> is updated from</param>
-            /// <param name="cache">The cache that resolves identifiers to POCOs; identifiers it does not contain are ignored</param>
+            /// <param name="lookup">The lookup that resolves identifiers to POCOs; identifiers it does not hold are reported to it and skipped</param>
             /// <remarks>
             /// An owner named by the DTO takes the <paramref name="poco"/> over from its current owner. A DTO without an owner only
-            /// detaches the <paramref name="poco"/> from an owner that has left the <paramref name="cache"/>: an owner still cached
+            /// detaches the <paramref name="poco"/> from an owner the <paramref name="lookup"/> no longer holds: an owner still held
             /// keeps the <paramref name="poco"/> until its own DTO drops it, so the result does not depend on the order the DTOs are applied in.
             /// The DTO is mirrored without the containment checks of <see cref="ElementOwnershipExtensions"/>, so a model the source holds is never refused.
             /// </remarks>
-            /// <exception cref="ArgumentNullException">Thrown when <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="cache"/> is null</exception>
+            /// <exception cref="ArgumentNullException">Thrown when <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="lookup"/> is null</exception>
             /// <exception cref="InvalidOperationException">Thrown when an identifier of the <paramref name="dto"/> resolves to a POCO of the wrong kind</exception>
-            public void UpdateContainment(Core.DTO.Root.Elements.IElement dto, ConcurrentDictionary<Guid, Lazy<IElement>> cache)
+            public void UpdateContainment(Core.DTO.Root.Elements.IElement dto, IElementLookup lookup)
             {
+#if NET6_0_OR_GREATER
+                ArgumentNullException.ThrowIfNull(poco);
+                ArgumentNullException.ThrowIfNull(dto);
+                ArgumentNullException.ThrowIfNull(lookup);
+#else
                 if (poco == null)
                 {
                     throw new ArgumentNullException(nameof(poco));
@@ -53,53 +55,22 @@ namespace SysML2.NET.Dal
                     throw new ArgumentNullException(nameof(dto));
                 }
 
-                if (cache == null)
+                if (lookup == null)
                 {
-                    throw new ArgumentNullException(nameof(cache));
+                    throw new ArgumentNullException(nameof(lookup));
                 }
+#endif
 
-                ContainmentExtensions.SynchronizeOwnedRelationships(poco, Resolve<IRelationship>(dto.OwnedRelationship, cache));
+                ContainmentExtensions.SynchronizeOwnedRelationships(poco, lookup.ResolveAll<IRelationship>(poco, "ownedRelationship", dto.OwnedRelationship));
 
                 if (poco is IRelationship relationship && dto is Core.DTO.Root.Elements.IRelationship relationshipDto)
                 {
-                    ContainmentExtensions.SynchronizeOwnedRelatedElements(relationship, Resolve<IElement>(relationshipDto.OwnedRelatedElement, cache));
-                    UpdateOwningRelatedElement(relationship, relationshipDto.OwningRelatedElement, cache);
+                    ContainmentExtensions.SynchronizeOwnedRelatedElements(relationship, lookup.ResolveAll<IElement>(relationship, "ownedRelatedElement", relationshipDto.OwnedRelatedElement));
+                    UpdateOwningRelatedElement(relationship, relationshipDto.OwningRelatedElement, lookup);
                 }
 
-                UpdateOwningRelationship(poco, dto.OwningRelationship, cache);
+                UpdateOwningRelationship(poco, dto.OwningRelationship, lookup);
             }
-        }
-
-        /// <summary>
-        /// Returns the cached POCO identified by <paramref name="identifier"/>, typed as <typeparamref name="T"/>.
-        /// </summary>
-        /// <typeparam name="T">The expected POCO type</typeparam>
-        /// <param name="identifier">The identifier to resolve</param>
-        /// <param name="cache">The cache that resolves identifiers to POCOs</param>
-        /// <returns>The POCO, or <c>null</c> when the <paramref name="cache"/> does not contain it</returns>
-        /// <exception cref="InvalidOperationException">Thrown when the cached POCO is not a <typeparamref name="T"/></exception>
-        private static T Resolve<T>(Guid identifier, ConcurrentDictionary<Guid, Lazy<IElement>> cache) where T : class, IElement
-        {
-            if (!cache.TryGetValue(identifier, out var lazyPoco))
-            {
-                return null;
-            }
-
-            return lazyPoco.Value as T
-                   ?? throw new InvalidOperationException($"The element with identifier {identifier} is a {lazyPoco.Value.GetType().Name}, expected a {typeof(T).Name}");
-        }
-
-        /// <summary>
-        /// Returns the cached POCOs of type <typeparamref name="T"/> identified by <paramref name="identifiers"/>, in order.
-        /// </summary>
-        /// <typeparam name="T">The expected POCO type</typeparam>
-        /// <param name="identifiers">The identifiers to resolve</param>
-        /// <param name="cache">The cache that resolves identifiers to POCOs</param>
-        /// <returns>The resolved POCOs; identifiers missing from the <paramref name="cache"/> are skipped</returns>
-        /// <exception cref="InvalidOperationException">Thrown when a cached POCO is not a <typeparamref name="T"/></exception>
-        private static List<T> Resolve<T>(IEnumerable<Guid> identifiers, ConcurrentDictionary<Guid, Lazy<IElement>> cache) where T : class, IElement
-        {
-            return identifiers.Select(identifier => Resolve<T>(identifier, cache)).Where(resolved => resolved != null).ToList();
         }
 
         /// <summary>
@@ -107,14 +78,14 @@ namespace SysML2.NET.Dal
         /// </summary>
         /// <param name="relationship">The relationship POCO</param>
         /// <param name="owningRelatedElementId">The identifier of the owner held by the DTO, if any</param>
-        /// <param name="cache">The cache that resolves identifiers to POCOs</param>
-        private static void UpdateOwningRelatedElement(IRelationship relationship, Guid? owningRelatedElementId, ConcurrentDictionary<Guid, Lazy<IElement>> cache)
+        /// <param name="lookup">The lookup that resolves identifiers to POCOs</param>
+        private static void UpdateOwningRelatedElement(IRelationship relationship, Guid? owningRelatedElementId, IElementLookup lookup)
         {
             var currentOwner = relationship.OwningRelatedElement;
 
             if (owningRelatedElementId.HasValue)
             {
-                var owner = Resolve<IElement>(owningRelatedElementId.Value, cache);
+                var owner = lookup.Resolve<IElement>(relationship, "owningRelatedElement", owningRelatedElementId.Value);
 
                 if (owner != null && owner != currentOwner)
                 {
@@ -124,7 +95,7 @@ namespace SysML2.NET.Dal
                 return;
             }
 
-            if (currentOwner != null && !cache.ContainsKey(currentOwner.Id))
+            if (currentOwner != null && !lookup.TryGetElement(currentOwner.Id, out _))
             {
                 currentOwner.RemoveOwnedRelationship(relationship);
             }
@@ -135,14 +106,14 @@ namespace SysML2.NET.Dal
         /// </summary>
         /// <param name="element">The POCO</param>
         /// <param name="owningRelationshipId">The identifier of the owning relationship held by the DTO, if any</param>
-        /// <param name="cache">The cache that resolves identifiers to POCOs</param>
-        private static void UpdateOwningRelationship(IElement element, Guid? owningRelationshipId, ConcurrentDictionary<Guid, Lazy<IElement>> cache)
+        /// <param name="lookup">The lookup that resolves identifiers to POCOs</param>
+        private static void UpdateOwningRelationship(IElement element, Guid? owningRelationshipId, IElementLookup lookup)
         {
             var currentOwner = element.OwningRelationship;
 
             if (owningRelationshipId.HasValue)
             {
-                var owner = Resolve<IRelationship>(owningRelationshipId.Value, cache);
+                var owner = lookup.Resolve<IRelationship>(element, "owningRelationship", owningRelationshipId.Value);
 
                 if (owner != null && owner != currentOwner)
                 {
@@ -152,7 +123,7 @@ namespace SysML2.NET.Dal
                 return;
             }
 
-            if (currentOwner != null && !cache.ContainsKey(currentOwner.Id))
+            if (currentOwner != null && !lookup.TryGetElement(currentOwner.Id, out _))
             {
                 currentOwner.RemoveOwnedRelatedElement(element);
             }

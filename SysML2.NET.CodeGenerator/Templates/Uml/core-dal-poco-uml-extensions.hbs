@@ -15,7 +15,6 @@
 namespace SysML2.NET.Dal
 {
     using System;
-    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Linq;
 
@@ -75,7 +74,7 @@ namespace SysML2.NET.Dal
 
         /// <summary>
         /// Updates the Reference properties, containment included, of the <see cref="Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace this }}.{{ this.Name }}"/> using the data (identifiers)
-        /// encapsulated in the DTO and the provided cache to find the referenced object, preserving the order of the DTO.
+        /// encapsulated in the DTO and the provided lookup to find the referenced object, preserving the order of the DTO.
         /// </summary>
         /// <param name="poco">
         /// The <see cref="Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace this }}.{{ this.Name }}"/> that is to be updated
@@ -83,14 +82,16 @@ namespace SysML2.NET.Dal
         /// <param name="dto">
         /// The DTO that is used to update the <see cref="Core.DTO.{{ #NamedElement.WriteFullyQualifiedNameSpace this }}.{{ this.Name }}"/> with
         /// </param>
-        /// <param name="cache">
-        /// The <see cref="ConcurrentDictionary{Guid, Lazy}"/> that contains the
-        /// <see cref="Core.POCO.Root.Elements.IElement"/>s that are know and cached.
+        /// <param name="lookup">
+        /// The <see cref="IElementLookup"/> that resolves identifiers and collects those it cannot resolve
         /// </param>
         /// <exception cref="ArgumentNullException">
-        /// Thrown when the <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="cache"/> is null
+        /// Thrown when the <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="lookup"/> is null
         /// </exception>
-        public static void UpdateReferenceProperties(this Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace this }}.{{ this.Name }} poco, Core.DTO.{{ #NamedElement.WriteFullyQualifiedNameSpace this }}.{{ this.Name }} dto, ConcurrentDictionary<Guid, Lazy<Core.POCO.Root.Elements.IElement>> cache)
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when an identifier resolves to a POCO of the wrong kind
+        /// </exception>
+        public static void UpdateReferenceProperties(this Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace this }}.{{ this.Name }} poco, Core.DTO.{{ #NamedElement.WriteFullyQualifiedNameSpace this }}.{{ this.Name }} dto, IElementLookup lookup)
         {
             if (poco == null)
             {
@@ -102,9 +103,9 @@ namespace SysML2.NET.Dal
                 throw new ArgumentNullException(nameof(dto), $"the {nameof(dto)} may not be null");
             }
 
-            if (cache == null)
+            if (lookup == null)
             {
-                throw new ArgumentNullException(nameof(cache), $"the {nameof(cache)} may not be null");
+                throw new ArgumentNullException(nameof(lookup), $"the {nameof(lookup)} may not be null");
             }
 
             {{#with this as | class |}}
@@ -118,38 +119,17 @@ namespace SysML2.NET.Dal
                     {{#if (Property.QueryIsEnumerable property) }}
                         poco.{{ String.PascalCase property.Name}}.Clear();
                         {{#if (Property.IsOfTypeBaseElement property)}}
-                        poco.{{ String.PascalCase property.Name}}.AddRange(dto.{{ String.PascalCase property.Name}}.Where(cache.ContainsKey).Select(identifier => cache[identifier].Value));
+                        poco.{{ String.PascalCase property.Name}}.AddRange(lookup.ResolveAll<Core.POCO.Root.Elements.IElement>(poco, "{{ property.Name }}", dto.{{ String.PascalCase property.Name}}));
                         {{else}}
-                        poco.{{ String.PascalCase property.Name}}.AddRange(dto.{{ String.PascalCase property.Name}}.Where(cache.ContainsKey).Select(identifier => (Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace property.Type }}.I{{ property.Type.Name }})cache[identifier].Value));
+                        poco.{{ String.PascalCase property.Name}}.AddRange(lookup.ResolveAll<Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace property.Type }}.I{{ property.Type.Name }}>(poco, "{{ property.Name }}", dto.{{ String.PascalCase property.Name}}));
                         {{/if}}
 
-                    {{else if (Property.QueryIsNullable property) }}
-                        if (dto.{{ String.PascalCase property.Name}}.HasValue && cache.TryGetValue(dto.{{ String.PascalCase property.Name}}.Value, out var {{ property.Name}}Poco))
-                        {
-                            {{#if (Property.IsOfTypeBaseElement property)}}
-                                poco.{{ String.PascalCase property.Name}} = {{ property.Name}}Poco.Value;
-                            {{else}}
-                                poco.{{ String.PascalCase property.Name}} = (Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace property.Type }}.I{{ property.Type.Name }}){{ property.Name}}Poco.Value;
-                            {{/if}}
-                        }
-                        else
-                        {
-                            poco.{{ String.PascalCase property.Name}} = null;
-                        }
-
                     {{else}}
-                        if (cache.TryGetValue(dto.{{ String.PascalCase property.Name}}, out var {{ property.Name}}Poco))
-                        {
-                            {{#if (Property.IsOfTypeBaseElement property)}}
-                                poco.{{ String.PascalCase property.Name}} = {{ property.Name}}Poco.Value;
-                            {{else}}
-                                poco.{{ String.PascalCase property.Name}} = (Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace property.Type }}.I{{ property.Type.Name }}){{ property.Name}}Poco.Value;
-                            {{/if}}
-                        }
-                        else
-                        {
-                            poco.{{ String.PascalCase property.Name}} = null;
-                        }
+                        {{#if (Property.IsOfTypeBaseElement property)}}
+                        poco.{{ String.PascalCase property.Name}} = lookup.Resolve<Core.POCO.Root.Elements.IElement>(poco, "{{ property.Name }}", dto.{{ String.PascalCase property.Name}});
+                        {{else}}
+                        poco.{{ String.PascalCase property.Name}} = lookup.Resolve<Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace property.Type }}.I{{ property.Type.Name }}>(poco, "{{ property.Name }}", dto.{{ String.PascalCase property.Name}});
+                        {{/if}}
 
                     {{/if}}
                 {{/if}}
@@ -161,7 +141,7 @@ namespace SysML2.NET.Dal
             {{/each}}
             {{/with}}
 
-            poco.UpdateContainment(dto, cache);
+            poco.UpdateContainment(dto, lookup);
         }
 
         /// <summary>

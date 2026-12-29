@@ -15,7 +15,6 @@
 namespace SysML2.NET.Dal
 {
     using System;
-    using System.Collections.Concurrent;
     using System.Collections.Generic;
 
     using Microsoft.Extensions.Logging;
@@ -63,7 +62,7 @@ namespace SysML2.NET.Dal
 
         /// <summary>
         /// Updates the Reference properties, containment included, of the <see cref="Core.POCO.Root.Elements.IElement"/> using the data (identifiers) encapsulated in the DTO
-        /// and the provided cache to find the referenced object.
+        /// and the provided lookup to find the referenced object.
         /// </summary>
         /// <param name="poco">
         /// The <see cref="Core.POCO.Root.Elements.IElement"/> that is to be updated
@@ -71,12 +70,19 @@ namespace SysML2.NET.Dal
         /// <param name="dto">
         /// The DTO that is used to update the <see cref="Core.DTO.Root.Elements.IElement"/> with
         /// </param>
-        /// <param name="cache">
-        /// The <see cref="ConcurrentDictionary{String, Lazy}"/> that contains the
-        /// ModelThings that are know and cached.
+        /// <param name="lookup">
+        /// The <see cref="IElementLookup"/> that resolves identifiers and collects those it cannot resolve
         /// </param>
-        /// <exception cref="ArgumentNullException"></exception>
-        public static void UpdateReferenceProperties(this Core.POCO.Root.Elements.IElement poco, Core.DTO.Root.Elements.IElement dto, ConcurrentDictionary<Guid, Lazy<Core.POCO.Root.Elements.IElement>> cache)
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when the <paramref name="poco"/>, <paramref name="dto"/> or <paramref name="lookup"/> is null
+        /// </exception>
+        /// <exception cref="InvalidOperationException">
+        /// Thrown when an identifier resolves to a POCO of the wrong kind
+        /// </exception>
+        /// <exception cref="NotSupportedException">
+        /// Thrown when the concrete type of the <paramref name="poco"/> is not a generated metaclass
+        /// </exception>
+        public static void UpdateReferenceProperties(this Core.POCO.Root.Elements.IElement poco, Core.DTO.Root.Elements.IElement dto, IElementLookup lookup)
         {
             if (poco == null)
             {
@@ -88,16 +94,16 @@ namespace SysML2.NET.Dal
                 throw new ArgumentNullException(nameof(dto), $"the {nameof(dto)} may not be null");
             }
 
-            if (cache == null)
+            if (lookup == null)
             {
-                throw new ArgumentNullException(nameof(cache), $"the {nameof(cache)} may not be null");
+                throw new ArgumentNullException(nameof(lookup), $"the {nameof(lookup)} may not be null");
             }
 
             switch (poco)
             {
                 {{#each this as | class |}}
                 case Core.POCO.{{ #NamedElement.WriteFullyQualifiedNameSpace class }}.{{ class.Name }} {{ String.LowerCaseFirstLetter class.Name }}Poco:
-                    {{ String.LowerCaseFirstLetter class.Name }}Poco.UpdateReferenceProperties((Core.DTO.{{ #NamedElement.WriteFullyQualifiedNameSpace class }}.{{ class.Name }}) dto, cache);
+                    {{ String.LowerCaseFirstLetter class.Name }}Poco.UpdateReferenceProperties((Core.DTO.{{ #NamedElement.WriteFullyQualifiedNameSpace class }}.{{ class.Name }}) dto, lookup);
                     break;
                 {{/each}}
                 default:
