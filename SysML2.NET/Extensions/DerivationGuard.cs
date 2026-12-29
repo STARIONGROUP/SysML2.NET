@@ -39,7 +39,7 @@ namespace SysML2.NET.Extensions
         /// <summary>
         /// Gets the number of reentrant derivations met so far; a result is provisional when this changes while it is computed.
         /// </summary>
-        internal static int ReentryCount => current?.ReentryCount ?? 0;
+        internal static int ReentryCount => current?.ReentrantDerivationCount ?? 0;
 
         /// <summary>
         /// Marks a derivation as being computed until the returned <see cref="Activation"/> is disposed.
@@ -58,7 +58,7 @@ namespace SysML2.NET.Extensions
 
             if (isReentrant)
             {
-                current.ReentryCount++;
+                current.ReentrantDerivationCount++;
             }
 
             return new Activation(key, isReentrant);
@@ -124,7 +124,7 @@ namespace SysML2.NET.Extensions
             /// <summary>
             /// Gets or sets the number of reentrant derivations met.
             /// </summary>
-            internal int ReentryCount { get; set; }
+            internal int ReentrantDerivationCount { get; set; }
         }
 
         /// <summary>
