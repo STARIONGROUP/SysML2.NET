@@ -17,6 +17,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     using SysML2.NET.Extensions;
     using SysML2.NET.Semantics.Implied;
     using SysML2.NET.Serializer.TextualNotation.NameResolution;
+    using SysML2.NET.Serializer.TextualNotation.Readers;
 
     /// <summary>
     /// Provides the serialization context for the textual notation builders. Carries the
@@ -35,14 +36,10 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TextualNotationWriterContext"/> class.
-        /// Eagerly builds the per-namespace simple-name index for every namespace reachable
-        /// from <paramref name="contextNamespace"/> via owned-relationship containment and
-        /// direct imports.
         /// </summary>
         /// <param name="contextNamespace">
-        /// The root <see cref="INamespace"/> being serialized. Used as the upper-bound of the
-        /// upward-walk in qualified name resolution per KerML §8.2.3.5 and as the fallback
-        /// local scope when a source POCO has no <c>owningNamespace</c>.
+        /// The root <see cref="INamespace"/> being serialized, in which each name is resolved as the
+        /// reader does (KerML §8.2.3.5) before it is written.
         /// </param>
         /// <param name="globalNamespaces">
         /// The other root <see cref="INamespace"/>s available to <paramref name="contextNamespace"/> —
@@ -51,16 +48,32 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// that terminates qualified-name resolution, so supplying them lets the writer emit a name routed
         /// through a library the model does not itself import.
         /// <para>Optional: when omitted, resolution is confined to <paramref name="contextNamespace"/>'s own
-        /// containment and import graph, which can only yield a longer — never an invalid — name.</para>
+        /// containment and import graph, and an element outside it is written by its qualified name.</para>
         /// </param>
         /// <param name="impliedRelationshipProvider">
         /// The provider supplying the implied <c>Relationships</c> (KerML §8.4.2) that a model exported
         /// without them omits. Optional: when omitted, a name reachable ONLY through an implied
-        /// <c>Specialization</c> degrades to a longer — never an invalid — form.
+        /// <c>Specialization</c> is written by a longer form, and a name that such a <c>Specialization</c> hides
+        /// is not noticed.
         /// </param>
-        public TextualNotationWriterContext(INamespace contextNamespace, IEnumerable<INamespace> globalNamespaces = null, IImpliedRelationshipProvider impliedRelationshipProvider = null)
+        /// <param name="language">The language whose productions and reserved keywords the model is written by.</param>
+        public TextualNotationWriterContext(INamespace contextNamespace, IEnumerable<INamespace> globalNamespaces = null, IImpliedRelationshipProvider impliedRelationshipProvider = null, TextualNotationLanguage language = TextualNotationLanguage.SysML)
+            : this(contextNamespace, globalNamespaces, impliedRelationshipProvider, language, null)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TextualNotationWriterContext"/> class.
+        /// </summary>
+        /// <param name="contextNamespace">The root <see cref="INamespace"/> being serialized.</param>
+        /// <param name="globalNamespaces">The other root <see cref="INamespace"/>s available to <paramref name="contextNamespace"/>.</param>
+        /// <param name="impliedRelationshipProvider">The provider of the implied <c>Relationships</c> that the model omits, or <c>null</c>.</param>
+        /// <param name="language">The language whose productions and reserved keywords the model is written by.</param>
+        /// <param name="fixedReferences">The references in those of the available root <see cref="INamespace"/>s that do not change, or <c>null</c>.</param>
+        internal TextualNotationWriterContext(INamespace contextNamespace, IEnumerable<INamespace> globalNamespaces, IImpliedRelationshipProvider impliedRelationshipProvider, TextualNotationLanguage language, RootNamespaceReferences fixedReferences)
         {
             this.ContextNamespace = contextNamespace ?? throw new ArgumentNullException(nameof(contextNamespace));
+            this.Language = language;
 
             // Opened before the name-resolution index is built, so the index and the write pass that
             // follows it share one inheritance memo; closed by Dispose.
@@ -73,7 +86,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             {
                 this.CursorCache = new CursorCache();
                 this.ImpliedRelationshipProvider = impliedRelationshipProvider ?? NullImpliedRelationshipProvider.Instance;
-                this.NameResolutionCache = new NameResolutionCache(contextNamespace, globalNamespaces, this.ImpliedRelationshipProvider);
+                this.NameResolutionCache = new NameResolutionCache(contextNamespace, globalNamespaces, this.ImpliedRelationshipProvider, language, fixedReferences);
                 this.OperatorContextStack = new Stack<IExpression>();
                 this.EmitOperatorParentheses = true;
             }
@@ -113,6 +126,17 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// </para>
         /// </summary>
         public bool EmitOperatorParentheses { get; set; }
+
+        /// <summary>
+        /// Gets or sets the notation for a transition whose recorded source is the element written just before it.
+        /// Defaults to <see cref="Writers.TransitionSourceNotation.PreferShorthand" />.
+        /// </summary>
+        public TransitionSourceNotation TransitionSourceNotation { get; set; }
+
+        /// <summary>
+        /// Gets the language whose productions and reserved keywords the model is written by.
+        /// </summary>
+        public TextualNotationLanguage Language { get; }
 
         /// <summary>
         /// Gets the stack of currently-active enclosing operator expressions. The textual
@@ -164,8 +188,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
         /// <summary>
         /// Gets the <see cref="NameResolutionCache"/> that owns all name-resolution state for
-        /// this serialization context: eager per-namespace simple-name indices, lazy
-        /// source-POCO scope chains, and lazy memoised resolved-emission strings.
+        /// this serialization context: the names chosen so far and the model in which they are resolved.
         /// </summary>
         public NameResolutionCache NameResolutionCache { get; }
 

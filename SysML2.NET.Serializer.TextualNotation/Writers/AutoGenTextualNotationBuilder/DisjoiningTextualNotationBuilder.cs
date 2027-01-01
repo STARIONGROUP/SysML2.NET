@@ -35,6 +35,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (poco.OwnedRelatedElement.Contains(poco.DisjoiningType) && poco.DisjoiningType is SysML2.NET.Core.POCO.Core.Features.IFeature chainedDisjoiningTypeAsFeature)
             {
                 FeatureTextualNotationBuilder.BuildFeatureChain(chainedDisjoiningTypeAsFeature, writerContext, stringBuilder);
+                var chainedDisjoiningTypeAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedDisjoiningTypeAsFeatureCursor.Current, chainedDisjoiningTypeAsFeature))
+                {
+                    chainedDisjoiningTypeAsFeatureCursor.Move();
+                }
             }
             else if (poco.DisjoiningType != null)
             {
@@ -45,13 +51,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule Disjoining
-        /// <para>Disjoining=('disjoining'Identification)?'disjoint'(typeDisjoined=[QualifiedName]|typeDisjoined=FeatureChain{ownedRelatedElement+=typeDisjoined})'from'(disjoiningType=[QualifiedName]|disjoiningType=FeatureChain{ownedRelatedElement+=disjoiningType})RelationshipBody</para>
+        /// Builds the Textual Notation string for the rule Disjoining in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IDisjoining" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildDisjoining(SysML2.NET.Core.POCO.Core.Types.IDisjoining poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLDisjoining(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLDisjoining(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Disjoining when SysML is written
+        /// <para>Disjoining=('disjoining'Identification)?'disjoint'(typeDisjoined=[QualifiedName]|typeDisjoined=FeatureChain{ownedRelatedElement+=typeDisjoined})'from'(disjoiningType=[QualifiedName]|disjoiningType=FeatureChain{ownedRelatedElement+=disjoiningType})RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IDisjoining" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLDisjoining(SysML2.NET.Core.POCO.Core.Types.IDisjoining poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
 
             if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
@@ -65,6 +89,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (poco.OwnedRelatedElement.Contains(poco.TypeDisjoined) && poco.TypeDisjoined is SysML2.NET.Core.POCO.Core.Features.IFeature chainedTypeDisjoinedAsFeature)
             {
                 FeatureTextualNotationBuilder.BuildFeatureChain(chainedTypeDisjoinedAsFeature, writerContext, stringBuilder);
+                var chainedTypeDisjoinedAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedTypeDisjoinedAsFeatureCursor.Current, chainedTypeDisjoinedAsFeature))
+                {
+                    chainedTypeDisjoinedAsFeatureCursor.Move();
+                }
             }
             else if (poco.TypeDisjoined != null)
             {
@@ -77,6 +107,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (poco.OwnedRelatedElement.Contains(poco.DisjoiningType) && poco.DisjoiningType is SysML2.NET.Core.POCO.Core.Features.IFeature chainedDisjoiningTypeAsFeature)
             {
                 FeatureTextualNotationBuilder.BuildFeatureChain(chainedDisjoiningTypeAsFeature, writerContext, stringBuilder);
+                var chainedDisjoiningTypeAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedDisjoiningTypeAsFeatureCursor.Current, chainedDisjoiningTypeAsFeature))
+                {
+                    chainedDisjoiningTypeAsFeatureCursor.Move();
+                }
             }
             else if (poco.DisjoiningType != null)
             {
@@ -85,7 +121,64 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             }
 
             stringBuilder.Append(' ');
-            RelationshipTextualNotationBuilder.BuildRelationshipBody(poco, writerContext, stringBuilder);
+            RelationshipTextualNotationBuilder.BuildSysMLRelationshipBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Disjoining when KerML is written
+        /// <para>Disjoining=('disjoining'Identification)?'disjoint'(typeDisjoined=[QualifiedName]|typeDisjoined=FeatureChain{ownedRelatedElement+=typeDisjoined})'from'(disjoiningType=[QualifiedName]|disjoiningType=FeatureChain{ownedRelatedElement+=disjoiningType})RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IDisjoining" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLDisjoining(SysML2.NET.Core.POCO.Core.Types.IDisjoining poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+
+            if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
+            {
+                stringBuilder.Append("disjoining ");
+                ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append("disjoint ");
+            if (poco.OwnedRelatedElement.Contains(poco.TypeDisjoined) && poco.TypeDisjoined is SysML2.NET.Core.POCO.Core.Features.IFeature chainedTypeDisjoinedAsFeature)
+            {
+                FeatureTextualNotationBuilder.BuildFeatureChain(chainedTypeDisjoinedAsFeature, writerContext, stringBuilder);
+                var chainedTypeDisjoinedAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedTypeDisjoinedAsFeatureCursor.Current, chainedTypeDisjoinedAsFeature))
+                {
+                    chainedTypeDisjoinedAsFeatureCursor.Move();
+                }
+            }
+            else if (poco.TypeDisjoined != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.TypeDisjoined, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append(' ');
+            stringBuilder.Append("from ");
+            if (poco.OwnedRelatedElement.Contains(poco.DisjoiningType) && poco.DisjoiningType is SysML2.NET.Core.POCO.Core.Features.IFeature chainedDisjoiningTypeAsFeature)
+            {
+                FeatureTextualNotationBuilder.BuildFeatureChain(chainedDisjoiningTypeAsFeature, writerContext, stringBuilder);
+                var chainedDisjoiningTypeAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedDisjoiningTypeAsFeatureCursor.Current, chainedDisjoiningTypeAsFeature))
+                {
+                    chainedDisjoiningTypeAsFeatureCursor.Move();
+                }
+            }
+            else if (poco.DisjoiningType != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.DisjoiningType, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append(' ');
+            RelationshipTextualNotationBuilder.BuildKerMLRelationshipBody(poco, writerContext, stringBuilder);
 
         }
     }

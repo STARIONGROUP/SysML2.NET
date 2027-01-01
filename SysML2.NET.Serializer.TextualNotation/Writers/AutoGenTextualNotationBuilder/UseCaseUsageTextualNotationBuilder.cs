@@ -40,7 +40,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Kernel.FeatureValues.IFeatureValue || !string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName) || poco.Direction.HasValue || poco.IsDerived || poco.IsAbstract || poco.IsConstant || poco.IsOrdered || poco.IsEnd || poco.IsComposite || poco.IsPortion || poco.IsVariable || poco.IsSufficient)
             {
-                FeatureTextualNotationBuilder.BuildValuePart(poco, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLValuePart(poco, writerContext, stringBuilder);
             }
 
             TypeTextualNotationBuilder.BuildCaseBody(poco, writerContext, stringBuilder);

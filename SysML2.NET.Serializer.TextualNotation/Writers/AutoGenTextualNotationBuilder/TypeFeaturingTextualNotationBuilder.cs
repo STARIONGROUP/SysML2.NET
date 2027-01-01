@@ -42,13 +42,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule TypeFeaturing
-        /// <para>TypeFeaturing='featuring'(Identification'of')?featureOfType=[QualifiedName]'by'featuringType=[QualifiedName]RelationshipBody</para>
+        /// Builds the Textual Notation string for the rule TypeFeaturing in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.ITypeFeaturing" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildTypeFeaturing(SysML2.NET.Core.POCO.Core.Features.ITypeFeaturing poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLTypeFeaturing(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLTypeFeaturing(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule TypeFeaturing when SysML is written
+        /// <para>TypeFeaturing='featuring'(Identification'of')?featureOfType=[QualifiedName]'by'featuringType=[QualifiedName]RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.ITypeFeaturing" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLTypeFeaturing(SysML2.NET.Core.POCO.Core.Features.ITypeFeaturing poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             stringBuilder.Append("featuring ");
 
@@ -72,7 +90,42 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.FeaturingType, writerContext, poco);
                 stringBuilder.Append(' ');
             }
-            RelationshipTextualNotationBuilder.BuildRelationshipBody(poco, writerContext, stringBuilder);
+            RelationshipTextualNotationBuilder.BuildSysMLRelationshipBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule TypeFeaturing when KerML is written
+        /// <para>TypeFeaturing='featuring'(Identification'of')?featureOfType=[QualifiedName]'by'featuringType=[QualifiedName]RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.ITypeFeaturing" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLTypeFeaturing(SysML2.NET.Core.POCO.Core.Features.ITypeFeaturing poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            stringBuilder.Append("featuring ");
+
+            if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
+            {
+                ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
+                stringBuilder.Append("of ");
+                stringBuilder.Append(' ');
+            }
+
+
+            if (poco.FeatureOfType != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.FeatureOfType, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+            stringBuilder.Append("by ");
+
+            if (poco.FeaturingType != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.FeaturingType, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+            RelationshipTextualNotationBuilder.BuildKerMLRelationshipBody(poco, writerContext, stringBuilder);
 
         }
     }

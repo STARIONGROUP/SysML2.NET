@@ -35,6 +35,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (poco.OwnedRelatedElement.Contains(poco.OriginalType) && poco.OriginalType is SysML2.NET.Core.POCO.Core.Features.IFeature chainedOriginalTypeAsFeature)
             {
                 FeatureTextualNotationBuilder.BuildFeatureChain(chainedOriginalTypeAsFeature, writerContext, stringBuilder);
+                var chainedOriginalTypeAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedOriginalTypeAsFeatureCursor.Current, chainedOriginalTypeAsFeature))
+                {
+                    chainedOriginalTypeAsFeatureCursor.Move();
+                }
             }
             else if (poco.OriginalType != null)
             {
@@ -45,13 +51,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule Conjugation
-        /// <para>Conjugation=('conjugation'Identification)?'conjugate'(conjugatedType=[QualifiedName]|conjugatedType=FeatureChain{ownedRelatedElement+=conjugatedType})CONJUGATES(originalType=[QualifiedName]|originalType=FeatureChain{ownedRelatedElement+=originalType})RelationshipBody</para>
+        /// Builds the Textual Notation string for the rule Conjugation in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IConjugation" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildConjugation(SysML2.NET.Core.POCO.Core.Types.IConjugation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLConjugation(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLConjugation(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Conjugation when SysML is written
+        /// <para>Conjugation=('conjugation'Identification)?'conjugate'(conjugatedType=[QualifiedName]|conjugatedType=FeatureChain{ownedRelatedElement+=conjugatedType})CONJUGATES(originalType=[QualifiedName]|originalType=FeatureChain{ownedRelatedElement+=originalType})RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IConjugation" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLConjugation(SysML2.NET.Core.POCO.Core.Types.IConjugation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
 
             if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
@@ -65,6 +89,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (poco.OwnedRelatedElement.Contains(poco.ConjugatedType) && poco.ConjugatedType is SysML2.NET.Core.POCO.Core.Features.IFeature chainedConjugatedTypeAsFeature)
             {
                 FeatureTextualNotationBuilder.BuildFeatureChain(chainedConjugatedTypeAsFeature, writerContext, stringBuilder);
+                var chainedConjugatedTypeAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedConjugatedTypeAsFeatureCursor.Current, chainedConjugatedTypeAsFeature))
+                {
+                    chainedConjugatedTypeAsFeatureCursor.Move();
+                }
             }
             else if (poco.ConjugatedType != null)
             {
@@ -77,6 +107,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (poco.OwnedRelatedElement.Contains(poco.OriginalType) && poco.OriginalType is SysML2.NET.Core.POCO.Core.Features.IFeature chainedOriginalTypeAsFeature)
             {
                 FeatureTextualNotationBuilder.BuildFeatureChain(chainedOriginalTypeAsFeature, writerContext, stringBuilder);
+                var chainedOriginalTypeAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedOriginalTypeAsFeatureCursor.Current, chainedOriginalTypeAsFeature))
+                {
+                    chainedOriginalTypeAsFeatureCursor.Move();
+                }
             }
             else if (poco.OriginalType != null)
             {
@@ -85,7 +121,64 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             }
 
             stringBuilder.Append(' ');
-            RelationshipTextualNotationBuilder.BuildRelationshipBody(poco, writerContext, stringBuilder);
+            RelationshipTextualNotationBuilder.BuildSysMLRelationshipBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Conjugation when KerML is written
+        /// <para>Conjugation=('conjugation'Identification)?'conjugate'(conjugatedType=[QualifiedName]|conjugatedType=FeatureChain{ownedRelatedElement+=conjugatedType})CONJUGATES(originalType=[QualifiedName]|originalType=FeatureChain{ownedRelatedElement+=originalType})RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IConjugation" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLConjugation(SysML2.NET.Core.POCO.Core.Types.IConjugation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+
+            if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
+            {
+                stringBuilder.Append("conjugation ");
+                ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append("conjugate ");
+            if (poco.OwnedRelatedElement.Contains(poco.ConjugatedType) && poco.ConjugatedType is SysML2.NET.Core.POCO.Core.Features.IFeature chainedConjugatedTypeAsFeature)
+            {
+                FeatureTextualNotationBuilder.BuildFeatureChain(chainedConjugatedTypeAsFeature, writerContext, stringBuilder);
+                var chainedConjugatedTypeAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedConjugatedTypeAsFeatureCursor.Current, chainedConjugatedTypeAsFeature))
+                {
+                    chainedConjugatedTypeAsFeatureCursor.Move();
+                }
+            }
+            else if (poco.ConjugatedType != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.ConjugatedType, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append(' ');
+            stringBuilder.Append(" ~");
+            if (poco.OwnedRelatedElement.Contains(poco.OriginalType) && poco.OriginalType is SysML2.NET.Core.POCO.Core.Features.IFeature chainedOriginalTypeAsFeature)
+            {
+                FeatureTextualNotationBuilder.BuildFeatureChain(chainedOriginalTypeAsFeature, writerContext, stringBuilder);
+                var chainedOriginalTypeAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedOriginalTypeAsFeatureCursor.Current, chainedOriginalTypeAsFeature))
+                {
+                    chainedOriginalTypeAsFeatureCursor.Move();
+                }
+            }
+            else if (poco.OriginalType != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.OriginalType, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append(' ');
+            RelationshipTextualNotationBuilder.BuildKerMLRelationshipBody(poco, writerContext, stringBuilder);
 
         }
     }

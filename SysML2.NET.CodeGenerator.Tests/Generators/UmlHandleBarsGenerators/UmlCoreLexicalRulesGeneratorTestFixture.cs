@@ -9,6 +9,7 @@
 
 namespace SysML2.NET.CodeGenerator.Tests.Generators.UmlHandleBarsGenerators
 {
+    using System;
     using System.IO;
     using System.Threading.Tasks;
 
@@ -47,6 +48,35 @@ namespace SysML2.NET.CodeGenerator.Tests.Generators.UmlHandleBarsGenerators
         public async Task VerifyCanGenerateLexicalRules()
         {
             await Assert.ThatAsync(() => this.generator.GenerateAsync(GeneratorSetupFixture.XmiReaderResult, this.textualNotationSpecification, this.outputDirectoryInfo), Throws.Nothing);
+        }
+
+        [Test]
+        public async Task VerifyGenerateReaderLexicalRulesAsync()
+        {
+            var kermlSpecification = GrammarLoader.LoadTextualNotationSpecification(Path.Combine(TestContext.CurrentContext.TestDirectory, "datamodel", "KerML-textual-bnf.kebnf"));
+
+            using (Assert.EnterMultipleScope())
+            {
+                await Assert.ThatAsync(() => this.generator.GenerateReaderLexicalRulesAsync(null, this.textualNotationSpecification, this.outputDirectoryInfo), Throws.TypeOf<ArgumentNullException>());
+                await Assert.ThatAsync(() => this.generator.GenerateReaderLexicalRulesAsync(kermlSpecification, null, this.outputDirectoryInfo), Throws.TypeOf<ArgumentNullException>());
+                await Assert.ThatAsync(() => this.generator.GenerateReaderLexicalRulesAsync(kermlSpecification, this.textualNotationSpecification, null), Throws.TypeOf<ArgumentNullException>());
+            }
+
+            await this.generator.GenerateReaderLexicalRulesAsync(kermlSpecification, this.textualNotationSpecification, this.outputDirectoryInfo);
+
+            var keywords = await File.ReadAllTextAsync(Path.Combine(this.outputDirectoryInfo.FullName, "KerMLKeywords.cs"));
+            var symbols = await File.ReadAllTextAsync(Path.Combine(this.outputDirectoryInfo.FullName, "Symbols.cs"));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(keywords, Does.Contain("public static class KerMLKeywords"));
+                Assert.That(keywords, Does.Contain("\"assoc\""));
+                Assert.That(keywords, Does.Not.Contain("\"part\""));
+                Assert.That(symbols, Does.Contain("\"@@\""));
+                Assert.That(symbols, Does.Contain("\"<=\""));
+                Assert.That(symbols, Does.Not.Contain("\"//\""));
+                Assert.That(symbols.IndexOf("\":>>\"", StringComparison.Ordinal), Is.LessThan(symbols.IndexOf("\":>\"", StringComparison.Ordinal)));
+            }
         }
     }
 }

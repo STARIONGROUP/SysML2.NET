@@ -47,7 +47,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
-            if (poco.OwnedRelationship.OfType<IReferenceSubsetting>().Any())
+            if (poco.IsDeclaredByReferenceWithoutValue(writerContext))
             {
                 // Alt 1: OwnedReferenceSubsetting FeatureSpecializationPart?
                 if (ownedRelationshipCursor.Current is IReferenceSubsetting referenceSubsetting)
@@ -56,7 +56,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                     ownedRelationshipCursor.Move();
                 }
 
-                if (ownedRelationshipCursor.Current is ISpecialization)
+                if (ownedRelationshipCursor.Current is ISpecialization || poco.StartsWithMultiplicityPart(writerContext))
                 {
                     FeatureTextualNotationBuilder.BuildFeatureSpecializationPart(poco, writerContext, stringBuilder);
                 }
@@ -64,8 +64,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             else
             {
                 // Alt 2: UsageExtensionKeyword* 'concern' ConstraintUsageDeclaration
-                while (ownedRelationshipCursor.Current is IOwningMembership membership
-                       && membership.OwnedRelatedElement.OfType<IMetadataUsage>().Any())
+                while (ownedRelationshipCursor.Current is IOwningMembership membership && membership.IsValidForPrefixMetadataMember(writerContext))
                 {
                     UsageTextualNotationBuilder.BuildUsageExtensionKeyword(poco, writerContext, stringBuilder);
                 }

@@ -36,14 +36,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// </remarks>
         private static void BuildBinaryConnectorDeclarationHandCoded(IConnector poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
-
-            var hasDeclaration = !string.IsNullOrWhiteSpace(poco.DeclaredShortName)
-                                 || !string.IsNullOrWhiteSpace(poco.DeclaredName)
-                                 || ownedRelationshipCursor.Current is ISpecialization
-                                 || ownedRelationshipCursor.Current is IConjugation;
-
-            if (hasDeclaration)
+            if (poco.HasFeatureDeclaration(writerContext))
             {
                 FeatureTextualNotationBuilder.BuildFeatureDeclaration(poco, writerContext, stringBuilder);
                 stringBuilder.Append("from ");

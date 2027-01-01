@@ -36,6 +36,11 @@ namespace SysML2.NET.Semantics.Implied
         private readonly Dictionary<IType, IReadOnlyList<ISpecialization>> specializationsByType = [];
 
         /// <summary>
+        /// The memoised implied Redefinitions, keyed by the Feature they were computed for.
+        /// </summary>
+        private readonly Dictionary<IFeature, IReadOnlyList<IRedefinition>> redefinitionsByFeature = [];
+
+        /// <summary>
         /// The index used to resolve the library Types the constraints target.
         /// </summary>
         private readonly ILibraryTypeIndex libraryTypeIndex;
@@ -226,9 +231,18 @@ namespace SysML2.NET.Semantics.Implied
         /// </remarks>
         public IReadOnlyList<IRedefinition> GetImpliedRedefinitions(IFeature feature)
         {
-            return feature == null
-                ? throw new ArgumentNullException(nameof(feature))
-                : this.ApplyRules(feature).OfType<IRedefinition>().ToList();
+            if (feature == null)
+            {
+                throw new ArgumentNullException(nameof(feature));
+            }
+
+            if (!this.redefinitionsByFeature.TryGetValue(feature, out var redefinitions))
+            {
+                redefinitions = this.ApplyRules(feature).OfType<IRedefinition>().ToList();
+                this.redefinitionsByFeature[feature] = redefinitions;
+            }
+
+            return redefinitions;
         }
 
         /// <summary>

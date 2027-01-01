@@ -46,5 +46,37 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 ownedRelationshipCursor.Move();
             }
         }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the KerML rule RelationshipBody, the elements of which come from two collections.
+        /// </summary>
+        /// <param name="poco">The <see cref="IRelationship" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that contains the entire textual notation</param>
+        /// <remarks>RelationshipBody : Relationship = ';' | '{' RelationshipOwnedElement* '}'</remarks>
+        private static void BuildRelationshipBodyHandCoded(IRelationship poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            var ownedRelatedElementCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+            var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
+
+            if (ownedRelatedElementCursor.Current == null && ownedRelationshipCursor.Current is not IAnnotation)
+            {
+                stringBuilder.AppendLine(";");
+
+                return;
+            }
+
+            stringBuilder.Append(' ');
+            stringBuilder.AppendLine("{");
+            stringBuilder.IncreaseIndent();
+
+            while (ownedRelatedElementCursor.Current != null || ownedRelationshipCursor.Current is IAnnotation)
+            {
+                BuildKerMLRelationshipOwnedElement(poco, writerContext, stringBuilder);
+            }
+
+            stringBuilder.DecreaseIndent();
+            stringBuilder.AppendLine("}");
+        }
     }
 }

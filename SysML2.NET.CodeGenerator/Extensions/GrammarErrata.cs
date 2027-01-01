@@ -95,6 +95,27 @@ namespace SysML2.NET.CodeGenerator.Extensions
                 "constant the source never wrote. 'UnextendedUsagePrefix = EndUsagePrefix | BasicUsagePrefix' " +
                 "is declared in the same file and dispatches on isEnd, so a non-end usage keeps the exact " +
                 "BasicUsagePrefix behaviour and only an end usage changes."),
+            new("MetadataBodyElement",
+                "MetadataBodyElement : Membership =",
+                "MetadataBodyElement : Relationship =",
+                "KerML 8.2.5.12 gives MetadataBodyElement the target Membership and the alternative Import. " +
+                "An Import is a Relationship that is no Membership (KerML 8.3.2.4.2), so a builder typed on " +
+                "Membership cannot be given the Import the production derives, and the import of a metadata " +
+                "body is left out. Relationship is the nearest metaclass the four alternatives share."),
+            new("TypeFeaturingPart",
+                "( ',' ownedTypeFeaturing += OwnedTypeFeaturing )*",
+                "( ',' ownedRelationship += OwnedTypeFeaturing )*",
+                "KerML 8.2.4.3.1 gives the first featuring type of TypeFeaturingPart to ownedRelationship and " +
+                "each later one to ownedTypeFeaturing. Feature::ownedTypeFeaturing is derived and subsets " +
+                "ownedRelationship (KerML 8.3.3.3.4), so it cannot be given an element: the later type " +
+                "featurings get no owner, and a writer that walks the derived property writes the first one again."),
+            new("FeatureInverting",
+                "    | ownedRelatedElement += OwnedFeatureChain\n      { ownedRelatedElement += invertingFeature }",
+                "    | invertingFeature = OwnedFeatureChain\n      { ownedRelatedElement += invertingFeature }",
+                "KerML 8.2.4.3.6 gives the feature chain after 'of' to ownedRelatedElement and then adds " +
+                "invertingFeature, which the alternative has not given a value, to ownedRelatedElement. " +
+                "FeatureInverting::invertingFeature is [1..1] (KerML 8.3.3.3.6); the alternative for " +
+                "featureInverted in the same production and OwnedFeatureInverting both assign the chain to the property first."),
             new("DefinitionElement",
                 "    | InterfaceDefinition\n    | PortDefinition",
                 "    | InterfaceDefinition\n    | AllocationDefinition\n    | PortDefinition",

@@ -35,20 +35,15 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// </remarks>
         private static void BuildAllocationUsageDeclarationHandCoded(IAllocationUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
+            var hasConnectorPart = poco.OwnedRelationship.OfType<IEndFeatureMembership>().Count() != 0;
 
-            var hasDeclaration = !string.IsNullOrWhiteSpace(poco.DeclaredShortName)
-                                 || !string.IsNullOrWhiteSpace(poco.DeclaredName)
-                                 || ownedRelationshipCursor.Current is ISpecialization
-                                 || ownedRelationshipCursor.Current is IConjugation;
-
-            if (hasDeclaration)
+            if (poco.HasFeatureDeclaration(writerContext) || !hasConnectorPart)
             {
                 // Alt 1: 'allocation' UsageDeclaration ('allocate' ConnectorPart)?
                 stringBuilder.Append("allocation ");
                 UsageTextualNotationBuilder.BuildUsageDeclaration(poco, writerContext, stringBuilder);
 
-                if (poco.OwnedRelationship.OfType<IEndFeatureMembership>().Any())
+                if (hasConnectorPart)
                 {
                     stringBuilder.Append("allocate ");
                     ConnectionUsageTextualNotationBuilder.BuildConnectorPart(poco, writerContext, stringBuilder);

@@ -24,6 +24,8 @@ namespace SysML2.NET.Semantics.Tests.Implied.Rules
     using SysML2.NET.Core.POCO.Kernel.Functions;
     using SysML2.NET.Core.POCO.Kernel.Interactions;
     using SysML2.NET.Core.POCO.Systems.Actions;
+    using SysML2.NET.Core.POCO.Systems.Cases;
+    using SysML2.NET.Core.POCO.Systems.Requirements;
     using SysML2.NET.Core.POCO.Systems.States;
     using SysML2.NET.Core.POCO.Systems.Views;
     using SysML2.NET.Core.Systems.States;
@@ -172,6 +174,37 @@ namespace SysML2.NET.Semantics.Tests.Implied.Rules
 
                 Assert.That(() => rule.Apply(null), Throws.TypeOf<ArgumentNullException>());
                 Assert.That(rule.Apply(new Feature { Id = Guid.NewGuid() }), Is.Empty);
+            }
+        }
+
+        [Test]
+        public void VerifyRequirementUsageObjectiveRedefinitionRule()
+        {
+            var rule = new RequirementUsageObjectiveRedefinitionRule(this.factory);
+
+            var supertype = new CaseDefinition { Id = Guid.NewGuid() };
+            var subtype = new CaseDefinition { Id = Guid.NewGuid() };
+            var objective = new RequirementUsage { Id = Guid.NewGuid() };
+            var requirement = new RequirementUsage { Id = Guid.NewGuid() };
+            Own(subtype, objective, new ObjectiveMembership { Id = Guid.NewGuid() });
+            Own(subtype, requirement);
+            Specialize(subtype, supertype);
+            Specialize(subtype, new Classifier { Id = Guid.NewGuid() });
+            Specialize(subtype, null);
+
+            Assert.That(rule.Apply(objective), Is.Empty);
+
+            var supertypeObjective = new RequirementUsage { Id = Guid.NewGuid() };
+            Own(supertype, supertypeObjective, new ObjectiveMembership { Id = Guid.NewGuid() });
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(rule.ConstraintName, Is.EqualTo("checkRequirementUsageObjectiveRedefinition"));
+                Assert.That(RedefinedBy(rule, objective), Is.EqualTo([supertypeObjective]));
+                Assert.That(rule.Apply(requirement), Is.Empty);
+                Assert.That(rule.Apply(supertypeObjective), Is.Empty);
+                Assert.That(() => rule.Apply(null), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => new RequirementUsageObjectiveRedefinitionRule(null), Throws.TypeOf<ArgumentNullException>());
             }
         }
 

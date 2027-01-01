@@ -557,9 +557,7 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 return featureSubject.DeclaredShortName;
             }
 
-            var namingFeature = featureSubject.NamingFeature();
-
-            return namingFeature?.EffectiveShortName();
+            return featureSubject.QueryDeclaredNamingFeature()?.DeclaredShortName;
         }
 
         /// <summary>
@@ -603,9 +601,41 @@ namespace SysML2.NET.Core.POCO.Core.Features
                 return featureSubject.DeclaredName;
             }
 
+            return featureSubject.QueryDeclaredNamingFeature()?.DeclaredName;
+        }
+
+        /// <summary>
+        /// Queries the feature with a declared name or short name that a feature without one takes its names from, which is
+        /// found by following <c>Feature::namingFeature</c> (KerML §8.3.3.3.4).
+        /// </summary>
+        /// <param name="featureSubject">
+        /// The <see cref="IFeature" /> without a declared name and short name
+        /// </param>
+        /// <returns>
+        /// The <see cref="IFeature" />, or <c>null</c> when there is none or when the features take their names from each other
+        /// </returns>
+        private static IFeature QueryDeclaredNamingFeature(this IFeature featureSubject)
+        {
             var namingFeature = featureSubject.NamingFeature();
 
-            return namingFeature?.EffectiveName();
+            if (namingFeature is not { DeclaredName: null, DeclaredShortName: null })
+            {
+                return namingFeature;
+            }
+
+            var visited = new HashSet<IFeature> { featureSubject };
+
+            while (namingFeature is { DeclaredName: null, DeclaredShortName: null })
+            {
+                if (!visited.Add(namingFeature))
+                {
+                    return null;
+                }
+
+                namingFeature = namingFeature.NamingFeature();
+            }
+
+            return namingFeature;
         }
 
         /// <summary>

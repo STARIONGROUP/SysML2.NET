@@ -89,7 +89,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                                         }
                                         else
                                         {
-                                            groupTypeGuard = $" && {cursorToUse.CursorVariableName}.Current is {targetClass.QueryFullyQualifiedTypeName()}{ResolveResultMemberExclusion(cursorToUse, targetClass, umlClass)}";
+                                            groupTypeGuard = $" && {cursorToUse.CursorVariableName}.Current is {targetClass.QueryFullyQualifiedTypeName()}{ResolveResultMemberExclusion(cursorToUse, targetClass, umlClass)}{ResolveSiblingAlternativeExclusion(cursorToUse, assignmentElement, referencedRule, targetClass, umlClass, ruleGenerationContext)}";
                                         }
                                     }
                                 }
@@ -112,7 +112,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                         writer.WriteSafeString($"{{{Environment.NewLine}");
                         this.ProcessAlternatives(writer, umlClass, groupElement.Alternatives, ruleGenerationContext);
 
-                        if (assignmentRule is AssignmentElement assignmentElementForMove)
+                        if (assignmentRule is AssignmentElement assignmentElementForMove && !(assignmentElementForMove.Value is ValueLiteralElement reference && reference.QueryIsQualifiedName()))
                         {
                             var cursorToUse = ruleGenerationContext.DefinedCursors.Single(x => x.ApplicableRuleElements.Contains(assignmentElementForMove));
                             writer.WriteSafeString($"{cursorToUse.CursorVariableName}.Move();{Environment.NewLine}");
@@ -332,6 +332,165 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         }
 
         /// <summary>
+        /// Builds the extra <c>while</c> clauses keeping a repeated <c>+=</c> member from consuming an element of a
+        /// subclass that a sibling alternative of a repeated dispatcher writes.
+        /// </summary>
+        /// <param name="cursorDefinition">The cursor the repeated group consumes from.</param>
+        /// <param name="repeatedAssignment">The assignment the group repeats.</param>
+        /// <param name="itemRule">The rule of the repeated member.</param>
+        /// <param name="itemTargetClass">The class the repetition's own type guard tests for.</param>
+        /// <param name="umlClass">The class hosting the current rule (provides the UML cache).</param>
+        /// <param name="ruleGenerationContext">The context that holds every rule of the grammar.</param>
+        /// <returns>The additional guard clauses, or an empty string when no sibling alternative writes a subclass.</returns>
+        /// <remarks>
+        /// Only a dispatcher that some rule repeats is considered: its next iteration consumes what the repetition
+        /// leaves. A dispatcher that is also used once elsewhere would leave such an element unwritten there.
+        /// </remarks>
+        private static string ResolveSiblingAlternativeExclusion(CursorDefinition cursorDefinition, AssignmentElement repeatedAssignment, TextualNotationRule itemRule, IClass itemTargetClass, IClass umlClass, RuleGenerationContext ruleGenerationContext)
+        {
+            var hostRule = repeatedAssignment.TextualNotationRule;
+
+            if (hostRule == null)
+            {
+                return string.Empty;
+            }
+
+            var resultMemberClass = NotationInvariants.QueryMetaclass(NotationInvariants.ResultMemberMetaclass, umlClass);
+            var producedTargets = QueryProducedTargets(itemRule, ruleGenerationContext);
+
+            var repeatedRuleNames = ruleGenerationContext.AllRules
+                .SelectMany(rule => rule.Alternatives)
+                .SelectMany(alternative => QueryDelegatedNonTerminals(alternative.Elements))
+                .Where(nonTerminal => nonTerminal.IsCollection)
+                .Select(nonTerminal => nonTerminal.Name)
+                .ToHashSet(StringComparer.Ordinal);
+
+            var siblingRules = ruleGenerationContext.AllRules
+                .Where(dispatcher => repeatedRuleNames.Contains(dispatcher.RuleName)
+                                     && dispatcher.Alternatives.Count > 1
+                                     && dispatcher.Alternatives.All(alternative => alternative.Elements is [NonTerminalElement])
+                                     && dispatcher.Alternatives.Any(alternative => ((NonTerminalElement)alternative.Elements[0]).Name == hostRule.RuleName))
+                .SelectMany(dispatcher => dispatcher.Alternatives.Select(alternative => ((NonTerminalElement)alternative.Elements[0]).Name))
+                .Where(siblingName => siblingName != hostRule.RuleName)
+                .Distinct(StringComparer.Ordinal)
+                .Select(ruleGenerationContext.FindRule)
+                .Where(siblingRule => siblingRule != null);
+
+            var siblingTargets = siblingRules
+                .SelectMany(siblingRule => QueryAssignedMemberRules(siblingRule, repeatedAssignment.Property, ruleGenerationContext))
+                .SelectMany(memberRule => QueryProducedTargets(memberRule, ruleGenerationContext))
+                .Distinct(StringComparer.Ordinal)
+                .Where(targetName => !producedTargets.Contains(targetName) && !string.Equals(targetName, resultMemberClass?.Name, StringComparison.Ordinal))
+                .Select(targetName => RuleQueryUtilities.FindClass(umlClass.Cache, targetName))
+                .Where(targetClass => targetClass != null
+                                      && targetClass.QueryAllGeneralClassifiers().Any(general => string.Equals(general.Name, itemTargetClass.Name, StringComparison.Ordinal)))
+                .OrderBy(targetClass => targetClass.Name, StringComparer.Ordinal);
+
+            return string.Concat(siblingTargets.Select(subclass => $" && {cursorDefinition.CursorVariableName}.Current is not {subclass.QueryFullyQualifiedTypeName()}"));
+        }
+
+        /// <summary>
+        /// Queries the member rules that a rule, and the rules it delegates to, assign to a property with <c>+=</c>.
+        /// </summary>
+        /// <param name="rule">The rule.</param>
+        /// <param name="propertyName">The name of the property.</param>
+        /// <param name="ruleGenerationContext">The context that holds every rule of the grammar.</param>
+        /// <returns>The member rules.</returns>
+        private static IEnumerable<TextualNotationRule> QueryAssignedMemberRules(TextualNotationRule rule, string propertyName, RuleGenerationContext ruleGenerationContext)
+        {
+            return QueryDelegatedRules(rule, ruleGenerationContext)
+                .SelectMany(delegatedRule => delegatedRule.Alternatives)
+                .SelectMany(alternative => QueryAssignments(alternative.Elements))
+                .Where(assignment => assignment.Operator == "+=" && assignment.Property == propertyName)
+                .Select(assignment => assignment.Value)
+                .OfType<NonTerminalElement>()
+                .Select(nonTerminal => ruleGenerationContext.FindRule(nonTerminal.Name))
+                .Where(memberRule => memberRule != null);
+        }
+
+        /// <summary>
+        /// Queries the metaclasses a rule can build itself: its own target and those of the rules it delegates to
+        /// without an assignment.
+        /// </summary>
+        /// <param name="rule">The rule.</param>
+        /// <param name="ruleGenerationContext">The context that holds every rule of the grammar.</param>
+        /// <returns>The names of the metaclasses.</returns>
+        private static HashSet<string> QueryProducedTargets(TextualNotationRule rule, RuleGenerationContext ruleGenerationContext)
+        {
+            return QueryDelegatedRules(rule, ruleGenerationContext)
+                .Select(delegatedRule => delegatedRule.EffectiveTarget)
+                .ToHashSet(StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// Queries a rule together with the rules it delegates to without an assignment, transitively.
+        /// </summary>
+        /// <param name="rule">The rule.</param>
+        /// <param name="ruleGenerationContext">The context that holds every rule of the grammar.</param>
+        /// <returns>The rules, each once.</returns>
+        private static List<TextualNotationRule> QueryDelegatedRules(TextualNotationRule rule, RuleGenerationContext ruleGenerationContext)
+        {
+            var delegatedRules = new List<TextualNotationRule>();
+            var visitedRuleNames = new HashSet<string>(StringComparer.Ordinal);
+            var pendingRules = new Stack<TextualNotationRule>();
+            pendingRules.Push(rule);
+
+            while (pendingRules.Count != 0)
+            {
+                var currentRule = pendingRules.Pop();
+
+                if (!visitedRuleNames.Add(currentRule.RuleName))
+                {
+                    continue;
+                }
+
+                delegatedRules.Add(currentRule);
+
+                var nextRules = currentRule.Alternatives
+                    .SelectMany(alternative => QueryDelegatedNonTerminals(alternative.Elements))
+                    .Select(nonTerminal => ruleGenerationContext.FindRule(nonTerminal.Name))
+                    .Where(nextRule => nextRule != null);
+
+                foreach (var nextRule in nextRules)
+                {
+                    pendingRules.Push(nextRule);
+                }
+            }
+
+            return delegatedRules;
+        }
+
+        /// <summary>
+        /// Queries the non-terminals that rule elements delegate to without an assignment, through groups as well.
+        /// </summary>
+        /// <param name="elements">The rule elements.</param>
+        /// <returns>The non-terminals.</returns>
+        private static IEnumerable<NonTerminalElement> QueryDelegatedNonTerminals(IEnumerable<RuleElement> elements)
+        {
+            return elements.SelectMany(element => element switch
+            {
+                NonTerminalElement nonTerminal => [nonTerminal],
+                GroupElement group => group.Alternatives.SelectMany(alternative => QueryDelegatedNonTerminals(alternative.Elements)),
+                _ => Enumerable.Empty<NonTerminalElement>()
+            });
+        }
+
+        /// <summary>
+        /// Queries the assignments among rule elements, through groups as well.
+        /// </summary>
+        /// <param name="elements">The rule elements.</param>
+        /// <returns>The assignments.</returns>
+        private static IEnumerable<AssignmentElement> QueryAssignments(IEnumerable<RuleElement> elements)
+        {
+            return elements.SelectMany(element => element switch
+            {
+                AssignmentElement assignment => [assignment],
+                GroupElement group => group.Alternatives.SelectMany(alternative => QueryAssignments(alternative.Elements)),
+                _ => Enumerable.Empty<AssignmentElement>()
+            });
+        }
+
+        /// <summary>
         /// Processes an <see cref="AssignmentElement" />
         /// </summary>
         /// <param name="writer">The <see cref="EncodedTextWriter" /> used to write into output content</param>
@@ -411,7 +570,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
                         if (assignmentElement.Value is NonTerminalElement { Name: "NAME" })
                         {
-                            writer.WriteSafeString($"SharedTextualNotationBuilder.AppendName(stringBuilder, poco.{targetProperty.Name.CapitalizeFirstLetter()});{Environment.NewLine}");
+                            writer.WriteSafeString($"SharedTextualNotationBuilder.AppendName(stringBuilder, poco.{targetProperty.Name.CapitalizeFirstLetter()}, writerContext);{Environment.NewLine}");
                         }
                         else
                         {
@@ -435,7 +594,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                             }
                             else if (assignmentElement.Value is NonTerminalElement { Name: "NAME" })
                             {
-                                writer.WriteSafeString($"SharedTextualNotationBuilder.AppendName(stringBuilder, poco.{targetPropertyName});");
+                                writer.WriteSafeString($"SharedTextualNotationBuilder.AppendName(stringBuilder, poco.{targetPropertyName}, writerContext);");
                             }
                             else if (assignmentElement.Value is NonTerminalElement { Name: "STRING_VALUE" })
                             {
@@ -653,8 +812,8 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             var takenVariableName = $"elementAs{targetClass.Name}{ruleGenerationContext.TakenElementCounter++}";
 
             var builderCall = string.Equals(typeTarget, ruleGenerationContext.NamedElementToGenerate.Name, StringComparison.Ordinal)
-                ? $"Build{nonTerminalElement.Name}({takenVariableName}, writerContext, stringBuilder);"
-                : $"{typeTarget}TextualNotationBuilder.Build{nonTerminalElement.Name}({takenVariableName}, writerContext, stringBuilder);";
+                ? $"{ruleGenerationContext.QueryBuilderMethodName(nonTerminalElement.Name)}({takenVariableName}, writerContext, stringBuilder);"
+                : $"{typeTarget}TextualNotationBuilder.{ruleGenerationContext.QueryBuilderMethodName(nonTerminalElement.Name)}({takenVariableName}, writerContext, stringBuilder);";
 
             writer.WriteSafeString($"{Environment.NewLine}if ({cursorDefinition.CursorVariableName}.TryTake<{targetTypeName}>({predicate}, out var {takenVariableName})){Environment.NewLine}");
             writer.WriteSafeString($"{{{Environment.NewLine}");
@@ -735,7 +894,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
                         var emittedCondition = TryEmitOptionalCondition(writer, nonTerminalElement, referencedRule, targetClass, ruleGenerationContext, ruleGenerationContext.CurrentVariableName);
 
-                        writer.WriteSafeString($"{targetType.Name}TextualNotationBuilder.Build{nonTerminalElement.Name}({ruleGenerationContext.CurrentVariableName}, writerContext, stringBuilder);");
+                        writer.WriteSafeString($"{targetType.Name}TextualNotationBuilder.{ruleGenerationContext.QueryBuilderMethodName(nonTerminalElement.Name)}({ruleGenerationContext.CurrentVariableName}, writerContext, stringBuilder);");
 
                         if (emittedCondition)
                         {
@@ -776,7 +935,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
                 var emittedSameClassCondition = TryEmitOptionalCondition(writer, nonTerminalElement, referencedRule, umlClass, ruleGenerationContext, variableToUse);
 
-                writer.WriteSafeString($"Build{nonTerminalElement.Name}({variableToUse}, writerContext, stringBuilder);");
+                writer.WriteSafeString($"{ruleGenerationContext.QueryBuilderMethodName(nonTerminalElement.Name)}({variableToUse}, writerContext, stringBuilder);");
 
                 if (emittedSameClassCondition)
                 {
@@ -891,7 +1050,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             var emittedCondition = effectiveTarget != null
                                    && TryEmitOptionalCondition(writer, nonTerminalElement, referencedRule, effectiveTarget, ruleGenerationContext, ruleGenerationContext.CurrentVariableName);
 
-            writer.WriteSafeString($"{RulesHelper.SharedBuilderClassName}.Build{nonTerminalElement.Name}({variableExpression}, writerContext, stringBuilder);");
+            writer.WriteSafeString($"{RulesHelper.SharedBuilderClassName}.{ruleGenerationContext.QueryBuilderMethodName(nonTerminalElement.Name)}({variableExpression}, writerContext, stringBuilder);");
 
             if (emittedCondition)
             {

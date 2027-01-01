@@ -10,7 +10,7 @@ package AnalysisTest {
     analysis def AnalysisCase {
         subject v: V;
         objective obj: AnalysisObjective {
-            subject = Requirements::RequirementConstraintCheck::result;
+            subject = result;
         }
         v.m }
     analysis def AnalysisPlan {

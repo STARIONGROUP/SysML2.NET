@@ -54,7 +54,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
-                if (ownedRelationshipCursor.Current is ISpecialization)
+                if (ownedRelationshipCursor.Current is ISpecialization || poco.StartsWithMultiplicityPart(writerContext))
                 {
                     FeatureTextualNotationBuilder.BuildPayloadFeatureSpecializationPart(poco, writerContext, stringBuilder);
                 }
@@ -64,7 +64,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             else
             {
                 // Alt 1: PayloadFeature
-                FeatureTextualNotationBuilder.BuildPayloadFeature(poco, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLPayloadFeature(poco, writerContext, stringBuilder);
             }
         }
     }

@@ -39,7 +39,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership elementAsOwningMembership)
                 {
-                    OwningMembershipTextualNotationBuilder.BuildPrefixMetadataMember(elementAsOwningMembership, writerContext, stringBuilder);
+                    OwningMembershipTextualNotationBuilder.BuildSysMLPrefixMetadataMember(elementAsOwningMembership, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }

@@ -24,18 +24,52 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class StructureTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule Structure
-        /// <para>Structure=TypePrefix'struct'ClassifierDeclarationTypeBody</para>
+        /// Builds the Textual Notation string for the rule Structure in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Structures.IStructure" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildStructure(SysML2.NET.Core.POCO.Kernel.Structures.IStructure poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            TypeTextualNotationBuilder.BuildTypePrefix(poco, writerContext, stringBuilder);
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLStructure(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLStructure(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Structure when SysML is written
+        /// <para>Structure=TypePrefix'struct'ClassifierDeclarationTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Structures.IStructure" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLStructure(SysML2.NET.Core.POCO.Kernel.Structures.IStructure poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            TypeTextualNotationBuilder.BuildSysMLTypePrefix(poco, writerContext, stringBuilder);
             stringBuilder.Append("struct ");
-            ClassifierTextualNotationBuilder.BuildClassifierDeclaration(poco, writerContext, stringBuilder);
-            TypeTextualNotationBuilder.BuildTypeBody(poco, writerContext, stringBuilder);
+            ClassifierTextualNotationBuilder.BuildSysMLClassifierDeclaration(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildSysMLTypeBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Structure when KerML is written
+        /// <para>Structure=TypePrefix'struct'ClassifierDeclarationTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Structures.IStructure" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLStructure(SysML2.NET.Core.POCO.Kernel.Structures.IStructure poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            TypeTextualNotationBuilder.BuildKerMLTypePrefix(poco, writerContext, stringBuilder);
+            stringBuilder.Append("struct ");
+            ClassifierTextualNotationBuilder.BuildKerMLClassifierDeclaration(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildKerMLTypeBody(poco, writerContext, stringBuilder);
 
         }
     }

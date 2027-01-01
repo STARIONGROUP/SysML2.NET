@@ -44,7 +44,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             }
 
             stringBuilder.Append(' ');
-            RelationshipTextualNotationBuilder.BuildRelationshipBody(poco, writerContext, stringBuilder);
+            RelationshipTextualNotationBuilder.BuildSysMLRelationshipBody(poco, writerContext, stringBuilder);
 
         }
     }

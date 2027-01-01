@@ -16,6 +16,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
     using HandlebarsDotNet;
 
     using SysML2.NET.CodeGenerator.Extensions;
+    using SysML2.NET.CodeGenerator.Grammar;
     using SysML2.NET.CodeGenerator.Grammar.Model;
 
     using uml4net.Classification;
@@ -215,7 +216,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                 return;
             }
 
-            writer.WriteSafeString($"Build{ruleName}HandCoded({ruleGenerationContext.CurrentVariableName ?? "poco"}, writerContext, stringBuilder);");
+            writer.WriteSafeString($"Build{GrammarCombiner.QuerySourceRuleName(ruleName)}HandCoded({ruleGenerationContext.CurrentVariableName ?? "poco"}, writerContext, stringBuilder);");
         }
 
         /// <summary>
@@ -270,12 +271,34 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                     case GroupElement groupElement when !GroupCanConsumeTargetCursor(groupElement, targetPropertyName):
                         continue;
 
+                    case GroupElement { IsOptional: false, IsCollection: false } mandatoryGroup when QueryConsumesOneElementInEachAlternative(mandatoryGroup, targetPropertyName):
+                        consumptionAssignments.Add(new AssignmentElement { Property = targetPropertyName, Operator = "+=" });
+                        return consumptionAssignments;
+
                     default:
                         return consumptionAssignments;
                 }
             }
 
             return consumptionAssignments;
+        }
+
+        /// <summary>
+        /// Determines whether every alternative of <paramref name="groupElement" /> consumes exactly one element of
+        /// <paramref name="targetPropertyName" />, so that the group stands for one cursor position of unknown type.
+        /// </summary>
+        /// <param name="groupElement">The mandatory group.</param>
+        /// <param name="targetPropertyName">The property name whose <c>+=</c> consumptions are counted.</param>
+        /// <returns>True when each alternative holds one mandatory <c>+=</c> on the property and nothing else that could consume.</returns>
+        private static bool QueryConsumesOneElementInEachAlternative(GroupElement groupElement, string targetPropertyName)
+        {
+            return groupElement.Alternatives.Count != 0 && groupElement.Alternatives.All(alternative =>
+                alternative.Elements.All(element => element is AssignmentElement or TerminalElement or NonParsingAssignmentElement)
+                && alternative.Elements.OfType<AssignmentElement>().Count(assignment =>
+                    assignment is { Operator: "+=", IsOptional: false, IsCollection: false }
+                    && string.Equals(assignment.Property, targetPropertyName, StringComparison.OrdinalIgnoreCase)) == 1
+                && alternative.Elements.OfType<AssignmentElement>().Count(assignment =>
+                    string.Equals(assignment.Property, targetPropertyName, StringComparison.OrdinalIgnoreCase)) == 1);
         }
 
         /// <summary>
@@ -467,6 +490,11 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         /// <returns>The lambda predicate, or <see langword="null" /> when the rule is not discriminating.</returns>
         private static string ResolveRoleBasedPredicate(TextualNotationRule referencedRule, IClass targetClass, RuleGenerationContext ruleGenerationContext)
         {
+            if (GrammarCombiner.QuerySourceRuleName(referencedRule.RuleName) is "OwnedMultiplicity" or "OwnedCrossFeatureMember" or "SatisfactionSubjectMember")
+            {
+                return $"candidate => candidate.{QueryMembershipGuard(referencedRule.RuleName)}";
+            }
+
             return ResolvePinnedConstantPredicate(referencedRule, targetClass)
                    ?? ResolveStructuralSignaturePredicate(referencedRule, targetClass, ruleGenerationContext);
         }
@@ -681,6 +709,14 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                                     {
                                         var consumptionAssignment = consumptionAssignments[consumptionIndex];
 
+                                        // A group position has no type to test, so a hand-coded guard decides whether the optional element is there.
+                                        if (consumptionAssignment.Value == null)
+                                        {
+                                            var optionalRuleName = (consumptionAssignments[0].Value as NonTerminalElement)?.Name;
+                                            conditionParts.Add($"poco.IsValidFor{GrammarCombiner.QuerySourceRuleName(consumptionAssignments[0].TextualNotationRule?.RuleName)}{GrammarCombiner.QuerySourceRuleName(optionalRuleName)}(writerContext)");
+                                            continue;
+                                        }
+
                                         // A role-based part holds regardless of cursor position, so a positional tail-walk conjunct no
                                         // longer lines up with it and would reintroduce the silent drop.
                                         if (emittedPinnedCondition && !elements.Contains(consumptionAssignment))
@@ -703,6 +739,14 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                                         var cursorAccess = consumptionIndex == 0
                                             ? $"{iterator.CursorVariableName}.Current"
                                             : $"{iterator.CursorVariableName}.GetNext({consumptionIndex})";
+
+                                        var guard = QueryMembershipGuard(consumptionAssignment);
+
+                                        if (guard != null)
+                                        {
+                                            conditionParts.Add($"{cursorAccess}.{guard}");
+                                            continue;
+                                        }
 
                                         var typeName = ResolveAssignmentTargetTypeName(consumptionAssignment, umlClass, ruleGenerationContext);
 
@@ -890,7 +934,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             }
 
             return IsGuardedBodyItemRule(nonTerminals[0].Name)
-                ? $"{existingCursor.CursorVariableName}.Current is SysML2.NET.Core.POCO.Root.Elements.IRelationship optionalBodyCandidate && optionalBodyCandidate.IsValidFor{nonTerminals[0].Name}(writerContext)"
+                ? $"{existingCursor.CursorVariableName}.Current is SysML2.NET.Core.POCO.Root.Elements.IRelationship optionalBodyCandidate && optionalBodyCandidate.IsValidFor{GrammarCombiner.QuerySourceRuleName(nonTerminals[0].Name)}(writerContext)"
                 : $"{existingCursor.CursorVariableName}.Current != null";
         }
 
@@ -1300,12 +1344,14 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             var chainTypeName = chainTargetClass.QueryFullyQualifiedTypeName();
             var chainVarName = $"chained{resolvedPropertyName}As{chainTargetClass.Name}";
 
-            var builderCallString = typeTarget == ruleGenerationContext.NamedElementToGenerate.Name ? $"Build{chainNonTerminal.Name}({chainVarName}, writerContext, stringBuilder);" 
-                : $"{typeTarget}TextualNotationBuilder.Build{chainNonTerminal.Name}({chainVarName}, writerContext, stringBuilder);";
+            var builderCallString = typeTarget == ruleGenerationContext.NamedElementToGenerate.Name ? $"{ruleGenerationContext.QueryBuilderMethodName(chainNonTerminal.Name)}({chainVarName}, writerContext, stringBuilder);" 
+                : $"{typeTarget}TextualNotationBuilder.{ruleGenerationContext.QueryBuilderMethodName(chainNonTerminal.Name)}({chainVarName}, writerContext, stringBuilder);";
 
             writer.WriteSafeString($"if ({variableName}.{resolvedContainmentName}.Contains({variableName}.{resolvedPropertyName}) && {variableName}.{resolvedPropertyName} is {chainTypeName} {chainVarName}){Environment.NewLine}");
             writer.WriteSafeString($"{{{Environment.NewLine}");
             writer.WriteSafeString($"{builderCallString}{Environment.NewLine}");
+            writer.WriteSafeString($"var {chainVarName}Cursor = writerContext.CursorCache.GetOrCreateCursor({variableName}.Id, \"{resolvedContainmentName.LowerCaseFirstLetter()}\", {variableName}.{resolvedContainmentName});{Environment.NewLine}");
+            writer.WriteSafeString($"{Environment.NewLine}if (ReferenceEquals({chainVarName}Cursor.Current, {chainVarName})){Environment.NewLine}{{{Environment.NewLine}{chainVarName}Cursor.Move();{Environment.NewLine}}}{Environment.NewLine}");
             writer.WriteSafeString($"}}{Environment.NewLine}");
             writer.WriteSafeString($"else if ({variableName}.{resolvedPropertyName} != null){Environment.NewLine}");
             writer.WriteSafeString($"{{{Environment.NewLine}");
@@ -1413,7 +1459,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
             writer.WriteSafeString($"if ({variableName} is {subclassTypeName} {patternVariableName}){Environment.NewLine}");
             writer.WriteSafeString($"{{{Environment.NewLine}");
-            writer.WriteSafeString($"{subclass.Name}TextualNotationBuilder.Build{nonTerminalElement.Name}({patternVariableName}, writerContext, stringBuilder);{Environment.NewLine}");
+            writer.WriteSafeString($"{subclass.Name}TextualNotationBuilder.{ruleGenerationContext.QueryBuilderMethodName(nonTerminalElement.Name)}({patternVariableName}, writerContext, stringBuilder);{Environment.NewLine}");
             writer.WriteSafeString($"}}{Environment.NewLine}");
 
             // A NonTerminal-valued assignment emits its own null guard inside ProcessAssignmentElement;
@@ -1510,8 +1556,8 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             var elementVariableName = $"elementAs{elementTypeTarget}";
 
             var singleElementBuilderCall = elementTypeTarget == ruleGenerationContext.NamedElementToGenerate.Name
-                ? $"Build{elementValueNonTerminal.Name}({elementVariableName}, writerContext, stringBuilder);"
-                : $"{elementTypeTarget}TextualNotationBuilder.Build{elementValueNonTerminal.Name}({elementVariableName}, writerContext, stringBuilder);";
+                ? $"{ruleGenerationContext.QueryBuilderMethodName(elementValueNonTerminal.Name)}({elementVariableName}, writerContext, stringBuilder);"
+                : $"{elementTypeTarget}TextualNotationBuilder.{ruleGenerationContext.QueryBuilderMethodName(elementValueNonTerminal.Name)}({elementVariableName}, writerContext, stringBuilder);";
 
             writer.WriteSafeString($"if ({variableName}.{propertyAccessor}.OfType<{elementTypeName}>().Count() == 1 && {cursor.CursorVariableName}.Current is {elementTypeName} {elementVariableName}){Environment.NewLine}");
             writer.WriteSafeString($"{{{Environment.NewLine}");
@@ -1629,7 +1675,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
             var collectionPropertyNames = nonTerminalRule.QueryCollectionPropertyNames(ruleGenerationContext.AllRules);
 
-            if (collectionPropertyNames.Count == 0)
+            if (collectionPropertyNames.Count != 1)
             {
                 var handCodedRuleName = firstAlt.TextualNotationRule.RuleName;
                 EmitHandCodedFallback(writer, handCodedRuleName, ruleGenerationContext);
@@ -1654,11 +1700,23 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             // `*` loop must defer to an IsValidFor{XBodyItem} predicate instead of a bare non-null test.
             var requiresIsValidForGuard = IsGuardedBodyItemRule(collectionNonTerminals[0].Name);
             var guardCallSuffix = requiresIsValidForGuard
-                ? $".IsValidFor{collectionNonTerminals[0].Name}(writerContext)"
+                ? $".IsValidFor{GrammarCombiner.QuerySourceRuleName(collectionNonTerminals[0].Name)}(writerContext)"
                 : string.Empty;
 
-            writer.WriteSafeString(requiresIsValidForGuard ? $"if (writerContext.CursorCache.GetOrCreateCursor(poco.Id, \"{targetProperty.Name}\", poco.{propertyAccessName}).Current is not SysML2.NET.Core.POCO.Root.Elements.IRelationship emptyBodyCandidate || !emptyBodyCandidate{guardCallSuffix}){Environment.NewLine}"
-                : $"if(writerContext.CursorCache.GetOrCreateCursor(poco.Id, \"{targetProperty.Name}\", poco.{propertyAccessName}).Current == null){Environment.NewLine}");
+            var nothingToWriteCondition = requiresIsValidForGuard
+                ? $"writerContext.CursorCache.GetOrCreateCursor(poco.Id, \"{targetProperty.Name}\", poco.{propertyAccessName}).Current is not SysML2.NET.Core.POCO.Root.Elements.IRelationship emptyBodyCandidate || !emptyBodyCandidate{guardCallSuffix}"
+                : $"writerContext.CursorCache.GetOrCreateCursor(poco.Id, \"{targetProperty.Name}\", poco.{propertyAccessName}).Current == null";
+
+            var keywordConditions = QueryBodyKeywordProperties(umlClass, secondAlt, ruleGenerationContext)
+                .Select(property => $"!{property.QueryIfStatementContentForNonEmpty("poco")}")
+                .ToList();
+
+            if (keywordConditions.Count != 0)
+            {
+                nothingToWriteCondition = string.Join(" && ", [..keywordConditions, requiresIsValidForGuard ? $"({nothingToWriteCondition})" : nothingToWriteCondition]);
+            }
+
+            writer.WriteSafeString($"if ({nothingToWriteCondition}){Environment.NewLine}");
 
             writer.WriteSafeString($"{{{Environment.NewLine}");
             writer.WriteSafeString($"stringBuilder.AppendLine(\"{terminalValue}\");{Environment.NewLine}");
@@ -1715,6 +1773,26 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             }
 
             writer.WriteSafeString($"}}{Environment.NewLine}");
+        }
+
+        /// <summary>
+        /// Queries the properties that a keyword before the items of a body sets, such as <c>isParallel ?= 'parallel'</c>, which only the
+        /// form with the braces can express.
+        /// </summary>
+        /// <param name="umlClass">The <see cref="IClass"/> that the rule targets</param>
+        /// <param name="bodyAlternative">The <see cref="Alternatives"/> of the form with the braces</param>
+        /// <param name="ruleGenerationContext">The active <see cref="RuleGenerationContext"/></param>
+        /// <returns>The properties, in the order of the grammar</returns>
+        private static List<IProperty> QueryBodyKeywordProperties(IClass umlClass, Alternatives bodyAlternative, RuleGenerationContext ruleGenerationContext)
+        {
+            var elements = bodyAlternative.Elements.Where(element => element is not NonTerminalElement { IsCollection: true }).ToList();
+            var propertyNames = new List<string>();
+            RuleQueryUtilities.CollectBooleanAssignmentProperties(elements, ruleGenerationContext.AllRules, propertyNames, [], isConditional: false, includeConditional: true);
+
+            return [..propertyNames
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Select(propertyName => umlClass.QueryAllProperties().SingleOrDefault(property => string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase)))
+                .Where(property => property != null)];
         }
 
         /// <summary>
@@ -1876,7 +1954,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         /// <returns><c>true</c> if the codegen should emit a hand-coded <c>IsValidFor{Rule}</c> guard</returns>
         private static bool RequiresHandCodedAlternativeGuard(string alternativeRuleName)
         {
-            return string.Equals(alternativeRuleName, "FunctionOperationExpression", StringComparison.Ordinal)
+            return string.Equals(GrammarCombiner.QuerySourceRuleName(alternativeRuleName), "FunctionOperationExpression", StringComparison.Ordinal)
                 || string.Equals(alternativeRuleName, "DefaultInterfaceEnd", StringComparison.Ordinal);
         }
 
@@ -1885,7 +1963,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         /// body shape and must be supplied by a hand-coded <c>IsValidFor{Rule}</c> guard.
         /// </summary>
         /// <remarks>
-        /// Currently <c>PrefixMetadataMember</c>. The synthesised guard tests only the shape the rule states
+        /// <c>PrefixMetadataMember</c> and <c>PrefixMetadataAnnotation</c>. The synthesised guard tests only the shape the rule states
         /// — an <c>OwningMembership</c> whose <c>ownedRelatedElement</c> contains a <c>MetadataUsage</c> — but
         /// what makes the prefix form applicable is what the usage does NOT own. <c>PrefixMetadataUsage :
         /// MetadataUsage = ownedRelationship += OwnedFeatureTyping</c> has no <c>MetadataUsageDeclaration</c>
@@ -1898,7 +1976,34 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         /// <returns><c>true</c> if the codegen should emit a hand-coded <c>IsValidFor{Rule}</c> guard</returns>
         private static bool RequiresHandCodedContentGuard(string contentRuleName)
         {
-            return string.Equals(contentRuleName, "PrefixMetadataMember", StringComparison.Ordinal);
+            return GrammarCombiner.QuerySourceRuleName(contentRuleName) is "PrefixMetadataMember" or "PrefixMetadataAnnotation";
+        }
+
+        /// <summary>
+        /// Queries the hand-coded guard that decides whether an element is what an assignment refers to.
+        /// </summary>
+        /// <param name="assignmentElement">The <c>+=</c> assignment</param>
+        /// <returns>The call of the extension method, or <see langword="null" /> when the types alone decide</returns>
+        private static string QueryMembershipGuard(AssignmentElement assignmentElement)
+        {
+            return assignmentElement.Value is NonTerminalElement nonTerminalElement ? QueryMembershipGuard(nonTerminalElement.Name) : null;
+        }
+
+        /// <summary>
+        /// Queries the hand-coded guard of a rule for a membership that its types do not tell apart from a member of the body.
+        /// </summary>
+        /// <param name="ruleName">The name of the KEBNF rule</param>
+        /// <returns>The call of the extension method, or <see langword="null" /> when the types alone decide</returns>
+        private static string QueryMembershipGuard(string ruleName)
+        {
+            return GrammarCombiner.QuerySourceRuleName(ruleName) switch
+            {
+                "OwnedMultiplicity" => "IsOwnedMultiplicity(writerContext)",
+                "MultiplicityExpressionMember" => "IsMultiplicityBound()",
+                "OwnedCrossFeatureMember" => "IsOwnedCrossFeatureMember()",
+                "SatisfactionSubjectMember" => "IsSatisfactionSubjectMember(writerContext)",
+                _ => null
+            };
         }
     }
 }

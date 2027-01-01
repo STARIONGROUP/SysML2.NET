@@ -53,6 +53,15 @@ namespace SysML2.NET.CodeGenerator.Tests.Extensions
                 Assert.That(GrammarErrata.ApplyProductions(corrected), Is.EqualTo(corrected));
             }
 
+            const string typeFeaturingOriginal = "TypeFeaturingPart : Feature =\r\n    'featured' 'by' ownedRelationship += OwnedTypeFeaturing\r\n    ( ',' ownedTypeFeaturing += OwnedTypeFeaturing )*";
+            const string featureInvertingOriginal = "    'of'\r\n    ( invertingFeature = [QualifiedName]\r\n    | ownedRelatedElement += OwnedFeatureChain\r\n      { ownedRelatedElement += invertingFeature }\r\n    )";
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(GrammarErrata.ApplyProductions(typeFeaturingOriginal), Does.Contain("( ',' ownedRelationship += OwnedTypeFeaturing )*").And.Not.Contain("ownedTypeFeaturing"));
+                Assert.That(GrammarErrata.ApplyProductions(featureInvertingOriginal), Does.Contain("| invertingFeature = OwnedFeatureChain").And.Not.Contain("| ownedRelatedElement += OwnedFeatureChain"));
+            }
+
             // The correction is applied verbatim wherever it appears, leaving surrounding text intact.
             var embedded = GrammarErrata.ApplyProductions($"// leading\r\n{CaseBodyItemOriginal}\r\n// trailing");
 

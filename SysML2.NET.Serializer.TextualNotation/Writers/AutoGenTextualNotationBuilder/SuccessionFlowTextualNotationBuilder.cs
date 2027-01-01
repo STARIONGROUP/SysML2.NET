@@ -24,19 +24,54 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class SuccessionFlowTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule SuccessionFlow
-        /// <para>SuccessionFlow=FeaturePrefix'succession''flow'FlowDeclarationTypeBody</para>
+        /// Builds the Textual Notation string for the rule SuccessionFlow in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Interactions.ISuccessionFlow" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildSuccessionFlow(SysML2.NET.Core.POCO.Kernel.Interactions.ISuccessionFlow poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            SharedTextualNotationBuilder.BuildFeaturePrefix(poco, writerContext, stringBuilder);
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLSuccessionFlow(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLSuccessionFlow(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule SuccessionFlow when SysML is written
+        /// <para>SuccessionFlow=FeaturePrefix'succession''flow'FlowDeclarationTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Interactions.ISuccessionFlow" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLSuccessionFlow(SysML2.NET.Core.POCO.Kernel.Interactions.ISuccessionFlow poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            SharedTextualNotationBuilder.BuildSysMLFeaturePrefix(poco, writerContext, stringBuilder);
             stringBuilder.Append("succession ");
             stringBuilder.Append("flow ");
             BuildFlowDeclarationHandCoded(poco, writerContext, stringBuilder);
-            TypeTextualNotationBuilder.BuildTypeBody(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildSysMLTypeBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule SuccessionFlow when KerML is written
+        /// <para>SuccessionFlow=FeaturePrefix'succession''flow'FlowDeclarationTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Interactions.ISuccessionFlow" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLSuccessionFlow(SysML2.NET.Core.POCO.Kernel.Interactions.ISuccessionFlow poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            SharedTextualNotationBuilder.BuildKerMLFeaturePrefix(poco, writerContext, stringBuilder);
+            stringBuilder.Append("succession ");
+            stringBuilder.Append("flow ");
+            FlowTextualNotationBuilder.BuildKerMLFlowDeclaration(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildKerMLTypeBody(poco, writerContext, stringBuilder);
 
         }
     }

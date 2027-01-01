@@ -57,13 +57,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Core.Features.IEndFeatureMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage>().Any(), out var elementAsEndFeatureMembership0))
             {
-                EndFeatureMembershipTextualNotationBuilder.BuildConnectorEndMember(elementAsEndFeatureMembership0, writerContext, stringBuilder);
+                EndFeatureMembershipTextualNotationBuilder.BuildSysMLConnectorEndMember(elementAsEndFeatureMembership0, writerContext, stringBuilder);
             }
             stringBuilder.Append("to ");
 
             if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Core.Features.IEndFeatureMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage>().Any(), out var elementAsEndFeatureMembership1))
             {
-                EndFeatureMembershipTextualNotationBuilder.BuildConnectorEndMember(elementAsEndFeatureMembership1, writerContext, stringBuilder);
+                EndFeatureMembershipTextualNotationBuilder.BuildSysMLConnectorEndMember(elementAsEndFeatureMembership1, writerContext, stringBuilder);
             }
 
         }
@@ -82,13 +82,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Core.Features.IEndFeatureMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage>().Any(), out var elementAsEndFeatureMembership0))
             {
-                EndFeatureMembershipTextualNotationBuilder.BuildConnectorEndMember(elementAsEndFeatureMembership0, writerContext, stringBuilder);
+                EndFeatureMembershipTextualNotationBuilder.BuildSysMLConnectorEndMember(elementAsEndFeatureMembership0, writerContext, stringBuilder);
             }
             stringBuilder.Append(", ");
 
             if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Core.Features.IEndFeatureMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage>().Any(), out var elementAsEndFeatureMembership1))
             {
-                EndFeatureMembershipTextualNotationBuilder.BuildConnectorEndMember(elementAsEndFeatureMembership1, writerContext, stringBuilder);
+                EndFeatureMembershipTextualNotationBuilder.BuildSysMLConnectorEndMember(elementAsEndFeatureMembership1, writerContext, stringBuilder);
             }
 
             while (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IEndFeatureMembership endFeatureMembershipGuard && endFeatureMembershipGuard.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage>().Any())
@@ -100,7 +100,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                     if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IEndFeatureMembership elementAsEndFeatureMembership)
                     {
-                        EndFeatureMembershipTextualNotationBuilder.BuildConnectorEndMember(elementAsEndFeatureMembership, writerContext, stringBuilder);
+                        EndFeatureMembershipTextualNotationBuilder.BuildSysMLConnectorEndMember(elementAsEndFeatureMembership, writerContext, stringBuilder);
                     }
                 }
                 ownedRelationshipCursor.Move();

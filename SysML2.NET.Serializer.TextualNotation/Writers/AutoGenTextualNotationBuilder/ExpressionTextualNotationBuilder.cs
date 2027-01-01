@@ -24,41 +24,59 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class ExpressionTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule OwnedExpression
-        /// <para>OwnedExpression:Expression=ConditionalExpression|ConditionalBinaryOperatorExpression|BinaryOperatorExpression|UnaryOperatorExpression|ClassificationExpression|MetaclassificationExpression|ExtentExpression|PrimaryExpression</para>
+        /// Builds the Textual Notation string for the rule OwnedExpression in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildOwnedExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLOwnedExpression(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLOwnedExpression(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule OwnedExpression when SysML is written
+        /// <para>OwnedExpression:Expression=ConditionalExpression|ConditionalBinaryOperatorExpression|BinaryOperatorExpression|UnaryOperatorExpression|ClassificationExpression|MetaclassificationExpression|ExtentExpression|PrimaryExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLOwnedExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             var operatorParensNeeded = writerContext.EmitOperatorParentheses && writerContext.OperatorContextStack.Count > 0 && SysML2.NET.Serializer.TextualNotation.Writers.OperatorPrecedence.NeedsParenthesesAsOperand(writerContext.OperatorContextStack.Peek(), poco);
             if (operatorParensNeeded) { stringBuilder.Append('('); }
             switch (poco)
             {
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionConditionalExpression when pocoOperatorExpressionConditionalExpression.IsValidForConditionalExpression(writerContext):
-                    OperatorExpressionTextualNotationBuilder.BuildConditionalExpression(pocoOperatorExpressionConditionalExpression, writerContext, stringBuilder);
+                    OperatorExpressionTextualNotationBuilder.BuildSysMLConditionalExpression(pocoOperatorExpressionConditionalExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionConditionalBinaryOperatorExpression when pocoOperatorExpressionConditionalBinaryOperatorExpression.IsValidForConditionalBinaryOperatorExpression(writerContext):
-                    OperatorExpressionTextualNotationBuilder.BuildConditionalBinaryOperatorExpression(pocoOperatorExpressionConditionalBinaryOperatorExpression, writerContext, stringBuilder);
+                    OperatorExpressionTextualNotationBuilder.BuildSysMLConditionalBinaryOperatorExpression(pocoOperatorExpressionConditionalBinaryOperatorExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionBinaryOperatorExpression when pocoOperatorExpressionBinaryOperatorExpression.IsValidForBinaryOperatorExpression(writerContext):
-                    OperatorExpressionTextualNotationBuilder.BuildBinaryOperatorExpression(pocoOperatorExpressionBinaryOperatorExpression, writerContext, stringBuilder);
+                    OperatorExpressionTextualNotationBuilder.BuildSysMLBinaryOperatorExpression(pocoOperatorExpressionBinaryOperatorExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionUnaryOperatorExpression when pocoOperatorExpressionUnaryOperatorExpression.IsValidForUnaryOperatorExpression(writerContext):
-                    OperatorExpressionTextualNotationBuilder.BuildUnaryOperatorExpression(pocoOperatorExpressionUnaryOperatorExpression, writerContext, stringBuilder);
+                    OperatorExpressionTextualNotationBuilder.BuildSysMLUnaryOperatorExpression(pocoOperatorExpressionUnaryOperatorExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionClassificationExpression when pocoOperatorExpressionClassificationExpression.IsValidForClassificationExpression(writerContext):
-                    OperatorExpressionTextualNotationBuilder.BuildClassificationExpression(pocoOperatorExpressionClassificationExpression, writerContext, stringBuilder);
+                    OperatorExpressionTextualNotationBuilder.BuildSysMLClassificationExpression(pocoOperatorExpressionClassificationExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionMetaclassificationExpression when pocoOperatorExpressionMetaclassificationExpression.IsValidForMetaclassificationExpression(writerContext):
-                    OperatorExpressionTextualNotationBuilder.BuildMetaclassificationExpression(pocoOperatorExpressionMetaclassificationExpression, writerContext, stringBuilder);
+                    OperatorExpressionTextualNotationBuilder.BuildSysMLMetaclassificationExpression(pocoOperatorExpressionMetaclassificationExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionExtentExpression when (pocoOperatorExpressionExtentExpression.Operator == "all" && writerContext.CursorCache.GetOrCreateCursor(pocoOperatorExpressionExtentExpression.Id, "ownedRelationship", pocoOperatorExpressionExtentExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership):
                     OperatorExpressionTextualNotationBuilder.BuildExtentExpression(pocoOperatorExpressionExtentExpression, writerContext, stringBuilder);
                     break;
                 default:
-                    BuildPrimaryExpression(poco, writerContext, stringBuilder);
+                    BuildSysMLPrimaryExpression(poco, writerContext, stringBuilder);
                     break;
             }
             if (operatorParensNeeded) { stringBuilder.Append(") "); }
@@ -66,85 +84,157 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule PrimaryExpression
-        /// <para>PrimaryExpression:Expression=FeatureChainExpression|NonFeatureChainPrimaryExpression</para>
+        /// Builds the Textual Notation string for the rule PrimaryExpression in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildPrimaryExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLPrimaryExpression(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLPrimaryExpression(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule PrimaryExpression when SysML is written
+        /// <para>PrimaryExpression:Expression=FeatureChainExpression|NonFeatureChainPrimaryExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLPrimaryExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             switch (poco)
             {
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureChainExpression pocoFeatureChainExpressionFeatureChainExpression when writerContext.CursorCache.GetOrCreateCursor(pocoFeatureChainExpressionFeatureChainExpression.Id, "ownedRelationship", pocoFeatureChainExpressionFeatureChainExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership:
-                    FeatureChainExpressionTextualNotationBuilder.BuildFeatureChainExpression(pocoFeatureChainExpressionFeatureChainExpression, writerContext, stringBuilder);
+                    FeatureChainExpressionTextualNotationBuilder.BuildSysMLFeatureChainExpression(pocoFeatureChainExpressionFeatureChainExpression, writerContext, stringBuilder);
                     break;
                 default:
-                    BuildNonFeatureChainPrimaryExpression(poco, writerContext, stringBuilder);
+                    BuildSysMLNonFeatureChainPrimaryExpression(poco, writerContext, stringBuilder);
                     break;
             }
 
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule NonFeatureChainPrimaryExpression
-        /// <para>NonFeatureChainPrimaryExpression:Expression=BracketExpression|IndexExpression|SequenceExpression|SelectExpression|CollectExpression|FunctionOperationExpression|BaseExpression</para>
+        /// Builds the Textual Notation string for the rule NonFeatureChainPrimaryExpression in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildNonFeatureChainPrimaryExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLNonFeatureChainPrimaryExpression(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLNonFeatureChainPrimaryExpression(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule NonFeatureChainPrimaryExpression when SysML is written
+        /// <para>NonFeatureChainPrimaryExpression:Expression=BracketExpression|IndexExpression|SequenceExpression|SelectExpression|CollectExpression|FunctionOperationExpression|BaseExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLNonFeatureChainPrimaryExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             switch (poco)
             {
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IIndexExpression pocoIndexExpressionIndexExpression when writerContext.CursorCache.GetOrCreateCursor(pocoIndexExpressionIndexExpression.Id, "ownedRelationship", pocoIndexExpressionIndexExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership:
-                    IndexExpressionTextualNotationBuilder.BuildIndexExpression(pocoIndexExpressionIndexExpression, writerContext, stringBuilder);
+                    IndexExpressionTextualNotationBuilder.BuildSysMLIndexExpression(pocoIndexExpressionIndexExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.ISelectExpression pocoSelectExpressionSelectExpression when writerContext.CursorCache.GetOrCreateCursor(pocoSelectExpressionSelectExpression.Id, "ownedRelationship", pocoSelectExpressionSelectExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership:
-                    SelectExpressionTextualNotationBuilder.BuildSelectExpression(pocoSelectExpressionSelectExpression, writerContext, stringBuilder);
+                    SelectExpressionTextualNotationBuilder.BuildSysMLSelectExpression(pocoSelectExpressionSelectExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.ICollectExpression pocoCollectExpressionCollectExpression when writerContext.CursorCache.GetOrCreateCursor(pocoCollectExpressionCollectExpression.Id, "ownedRelationship", pocoCollectExpressionCollectExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership:
-                    CollectExpressionTextualNotationBuilder.BuildCollectExpression(pocoCollectExpressionCollectExpression, writerContext, stringBuilder);
+                    CollectExpressionTextualNotationBuilder.BuildSysMLCollectExpression(pocoCollectExpressionCollectExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionBracketExpression when (writerContext.CursorCache.GetOrCreateCursor(pocoOperatorExpressionBracketExpression.Id, "ownedRelationship", pocoOperatorExpressionBracketExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership && pocoOperatorExpressionBracketExpression.Operator == "["):
-                    OperatorExpressionTextualNotationBuilder.BuildBracketExpression(pocoOperatorExpressionBracketExpression, writerContext, stringBuilder);
+                    OperatorExpressionTextualNotationBuilder.BuildSysMLBracketExpression(pocoOperatorExpressionBracketExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IInvocationExpression pocoInvocationExpressionFunctionOperationExpression when pocoInvocationExpressionFunctionOperationExpression.IsValidForFunctionOperationExpression(writerContext):
-                    InvocationExpressionTextualNotationBuilder.BuildFunctionOperationExpression(pocoInvocationExpressionFunctionOperationExpression, writerContext, stringBuilder);
+                    InvocationExpressionTextualNotationBuilder.BuildSysMLFunctionOperationExpression(pocoInvocationExpressionFunctionOperationExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Functions.IExpression pocoExpressionSequenceExpression when pocoExpressionSequenceExpression.IsValidForSequenceExpression(writerContext):
-                    BuildSequenceExpression(pocoExpressionSequenceExpression, writerContext, stringBuilder);
+                    BuildSysMLSequenceExpression(pocoExpressionSequenceExpression, writerContext, stringBuilder);
                     break;
                 default:
-                    BuildBaseExpression(poco, writerContext, stringBuilder);
+                    BuildSysMLBaseExpression(poco, writerContext, stringBuilder);
                     break;
             }
 
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule SequenceExpression
-        /// <para>SequenceExpression:Expression='('SequenceExpressionList')'</para>
+        /// Builds the Textual Notation string for the rule SequenceExpression in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildSequenceExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLSequenceExpression(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLSequenceExpression(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule SequenceExpression when SysML is written
+        /// <para>SequenceExpression:Expression='('SequenceExpressionList')'</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLSequenceExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             stringBuilder.Append("(");
-            BuildSequenceExpressionList(poco, writerContext, stringBuilder);
+            BuildSysMLSequenceExpressionList(poco, writerContext, stringBuilder);
             stringBuilder.Append(") ");
 
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule SequenceExpressionList
-        /// <para>SequenceExpressionList:Expression=OwnedExpression','?|SequenceOperatorExpression</para>
+        /// Builds the Textual Notation string for the rule SequenceExpressionList in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildSequenceExpressionList(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLSequenceExpressionList(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLSequenceExpressionList(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule SequenceExpressionList when SysML is written
+        /// <para>SequenceExpressionList:Expression=OwnedExpression','?|SequenceOperatorExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLSequenceExpressionList(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             BuildSequenceExpressionListHandCoded(poco, writerContext, stringBuilder);
         }
@@ -174,21 +264,39 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule BaseExpression
-        /// <para>BaseExpression:Expression=NullExpression|LiteralExpression|FeatureReferenceExpression|MetadataAccessExpression|InvocationExpression|ConstructorExpression|BodyExpression</para>
+        /// Builds the Textual Notation string for the rule BaseExpression in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildBaseExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLBaseExpression(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLBaseExpression(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule BaseExpression when SysML is written
+        /// <para>BaseExpression:Expression=NullExpression|LiteralExpression|FeatureReferenceExpression|MetadataAccessExpression|InvocationExpression|ConstructorExpression|BodyExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLBaseExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             switch (poco)
             {
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IInvocationExpression pocoInvocationExpression:
-                    InvocationExpressionTextualNotationBuilder.BuildInvocationExpression(pocoInvocationExpression, writerContext, stringBuilder);
+                    InvocationExpressionTextualNotationBuilder.BuildSysMLInvocationExpression(pocoInvocationExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IConstructorExpression pocoConstructorExpression:
-                    ConstructorExpressionTextualNotationBuilder.BuildConstructorExpression(pocoConstructorExpression, writerContext, stringBuilder);
+                    ConstructorExpressionTextualNotationBuilder.BuildSysMLConstructorExpression(pocoConstructorExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.INullExpression pocoNullExpression:
                     NullExpressionTextualNotationBuilder.BuildNullExpression(pocoNullExpression, writerContext, stringBuilder);
@@ -197,10 +305,10 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                     LiteralExpressionTextualNotationBuilder.BuildLiteralExpression(pocoLiteralExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureReferenceExpression pocoFeatureReferenceExpressionFeatureReferenceExpression when pocoFeatureReferenceExpressionFeatureReferenceExpression.IsValidForFeatureReferenceExpression(writerContext):
-                    FeatureReferenceExpressionTextualNotationBuilder.BuildFeatureReferenceExpression(pocoFeatureReferenceExpressionFeatureReferenceExpression, writerContext, stringBuilder);
+                    FeatureReferenceExpressionTextualNotationBuilder.BuildSysMLFeatureReferenceExpression(pocoFeatureReferenceExpressionFeatureReferenceExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureReferenceExpression pocoFeatureReferenceExpression:
-                    FeatureReferenceExpressionTextualNotationBuilder.BuildBodyExpression(pocoFeatureReferenceExpression, writerContext, stringBuilder);
+                    FeatureReferenceExpressionTextualNotationBuilder.BuildSysMLBodyExpression(pocoFeatureReferenceExpression, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Expressions.IMetadataAccessExpression pocoMetadataAccessExpression:
                     MetadataAccessExpressionTextualNotationBuilder.BuildMetadataAccessExpression(pocoMetadataAccessExpression, writerContext, stringBuilder);
@@ -210,13 +318,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule ExpressionBody
-        /// <para>ExpressionBody:Expression='{'FunctionBodyPart'}'</para>
+        /// Builds the Textual Notation string for the rule ExpressionBody in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildExpressionBody(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLExpressionBody(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLExpressionBody(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule ExpressionBody when SysML is written
+        /// <para>ExpressionBody:Expression='{'FunctionBodyPart'}'</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLExpressionBody(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             stringBuilder.EnterInlineBlock();
             try
@@ -224,7 +350,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 stringBuilder.Append(' ');
                 stringBuilder.AppendLine("{");
                 stringBuilder.IncreaseIndent();
-                TypeTextualNotationBuilder.BuildFunctionBodyPart(poco, writerContext, stringBuilder);
+                TypeTextualNotationBuilder.BuildSysMLFunctionBodyPart(poco, writerContext, stringBuilder);
                 stringBuilder.DecreaseIndent();
                 stringBuilder.AppendLine("}");
             }
@@ -237,24 +363,253 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule Expression
-        /// <para>Expression=FeaturePrefix'expr'FeatureDeclarationValuePart?FunctionBody</para>
+        /// Builds the Textual Notation string for the rule OwnedExpression when KerML is written
+        /// <para>OwnedExpression:Expression=ConditionalExpression|ConditionalBinaryOperatorExpression|BinaryOperatorExpression|UnaryOperatorExpression|ClassificationExpression|MetaclassificationExpression|ExtentExpression|PrimaryExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLOwnedExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            var operatorParensNeeded = writerContext.EmitOperatorParentheses && writerContext.OperatorContextStack.Count > 0 && SysML2.NET.Serializer.TextualNotation.Writers.OperatorPrecedence.NeedsParenthesesAsOperand(writerContext.OperatorContextStack.Peek(), poco);
+            if (operatorParensNeeded) { stringBuilder.Append('('); }
+            switch (poco)
+            {
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionKerMLConditionalExpression when pocoOperatorExpressionKerMLConditionalExpression.IsValidForConditionalExpression(writerContext):
+                    OperatorExpressionTextualNotationBuilder.BuildKerMLConditionalExpression(pocoOperatorExpressionKerMLConditionalExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionKerMLConditionalBinaryOperatorExpression when pocoOperatorExpressionKerMLConditionalBinaryOperatorExpression.IsValidForConditionalBinaryOperatorExpression(writerContext):
+                    OperatorExpressionTextualNotationBuilder.BuildKerMLConditionalBinaryOperatorExpression(pocoOperatorExpressionKerMLConditionalBinaryOperatorExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionKerMLBinaryOperatorExpression when pocoOperatorExpressionKerMLBinaryOperatorExpression.IsValidForBinaryOperatorExpression(writerContext):
+                    OperatorExpressionTextualNotationBuilder.BuildKerMLBinaryOperatorExpression(pocoOperatorExpressionKerMLBinaryOperatorExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionKerMLUnaryOperatorExpression when pocoOperatorExpressionKerMLUnaryOperatorExpression.IsValidForUnaryOperatorExpression(writerContext):
+                    OperatorExpressionTextualNotationBuilder.BuildKerMLUnaryOperatorExpression(pocoOperatorExpressionKerMLUnaryOperatorExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionKerMLClassificationExpression when pocoOperatorExpressionKerMLClassificationExpression.IsValidForClassificationExpression(writerContext):
+                    OperatorExpressionTextualNotationBuilder.BuildKerMLClassificationExpression(pocoOperatorExpressionKerMLClassificationExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionKerMLMetaclassificationExpression when pocoOperatorExpressionKerMLMetaclassificationExpression.IsValidForMetaclassificationExpression(writerContext):
+                    OperatorExpressionTextualNotationBuilder.BuildKerMLMetaclassificationExpression(pocoOperatorExpressionKerMLMetaclassificationExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionExtentExpression when (pocoOperatorExpressionExtentExpression.Operator == "all" && writerContext.CursorCache.GetOrCreateCursor(pocoOperatorExpressionExtentExpression.Id, "ownedRelationship", pocoOperatorExpressionExtentExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership):
+                    OperatorExpressionTextualNotationBuilder.BuildExtentExpression(pocoOperatorExpressionExtentExpression, writerContext, stringBuilder);
+                    break;
+                default:
+                    BuildKerMLPrimaryExpression(poco, writerContext, stringBuilder);
+                    break;
+            }
+            if (operatorParensNeeded) { stringBuilder.Append(") "); }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule PrimaryExpression when KerML is written
+        /// <para>PrimaryExpression:Expression=FeatureChainExpression|NonFeatureChainPrimaryExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLPrimaryExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            switch (poco)
+            {
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureChainExpression pocoFeatureChainExpressionKerMLFeatureChainExpression when writerContext.CursorCache.GetOrCreateCursor(pocoFeatureChainExpressionKerMLFeatureChainExpression.Id, "ownedRelationship", pocoFeatureChainExpressionKerMLFeatureChainExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership:
+                    FeatureChainExpressionTextualNotationBuilder.BuildKerMLFeatureChainExpression(pocoFeatureChainExpressionKerMLFeatureChainExpression, writerContext, stringBuilder);
+                    break;
+                default:
+                    BuildKerMLNonFeatureChainPrimaryExpression(poco, writerContext, stringBuilder);
+                    break;
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule NonFeatureChainPrimaryExpression when KerML is written
+        /// <para>NonFeatureChainPrimaryExpression:Expression=BracketExpression|IndexExpression|SequenceExpression|SelectExpression|CollectExpression|FunctionOperationExpression|BaseExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLNonFeatureChainPrimaryExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            switch (poco)
+            {
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IIndexExpression pocoIndexExpressionKerMLIndexExpression when writerContext.CursorCache.GetOrCreateCursor(pocoIndexExpressionKerMLIndexExpression.Id, "ownedRelationship", pocoIndexExpressionKerMLIndexExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership:
+                    IndexExpressionTextualNotationBuilder.BuildKerMLIndexExpression(pocoIndexExpressionKerMLIndexExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.ISelectExpression pocoSelectExpressionKerMLSelectExpression when writerContext.CursorCache.GetOrCreateCursor(pocoSelectExpressionKerMLSelectExpression.Id, "ownedRelationship", pocoSelectExpressionKerMLSelectExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership:
+                    SelectExpressionTextualNotationBuilder.BuildKerMLSelectExpression(pocoSelectExpressionKerMLSelectExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.ICollectExpression pocoCollectExpressionKerMLCollectExpression when writerContext.CursorCache.GetOrCreateCursor(pocoCollectExpressionKerMLCollectExpression.Id, "ownedRelationship", pocoCollectExpressionKerMLCollectExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership:
+                    CollectExpressionTextualNotationBuilder.BuildKerMLCollectExpression(pocoCollectExpressionKerMLCollectExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IOperatorExpression pocoOperatorExpressionKerMLBracketExpression when (writerContext.CursorCache.GetOrCreateCursor(pocoOperatorExpressionKerMLBracketExpression.Id, "ownedRelationship", pocoOperatorExpressionKerMLBracketExpression.OwnedRelationship).Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership && pocoOperatorExpressionKerMLBracketExpression.Operator == "["):
+                    OperatorExpressionTextualNotationBuilder.BuildKerMLBracketExpression(pocoOperatorExpressionKerMLBracketExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IInvocationExpression pocoInvocationExpressionKerMLFunctionOperationExpression when pocoInvocationExpressionKerMLFunctionOperationExpression.IsValidForFunctionOperationExpression(writerContext):
+                    InvocationExpressionTextualNotationBuilder.BuildKerMLFunctionOperationExpression(pocoInvocationExpressionKerMLFunctionOperationExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Functions.IExpression pocoExpressionKerMLSequenceExpression when pocoExpressionKerMLSequenceExpression.IsValidForSequenceExpression(writerContext):
+                    BuildKerMLSequenceExpression(pocoExpressionKerMLSequenceExpression, writerContext, stringBuilder);
+                    break;
+                default:
+                    BuildKerMLBaseExpression(poco, writerContext, stringBuilder);
+                    break;
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule SequenceExpression when KerML is written
+        /// <para>SequenceExpression:Expression='('SequenceExpressionList')'</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLSequenceExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            stringBuilder.Append("(");
+            BuildKerMLSequenceExpressionList(poco, writerContext, stringBuilder);
+            stringBuilder.Append(") ");
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule SequenceExpressionList when KerML is written
+        /// <para>SequenceExpressionList:Expression=OwnedExpression','?|SequenceOperatorExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLSequenceExpressionList(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            BuildSequenceExpressionListHandCoded(poco, writerContext, stringBuilder);
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule BaseExpression when KerML is written
+        /// <para>BaseExpression:Expression=NullExpression|LiteralExpression|FeatureReferenceExpression|MetadataAccessExpression|InvocationExpression|ConstructorExpression|BodyExpression</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLBaseExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            switch (poco)
+            {
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IInvocationExpression pocoInvocationExpression:
+                    InvocationExpressionTextualNotationBuilder.BuildKerMLInvocationExpression(pocoInvocationExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IConstructorExpression pocoConstructorExpression:
+                    ConstructorExpressionTextualNotationBuilder.BuildKerMLConstructorExpression(pocoConstructorExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.INullExpression pocoNullExpression:
+                    NullExpressionTextualNotationBuilder.BuildNullExpression(pocoNullExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.ILiteralExpression pocoLiteralExpression:
+                    LiteralExpressionTextualNotationBuilder.BuildLiteralExpression(pocoLiteralExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureReferenceExpression pocoFeatureReferenceExpressionKerMLFeatureReferenceExpression when pocoFeatureReferenceExpressionKerMLFeatureReferenceExpression.IsValidForFeatureReferenceExpression(writerContext):
+                    FeatureReferenceExpressionTextualNotationBuilder.BuildKerMLFeatureReferenceExpression(pocoFeatureReferenceExpressionKerMLFeatureReferenceExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureReferenceExpression pocoFeatureReferenceExpression:
+                    FeatureReferenceExpressionTextualNotationBuilder.BuildKerMLBodyExpression(pocoFeatureReferenceExpression, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Expressions.IMetadataAccessExpression pocoMetadataAccessExpression:
+                    MetadataAccessExpressionTextualNotationBuilder.BuildMetadataAccessExpression(pocoMetadataAccessExpression, writerContext, stringBuilder);
+                    break;
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule ExpressionBody when KerML is written
+        /// <para>ExpressionBody:Expression='{'FunctionBodyPart'}'</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLExpressionBody(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            stringBuilder.EnterInlineBlock();
+            try
+            {
+                stringBuilder.Append(' ');
+                stringBuilder.AppendLine("{");
+                stringBuilder.IncreaseIndent();
+                TypeTextualNotationBuilder.BuildKerMLFunctionBodyPart(poco, writerContext, stringBuilder);
+                stringBuilder.DecreaseIndent();
+                stringBuilder.AppendLine("}");
+            }
+            finally
+            {
+                stringBuilder.ExitInlineBlock();
+                stringBuilder.AppendLine();
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Expression in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            SharedTextualNotationBuilder.BuildFeaturePrefix(poco, writerContext, stringBuilder);
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLExpression(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLExpression(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Expression when SysML is written
+        /// <para>Expression=FeaturePrefix'expr'FeatureDeclarationValuePart?FunctionBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            SharedTextualNotationBuilder.BuildSysMLFeaturePrefix(poco, writerContext, stringBuilder);
             stringBuilder.Append("expr ");
-            FeatureTextualNotationBuilder.BuildFeatureDeclaration(poco, writerContext, stringBuilder);
+            FeatureTextualNotationBuilder.BuildSysMLFeatureDeclaration(poco, writerContext, stringBuilder);
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
             if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Kernel.FeatureValues.IFeatureValue || !string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName) || poco.Direction.HasValue || poco.IsDerived || poco.IsAbstract || poco.IsConstant || poco.IsOrdered || poco.IsEnd || poco.IsComposite || poco.IsPortion || poco.IsVariable || poco.IsSufficient)
             {
-                FeatureTextualNotationBuilder.BuildValuePart(poco, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLValuePart(poco, writerContext, stringBuilder);
             }
-            TypeTextualNotationBuilder.BuildFunctionBody(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildSysMLFunctionBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Expression when KerML is written
+        /// <para>Expression=FeaturePrefix'expr'FeatureDeclarationValuePart?FunctionBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Functions.IExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLExpression(SysML2.NET.Core.POCO.Kernel.Functions.IExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            SharedTextualNotationBuilder.BuildKerMLFeaturePrefix(poco, writerContext, stringBuilder);
+            stringBuilder.Append("expr ");
+            FeatureTextualNotationBuilder.BuildKerMLFeatureDeclaration(poco, writerContext, stringBuilder);
+            var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
+
+            if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Kernel.FeatureValues.IFeatureValue || !string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName) || poco.IsOrdered || poco.IsConstant || poco.IsEnd || poco.Direction.HasValue || poco.IsDerived || poco.IsAbstract || poco.IsComposite || poco.IsPortion || poco.IsVariable || poco.IsSufficient)
+            {
+                FeatureTextualNotationBuilder.BuildKerMLValuePart(poco, writerContext, stringBuilder);
+            }
+            TypeTextualNotationBuilder.BuildKerMLFunctionBody(poco, writerContext, stringBuilder);
 
         }
     }

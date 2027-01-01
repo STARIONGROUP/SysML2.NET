@@ -31,7 +31,7 @@ package ActionTest {
         snd send {
             in :>> payload = s;
         }
-        snd2 send via this to aa.target;
+        snd2 send via subactions::this to aa.target;
         bind s = snd2.payload;
     }
     action b {

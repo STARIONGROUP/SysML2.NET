@@ -59,9 +59,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             {
                 FeatureTextualNotationBuilder.BuildEndFeaturePrefix(poco, writerContext, stringBuilder);
 
-                if (ownedRelationshipCursor.Current is IOwningMembership owningMembership
-                    && owningMembership.OwnedRelatedElement.OfType<IFeature>().Any()
-                    && !owningMembership.OwnedRelatedElement.OfType<IMetadataUsage>().Any())
+                if (ownedRelationshipCursor.Current is IOwningMembership owningMembership && owningMembership.IsOwnedCrossFeatureMember())
                 {
                     OwningMembershipTextualNotationBuilder.BuildOwnedCrossFeatureMember(owningMembership, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
@@ -245,10 +243,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, OwnedRelationshipPropertyName, poco.OwnedRelationship);
 
-            var hasDeclaration = !string.IsNullOrWhiteSpace(poco.DeclaredShortName)
-                                 || !string.IsNullOrWhiteSpace(poco.DeclaredName)
-                                 || ownedRelationshipCursor.Current is ISpecialization
-                                 || ownedRelationshipCursor.Current is IConjugation;
+            var hasDeclaration = poco.HasFeatureDeclaration(writerContext);
 
             if (hasDeclaration)
             {
@@ -316,10 +311,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, OwnedRelationshipPropertyName, poco.OwnedRelationship);
 
-            var hasDeclaration = !string.IsNullOrWhiteSpace(poco.DeclaredShortName)
-                                 || !string.IsNullOrWhiteSpace(poco.DeclaredName);
-
-            if (hasDeclaration || ownedRelationshipCursor.Current is not IEndFeatureMembership)
+            if (poco.HasFeatureDeclaration(writerContext) || ownedRelationshipCursor.Current is not IEndFeatureMembership)
             {
                 // Alt 1: FeatureDeclaration ValuePart? ('of' PayloadFeatureMember)? ('from' FlowEndMember 'to' FlowEndMember)?
                 FeatureTextualNotationBuilder.BuildFeatureDeclaration(poco, writerContext, stringBuilder);
@@ -562,8 +554,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                     FeatureTextualNotationBuilder.BuildFeatureSpecialization(poco, writerContext, stringBuilder);
                 }
 
-                var multiplicityElementPresent = ownedRelationshipCursor.Current is IOwningMembership owningMembership
-                    && owningMembership.OwnedRelatedElement.OfType<IMultiplicity>().Any();
+                var multiplicityElementPresent = ownedRelationshipCursor.Current.IsOwnedMultiplicity(writerContext);
 
                 if (multiplicityElementPresent || poco.IsOrdered || !poco.IsUnique)
                 {
@@ -601,14 +592,15 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// </summary>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder"/> to append to</param>
         /// <param name="name">The raw name string as stored on the POCO; <see langword="null"/> or whitespace is a no-op</param>
-        internal static void AppendName(IndentedStringBuilder stringBuilder, string name)
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext"/> whose language decides which names are quoted</param>
+        internal static void AppendName(IndentedStringBuilder stringBuilder, string name, TextualNotationWriterContext writerContext)
         {
             if (string.IsNullOrWhiteSpace(name))
             {
                 return;
             }
 
-            stringBuilder.Append(name.QueryIsValidBasicName() ? name : name.ToUnrestrictedName());
+            stringBuilder.Append(SegmentNaming.Escape(name, writerContext.Language));
         }
 
         /// <summary>
@@ -699,28 +691,23 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Appends the shortest resolvable name of the <paramref name="target"/>
-        /// <see cref="IElement"/> for the textual notation, per KerML specification section
-        /// 8.2.3.5.
-        /// <para>This method is a thin facade over
-        /// <see cref="NameResolutionCache.Resolve" /> on the writer context's
-        /// <see cref="TextualNotationWriterContext.NameResolutionCache" />. The cache owns all
-        /// resolution state: the eager per-namespace simple-name indices, the lazy
-        /// source-POCO scope chains, and the lazy memoised resolved-emission strings. Repeated
-        /// references to the same <c>(target, source-scope)</c> pair are returned from the
-        /// memo without re-walking any chain.</para>
+        /// Appends the name of the <paramref name="target"/> <see cref="IElement"/> that <see cref="NameResolutionCache.Resolve" />
+        /// chooses at the place of the reference (KerML §8.2.3.5).
         /// </summary>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder"/> to append to</param>
         /// <param name="target">The referenced <see cref="IElement"/> whose name is appended</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext"/> providing the cache</param>
         /// <param name="sourcePoco">
         /// The <see cref="IElement"/> at whose syntactic position the reference appears (typically the
-        /// relationship POCO whose property is being unparsed). Its local scope drives the
-        /// memoisation key. Pass the enclosing-builder's <c>poco</c> at every call site.
+        /// relationship POCO whose property is being unparsed). Pass the enclosing-builder's <c>poco</c> at every call site.
         /// </param>
+        /// <remarks>
+        /// Nothing is appended for the element an <see cref="IOwningMembership"/> owns: its <c>memberElement</c> is derived
+        /// from <c>ownedMemberElement</c> and is no reference by name (KerML §8.3.2.4.8).
+        /// </remarks>
         internal static void AppendQualifiedName(IndentedStringBuilder stringBuilder, IElement target, TextualNotationWriterContext writerContext, IElement sourcePoco)
         {
-            if (target == null)
+            if (target == null || (sourcePoco is IOwningMembership owningMembership && owningMembership.OwnedRelatedElement.Contains(target)))
             {
                 return;
             }

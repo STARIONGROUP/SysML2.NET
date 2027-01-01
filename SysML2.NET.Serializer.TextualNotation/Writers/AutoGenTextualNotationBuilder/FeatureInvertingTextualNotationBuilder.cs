@@ -24,17 +24,41 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class FeatureInvertingTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule OwnedFeatureInverting
-        /// <para>OwnedFeatureInverting:FeatureInverting=invertingFeature=[QualifiedName]|invertingFeature=OwnedFeatureChain{ownedRelatedElement+=invertingFeature}</para>
+        /// Builds the Textual Notation string for the rule OwnedFeatureInverting in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureInverting" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildOwnedFeatureInverting(SysML2.NET.Core.POCO.Core.Features.IFeatureInverting poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLOwnedFeatureInverting(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLOwnedFeatureInverting(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule OwnedFeatureInverting when SysML is written
+        /// <para>OwnedFeatureInverting:FeatureInverting=invertingFeature=[QualifiedName]|invertingFeature=OwnedFeatureChain{ownedRelatedElement+=invertingFeature}</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureInverting" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLOwnedFeatureInverting(SysML2.NET.Core.POCO.Core.Features.IFeatureInverting poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             if (poco.OwnedRelatedElement.Contains(poco.InvertingFeature) && poco.InvertingFeature is SysML2.NET.Core.POCO.Core.Features.IFeature chainedInvertingFeatureAsFeature)
             {
-                FeatureTextualNotationBuilder.BuildOwnedFeatureChain(chainedInvertingFeatureAsFeature, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLOwnedFeatureChain(chainedInvertingFeatureAsFeature, writerContext, stringBuilder);
+                var chainedInvertingFeatureAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedInvertingFeatureAsFeatureCursor.Current, chainedInvertingFeatureAsFeature))
+                {
+                    chainedInvertingFeatureAsFeatureCursor.Move();
+                }
             }
             else if (poco.InvertingFeature != null)
             {
@@ -45,15 +69,59 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule FeatureInverting
-        /// <para>FeatureInverting=('inverting'Identification?)?'inverse'(featureInverted=[QualifiedName]|featureInverted=OwnedFeatureChain{ownedRelatedElement+=featureInverted})'of'(invertingFeature=[QualifiedName]|ownedRelatedElement+=OwnedFeatureChain{ownedRelatedElement+=invertingFeature})RelationshipBody</para>
+        /// Builds the Textual Notation string for the rule OwnedFeatureInverting when KerML is written
+        /// <para>OwnedFeatureInverting:FeatureInverting=invertingFeature=[QualifiedName]|invertingFeature=OwnedFeatureChain{ownedRelatedElement+=invertingFeature}</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureInverting" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLOwnedFeatureInverting(SysML2.NET.Core.POCO.Core.Features.IFeatureInverting poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (poco.OwnedRelatedElement.Contains(poco.InvertingFeature) && poco.InvertingFeature is SysML2.NET.Core.POCO.Core.Features.IFeature chainedInvertingFeatureAsFeature)
+            {
+                FeatureTextualNotationBuilder.BuildKerMLOwnedFeatureChain(chainedInvertingFeatureAsFeature, writerContext, stringBuilder);
+                var chainedInvertingFeatureAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedInvertingFeatureAsFeatureCursor.Current, chainedInvertingFeatureAsFeature))
+                {
+                    chainedInvertingFeatureAsFeatureCursor.Move();
+                }
+            }
+            else if (poco.InvertingFeature != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.InvertingFeature, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureInverting in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureInverting" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildFeatureInverting(SysML2.NET.Core.POCO.Core.Features.IFeatureInverting poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            var ownedRelatedElementCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLFeatureInverting(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLFeatureInverting(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureInverting when SysML is written
+        /// <para>FeatureInverting=('inverting'Identification?)?'inverse'(featureInverted=[QualifiedName]|featureInverted=OwnedFeatureChain{ownedRelatedElement+=featureInverted})'of'(invertingFeature=[QualifiedName]|invertingFeature=OwnedFeatureChain{ownedRelatedElement+=invertingFeature})RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureInverting" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLFeatureInverting(SysML2.NET.Core.POCO.Core.Features.IFeatureInverting poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
 
             if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
             {
@@ -69,7 +137,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             stringBuilder.Append("inverse ");
             if (poco.OwnedRelatedElement.Contains(poco.FeatureInverted) && poco.FeatureInverted is SysML2.NET.Core.POCO.Core.Features.IFeature chainedFeatureInvertedAsFeature)
             {
-                FeatureTextualNotationBuilder.BuildOwnedFeatureChain(chainedFeatureInvertedAsFeature, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLOwnedFeatureChain(chainedFeatureInvertedAsFeature, writerContext, stringBuilder);
+                var chainedFeatureInvertedAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedFeatureInvertedAsFeatureCursor.Current, chainedFeatureInvertedAsFeature))
+                {
+                    chainedFeatureInvertedAsFeatureCursor.Move();
+                }
             }
             else if (poco.FeatureInverted != null)
             {
@@ -81,7 +155,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             stringBuilder.Append("of ");
             if (poco.OwnedRelatedElement.Contains(poco.InvertingFeature) && poco.InvertingFeature is SysML2.NET.Core.POCO.Core.Features.IFeature chainedInvertingFeatureAsFeature)
             {
-                FeatureTextualNotationBuilder.BuildOwnedFeatureChain(chainedInvertingFeatureAsFeature, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLOwnedFeatureChain(chainedInvertingFeatureAsFeature, writerContext, stringBuilder);
+                var chainedInvertingFeatureAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedInvertingFeatureAsFeatureCursor.Current, chainedInvertingFeatureAsFeature))
+                {
+                    chainedInvertingFeatureAsFeatureCursor.Move();
+                }
             }
             else if (poco.InvertingFeature != null)
             {
@@ -90,7 +170,68 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             }
 
             stringBuilder.Append(' ');
-            RelationshipTextualNotationBuilder.BuildRelationshipBody(poco, writerContext, stringBuilder);
+            RelationshipTextualNotationBuilder.BuildSysMLRelationshipBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureInverting when KerML is written
+        /// <para>FeatureInverting=('inverting'Identification?)?'inverse'(featureInverted=[QualifiedName]|featureInverted=OwnedFeatureChain{ownedRelatedElement+=featureInverted})'of'(invertingFeature=[QualifiedName]|invertingFeature=OwnedFeatureChain{ownedRelatedElement+=invertingFeature})RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureInverting" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLFeatureInverting(SysML2.NET.Core.POCO.Core.Features.IFeatureInverting poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+
+            if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
+            {
+                stringBuilder.Append("inverting ");
+
+                if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
+                {
+                    ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
+                }
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append("inverse ");
+            if (poco.OwnedRelatedElement.Contains(poco.FeatureInverted) && poco.FeatureInverted is SysML2.NET.Core.POCO.Core.Features.IFeature chainedFeatureInvertedAsFeature)
+            {
+                FeatureTextualNotationBuilder.BuildKerMLOwnedFeatureChain(chainedFeatureInvertedAsFeature, writerContext, stringBuilder);
+                var chainedFeatureInvertedAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedFeatureInvertedAsFeatureCursor.Current, chainedFeatureInvertedAsFeature))
+                {
+                    chainedFeatureInvertedAsFeatureCursor.Move();
+                }
+            }
+            else if (poco.FeatureInverted != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.FeatureInverted, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append(' ');
+            stringBuilder.Append("of ");
+            if (poco.OwnedRelatedElement.Contains(poco.InvertingFeature) && poco.InvertingFeature is SysML2.NET.Core.POCO.Core.Features.IFeature chainedInvertingFeatureAsFeature)
+            {
+                FeatureTextualNotationBuilder.BuildKerMLOwnedFeatureChain(chainedInvertingFeatureAsFeature, writerContext, stringBuilder);
+                var chainedInvertingFeatureAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedInvertingFeatureAsFeatureCursor.Current, chainedInvertingFeatureAsFeature))
+                {
+                    chainedInvertingFeatureAsFeatureCursor.Move();
+                }
+            }
+            else if (poco.InvertingFeature != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.InvertingFeature, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append(' ');
+            RelationshipTextualNotationBuilder.BuildKerMLRelationshipBody(poco, writerContext, stringBuilder);
 
         }
     }

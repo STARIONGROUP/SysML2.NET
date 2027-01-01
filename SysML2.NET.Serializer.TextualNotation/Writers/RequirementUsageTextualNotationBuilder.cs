@@ -43,7 +43,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
-            if (poco.OwnedRelationship.OfType<IReferenceSubsetting>().Any())
+            if (poco.IsDeclaredByReferenceAndSpecializations(writerContext))
             {
                 // Alt 1: consume the OwnedReferenceSubsetting and any trailing FeatureSpecialization*.
                 if (ownedRelationshipCursor.Current is IReferenceSubsetting referenceSubsetting)
@@ -61,8 +61,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             {
                 // Alt 2: consume each UsageExtensionKeyword (PrefixMetadataMember wrapping an IMetadataUsage),
                 // then emit 'requirement' and the inline ConstraintUsageDeclaration.
-                while (ownedRelationshipCursor.Current is IOwningMembership membership
-                       && membership.OwnedRelatedElement.OfType<IMetadataUsage>().Any())
+                while (ownedRelationshipCursor.Current is IOwningMembership membership && membership.IsValidForPrefixMetadataMember(writerContext))
                 {
                     UsageTextualNotationBuilder.BuildUsageExtensionKeyword(poco, writerContext, stringBuilder);
                 }

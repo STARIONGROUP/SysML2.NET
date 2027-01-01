@@ -32,7 +32,7 @@ namespace SysML2.NET.Semantics.Implied.Rules
     /// ReturnParameterMembership)) in … ownedParameters-&gt;size() &gt;= i implies
     /// redefines(ownedParameters-&gt;at(i))</c>.
     /// <para>The subtype contributes its directed OWNED Features excluding the return parameter; the supertype
-    /// contributes its <c>parameter</c>, matched positionally. An InvocationExpression that already declares an
+    /// contributes its <c>parameter</c>, inherited ones included (KerML §7.4.7.2), matched positionally. An InvocationExpression that already declares an
     /// explicit (non-implied) Redefinition is excluded, since the modeller has bound its arguments by hand.</para>
     /// </remarks>
     public class FeatureParameterRedefinitionRule : IImpliedRelationshipRule
@@ -49,15 +49,22 @@ namespace SysML2.NET.Semantics.Implied.Rules
         private readonly Lazy<IImpliedRelationshipProvider> provider;
 
         /// <summary>
+        /// Answers the questions about the general Types.
+        /// </summary>
+        private readonly ITypeQueries typeQueries;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="FeatureParameterRedefinitionRule" /> class.
         /// </summary>
         /// <param name="factory">The factory creating the detached Redefinitions.</param>
         /// <param name="provider">The provider supplying the owning Type's implied Specializations.</param>
+        /// <param name="typeQueries">Answers the questions about the general Types, or <c>null</c> to answer them from the model each time.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="factory" /> or <paramref name="provider" /> is null.</exception>
-        public FeatureParameterRedefinitionRule(IImpliedRelationshipFactory factory, Lazy<IImpliedRelationshipProvider> provider)
+        public FeatureParameterRedefinitionRule(IImpliedRelationshipFactory factory, Lazy<IImpliedRelationshipProvider> provider, ITypeQueries typeQueries = null)
         {
             this.factory = factory ?? throw new ArgumentNullException(nameof(factory));
             this.provider = provider ?? throw new ArgumentNullException(nameof(provider));
+            this.typeQueries = typeQueries ?? new TypeQueries();
         }
 
         /// <summary>
@@ -95,7 +102,7 @@ namespace SysML2.NET.Semantics.Implied.Rules
             [
                 ..this.QuerySupertypes(parameter.owningType)
                     .Where(supertype => supertype is IBehavior or IStep)
-                    .Select(QuerySupertypeParameters)
+                    .Select(this.typeQueries.QueryParameters)
                     .Where(supertypeParameters => supertypeParameters.Count > position)
                     .Select(supertypeParameters => this.factory.CreateImpliedRedefinition(parameter, supertypeParameters[position]))
             ];
@@ -141,29 +148,6 @@ namespace SysML2.NET.Semantics.Implied.Rules
             return [..type.ownedFeature
                 .Where(ownedFeature => ownedFeature.Direction.HasValue)
                 .Where(ownedFeature => ownedFeature.owningFeatureMembership is not IReturnParameterMembership)];
-        }
-
-        /// <summary>
-        /// Returns the parameters a supertype offers for positional matching, excluding the return parameter.
-        /// </summary>
-        /// <param name="supertype">The supertype to inspect.</param>
-        /// <returns>The parameters, owned ones first and inherited ones after.</returns>
-        /// <remarks>
-        /// The supertype side is <c>parameter</c> — which KerML defines as <c>directedFeature</c>, so inherited
-        /// parameters count and are ordered after owned ones — because §7.4.7.2 requires a subclassifier's owned
-        /// parameters to redefine "the parameter at the same position" of each superclassifier. The constraint's
-        /// OCL formalises this side as <c>ownedFeature</c>, which is narrower than the clause it formalises.
-        /// </remarks>
-        private static List<IFeature> QuerySupertypeParameters(IType supertype)
-        {
-            var parameters = supertype switch
-            {
-                IBehavior behavior => behavior.parameter,
-                IStep step => step.parameter,
-                _ => supertype.directedFeature
-            };
-
-            return [..parameters.Where(parameter => parameter.owningFeatureMembership is not IReturnParameterMembership)];
         }
     }
 }

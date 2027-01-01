@@ -24,18 +24,63 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class AnnotatingElementTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule AnnotatingElement
-        /// <para>AnnotatingElement=Comment|Documentation|TextualRepresentation|MetadataFeature</para>
+        /// Builds the Textual Notation string for the rule AnnotatingElement in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildAnnotatingElement(SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLAnnotatingElement(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLAnnotatingElement(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule AnnotatingElement when SysML is written
+        /// <para>AnnotatingElement=Comment|Documentation|TextualRepresentation|MetadataFeature</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLAnnotatingElement(SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             switch (poco)
             {
                 case SysML2.NET.Core.POCO.Kernel.Metadata.IMetadataFeature pocoMetadataFeature:
-                    MetadataFeatureTextualNotationBuilder.BuildMetadataFeature(pocoMetadataFeature, writerContext, stringBuilder);
+                    MetadataFeatureTextualNotationBuilder.BuildSysMLMetadataFeature(pocoMetadataFeature, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Root.Annotations.IDocumentation pocoDocumentation:
+                    DocumentationTextualNotationBuilder.BuildDocumentation(pocoDocumentation, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Root.Annotations.IComment pocoComment:
+                    CommentTextualNotationBuilder.BuildComment(pocoComment, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Root.Annotations.ITextualRepresentation pocoTextualRepresentation:
+                    TextualRepresentationTextualNotationBuilder.BuildTextualRepresentation(pocoTextualRepresentation, writerContext, stringBuilder);
+                    break;
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule AnnotatingElement when KerML is written
+        /// <para>AnnotatingElement=Comment|Documentation|TextualRepresentation|MetadataFeature</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLAnnotatingElement(SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            switch (poco)
+            {
+                case SysML2.NET.Core.POCO.Kernel.Metadata.IMetadataFeature pocoMetadataFeature:
+                    MetadataFeatureTextualNotationBuilder.BuildKerMLMetadataFeature(pocoMetadataFeature, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Root.Annotations.IDocumentation pocoDocumentation:
                     DocumentationTextualNotationBuilder.BuildDocumentation(pocoDocumentation, writerContext, stringBuilder);

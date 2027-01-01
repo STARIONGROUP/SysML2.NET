@@ -32,7 +32,7 @@ namespace SysML2.NET.CodeGenerator.Grammar.Model
         /// Gets the effective target name for this rule: <see cref="TargetElementName" /> when
         /// explicitly declared, or <see cref="RuleName" /> as a fallback.
         /// </summary>
-        public string EffectiveTarget => this.TargetElementName ?? this.RuleName;
+        public string EffectiveTarget => this.TargetElementName ?? GrammarCombiner.QuerySourceRuleName(this.RuleName);
         
         /// <summary>
         /// Gets or set an optional <see cref="RuleParameter"/> 
@@ -199,6 +199,44 @@ namespace SysML2.NET.CodeGenerator.Grammar.Model
             var visited = new HashSet<string>();
             CollectAllReferencedPropertyNames(this, allRules, result, visited);
             return result;
+        }
+
+        /// <summary>
+        /// Queries the names of the properties of the matched element that this rule sets to <c>false</c>,
+        /// as in <c>{ isUnique = false } 'nonunique'</c>, in its own body or in that of a rule it refers to.
+        /// </summary>
+        /// <param name="allRules">All available rules for resolving NonTerminal references</param>
+        /// <returns>The distinct property names, in the order of the grammar</returns>
+        public IReadOnlyList<string> QueryPropertyNamesPinnedToFalse(IReadOnlyList<TextualNotationRule> allRules)
+        {
+            return
+            [
+                ..QueryOwnElements(this.Alternatives, allRules, [this.RuleName])
+                    .OfType<NonParsingAssignmentElement>()
+                    .Where(assignment => assignment.Operator == "=" && string.Equals(assignment.Value, "false", StringComparison.OrdinalIgnoreCase))
+                    .Select(assignment => assignment.PropertyName)
+                    .Distinct(StringComparer.Ordinal)
+            ];
+        }
+
+        /// <summary>
+        /// Queries the elements that apply to the matched element itself: through groups and rule references, not through assigned values.
+        /// </summary>
+        /// <param name="alternatives">The alternatives to inspect</param>
+        /// <param name="allRules">All available rules for resolving NonTerminal references</param>
+        /// <param name="visited">The names of the rules already visited, which prevents infinite recursion</param>
+        /// <returns>The elements, in the order of the grammar</returns>
+        private static IEnumerable<RuleElement> QueryOwnElements(IEnumerable<Alternatives> alternatives, IReadOnlyList<TextualNotationRule> allRules, HashSet<string> visited)
+        {
+            return alternatives
+                .SelectMany(alternative => alternative.Elements)
+                .SelectMany(element => element switch
+                {
+                    GroupElement groupElement => QueryOwnElements(groupElement.Alternatives, allRules, visited),
+                    NonTerminalElement nonTerminalElement when visited.Add(nonTerminalElement.Name) =>
+                        QueryOwnElements(allRules.SingleOrDefault(rule => rule.RuleName == nonTerminalElement.Name)?.Alternatives ?? [], allRules, visited),
+                    _ => [element]
+                });
         }
 
         /// <summary>

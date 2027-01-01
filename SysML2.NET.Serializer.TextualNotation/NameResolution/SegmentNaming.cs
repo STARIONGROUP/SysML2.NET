@@ -9,11 +9,14 @@
 
 namespace SysML2.NET.Serializer.TextualNotation.NameResolution
 {
+    using System.Collections.Generic;
     using System.Linq;
 
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Extensions;
+    using SysML2.NET.LexicalRules;
+    using SysML2.NET.Serializer.TextualNotation.Readers;
 
     /// <summary>
     /// The lexical form of one qualified-name segment: which of an Element's names a segment prefers, and
@@ -22,14 +25,26 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
     internal static class SegmentNaming
     {
         /// <summary>
-        /// Escapes <paramref name="rawName" /> per KEBNF: unchanged when it is a basic name, otherwise
-        /// quoted as an unrestricted name.
+        /// Escapes <paramref name="rawName" /> per KEBNF: unchanged when it is a basic name that is no reserved
+        /// keyword of <paramref name="language" />, otherwise quoted as an unrestricted name.
         /// </summary>
         /// <param name="rawName">The raw name; must be non-blank.</param>
+        /// <param name="language">The language that is written.</param>
         /// <returns>The escaped form.</returns>
-        internal static string Escape(string rawName)
+        internal static string Escape(string rawName, TextualNotationLanguage language)
         {
-            return rawName.QueryIsValidBasicName() ? rawName : rawName.ToUnrestrictedName();
+            return rawName.QueryHasBasicNameForm() && !IsReservedKeyword(rawName, language) ? rawName : rawName.ToUnrestrictedName();
+        }
+
+        /// <summary>
+        /// Queries whether a word is a reserved keyword of a language (KerML §8.2.2.6, SysML §8.2.2.1.2).
+        /// </summary>
+        /// <param name="word">The word.</param>
+        /// <param name="language">The language that is written.</param>
+        /// <returns><c>true</c> when a name of that spelling has to be written as an unrestricted name.</returns>
+        internal static bool IsReservedKeyword(string word, TextualNotationLanguage language)
+        {
+            return (language == TextualNotationLanguage.KerML ? KerMLKeywords.ReservedKeywords : Keywords.ReservedKeywords).Contains(word);
         }
 
         /// <summary>
@@ -42,41 +57,5 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
             return candidates.FirstOrDefault(candidate => !string.IsNullOrWhiteSpace(candidate));
         }
 
-        /// <summary>
-        /// Returns the two lexical forms a membership binds: the membership's explicit name overrides when
-        /// present, else the member element's own names.
-        /// </summary>
-        /// <param name="membership">The membership doing the binding.</param>
-        /// <param name="target">The membership's member element.</param>
-        /// <returns>The short and long lexical forms; either may be <see langword="null" />.</returns>
-        internal static (string ShortName, string LongName) QueryMembershipNames(IMembership membership, IElement target)
-        {
-            return (!string.IsNullOrWhiteSpace(membership.MemberShortName) ? membership.MemberShortName : target.shortName,
-                !string.IsNullOrWhiteSpace(membership.MemberName) ? membership.MemberName : target.name);
-        }
-
-        /// <summary>
-        /// Returns the element's shortest escaped name segment (shortName preferred), or
-        /// <see langword="null" /> when neither lexical form is available.
-        /// </summary>
-        /// <param name="element">The element to name; must be non-null.</param>
-        /// <returns>The escaped segment, or <see langword="null" />.</returns>
-        internal static string QueryPreferredEscapedSegment(IElement element)
-        {
-            var preferred = QueryPreferredRawName(element);
-
-            return string.IsNullOrWhiteSpace(preferred) ? null : Escape(preferred);
-        }
-
-        /// <summary>
-        /// Returns the element's preferred raw simple name: <c>shortName</c> when non-blank, otherwise
-        /// <c>name</c>. May be <see langword="null" /> or blank.
-        /// </summary>
-        /// <param name="element">The element to name; must be non-null.</param>
-        /// <returns>The preferred raw name.</returns>
-        internal static string QueryPreferredRawName(IElement element)
-        {
-            return !string.IsNullOrWhiteSpace(element.shortName) ? element.shortName : element.name;
-        }
     }
 }

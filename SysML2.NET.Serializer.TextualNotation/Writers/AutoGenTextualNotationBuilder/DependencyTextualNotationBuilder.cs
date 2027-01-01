@@ -24,17 +24,35 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class DependencyTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule Dependency
-        /// <para>Dependency=(ownedRelationship+=PrefixMetadataAnnotation)*'dependency'DependencyDeclarationRelationshipBody</para>
+        /// Builds the Textual Notation string for the rule Dependency in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Dependencies.IDependency" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildDependency(SysML2.NET.Core.POCO.Root.Dependencies.IDependency poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLDependency(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLDependency(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Dependency when SysML is written
+        /// <para>Dependency=(ownedRelationship+=PrefixMetadataAnnotation)*'dependency'DependencyDeclarationRelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Dependencies.IDependency" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLDependency(SysML2.NET.Core.POCO.Root.Dependencies.IDependency poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
-            while (ownedRelationshipCursor.Current != null && ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Annotations.IAnnotation)
+            while (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Elements.IRelationship prefixMetadataAnnotationGuard0 && prefixMetadataAnnotationGuard0.IsValidForPrefixMetadataAnnotation(writerContext))
             {
 
                 if (ownedRelationshipCursor.Current != null)
@@ -42,7 +60,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                     if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Annotations.IAnnotation elementAsAnnotation)
                     {
-                        AnnotationTextualNotationBuilder.BuildPrefixMetadataAnnotation(elementAsAnnotation, writerContext, stringBuilder);
+                        AnnotationTextualNotationBuilder.BuildSysMLPrefixMetadataAnnotation(elementAsAnnotation, writerContext, stringBuilder);
                     }
                 }
                 ownedRelationshipCursor.Move();
@@ -50,7 +68,88 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             }
             stringBuilder.Append("dependency ");
             SharedTextualNotationBuilder.BuildDependencyDeclaration(poco, writerContext, stringBuilder);
-            RelationshipTextualNotationBuilder.BuildRelationshipBody(poco, writerContext, stringBuilder);
+            RelationshipTextualNotationBuilder.BuildSysMLRelationshipBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Dependency when KerML is written
+        /// <para>Dependency=(ownedRelationship+=PrefixMetadataAnnotation)*'dependency'(Identification?'from')?client+=[QualifiedName](','client+=[QualifiedName])*'to'supplier+=[QualifiedName](','supplier+=[QualifiedName])*RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Dependencies.IDependency" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLDependency(SysML2.NET.Core.POCO.Root.Dependencies.IDependency poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
+            var clientCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "client", poco.Client);
+            var supplierCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "supplier", poco.Supplier);
+
+            while (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Elements.IRelationship kerMLPrefixMetadataAnnotationGuard0 && kerMLPrefixMetadataAnnotationGuard0.IsValidForPrefixMetadataAnnotation(writerContext))
+            {
+
+                if (ownedRelationshipCursor.Current != null)
+                {
+
+                    if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Annotations.IAnnotation elementAsAnnotation)
+                    {
+                        AnnotationTextualNotationBuilder.BuildKerMLPrefixMetadataAnnotation(elementAsAnnotation, writerContext, stringBuilder);
+                    }
+                }
+                ownedRelationshipCursor.Move();
+
+            }
+            stringBuilder.Append("dependency ");
+
+            if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
+            {
+
+                if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
+                {
+                    ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
+                }
+                stringBuilder.Append("from ");
+                stringBuilder.Append(' ');
+            }
+
+
+            if (clientCursor.Current != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, clientCursor.Current, writerContext, poco);
+                clientCursor.Move();
+            }
+
+            while (clientCursor.Current != null)
+            {
+                stringBuilder.Append(", ");
+
+                if (clientCursor.Current != null)
+                {
+                    SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, clientCursor.Current, writerContext, poco);
+                    clientCursor.Move();
+                }
+
+            }
+            stringBuilder.Append("to ");
+
+            if (supplierCursor.Current != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, supplierCursor.Current, writerContext, poco);
+                supplierCursor.Move();
+            }
+
+            while (supplierCursor.Current != null)
+            {
+                stringBuilder.Append(", ");
+
+                if (supplierCursor.Current != null)
+                {
+                    SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, supplierCursor.Current, writerContext, poco);
+                    supplierCursor.Move();
+                }
+
+            }
+            RelationshipTextualNotationBuilder.BuildKerMLRelationshipBody(poco, writerContext, stringBuilder);
 
         }
     }

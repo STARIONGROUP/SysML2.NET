@@ -13,7 +13,9 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
+    using SysML2.NET.Core.POCO.Kernel.FeatureValues;
     using SysML2.NET.Core.POCO.Root.Namespaces;
+    using SysML2.NET.Core.POCO.Kernel.Metadata;
     using SysML2.NET.Core.POCO.Systems.Metadata;
 
     /// <summary>
@@ -62,11 +64,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             var hasIdentification = !string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName);
 
+            var startsWithMultiplicityPart = poco.StartsWithMultiplicityPart(writerContext);
+
             if (hasIdentification)
             {
                 BuildFeatureIdentification(poco, writerContext, stringBuilder);
 
-                if (ownedRelationshipCursor.Current is ISpecialization)
+                if (ownedRelationshipCursor.Current is ISpecialization || startsWithMultiplicityPart)
                 {
                     BuildFeatureSpecializationPart(poco, writerContext, stringBuilder);
                 }
@@ -75,7 +79,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                     TypeTextualNotationBuilder.BuildConjugationPart(poco, writerContext, stringBuilder);
                 }
             }
-            else if (ownedRelationshipCursor.Current is ISpecialization)
+            else if (ownedRelationshipCursor.Current is ISpecialization || startsWithMultiplicityPart)
             {
                 BuildFeatureSpecializationPart(poco, writerContext, stringBuilder);
             }
@@ -134,15 +138,11 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// </remarks>
         private static void BuildFeatureHandCoded(IFeature poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            // Alt 1 uses FeaturePrefix (which handles abstract/variation/readonly/derived/end
-            // and PrefixMetadataMember*). It applies when the feature carries modifiers that
-            // BasicFeaturePrefix cannot express, or has PrefixMetadataMember annotations.
-            // EndFeaturePrefix features take Alt 2.
-            var hasPrefixMetadata = poco.OwnedRelationship
-                .OfType<IOwningMembership>()
-                .Any(owningMembership => owningMembership.OwnedRelatedElement.OfType<IMetadataUsage>().Any());
+            var hasCrossFeature = poco.IsEnd && poco.OwnedRelationship.Count != 0 && poco.OwnedRelationship[0] is IOwningMembership crossFeatureMember && crossFeatureMember.IsOwnedCrossFeatureMember();
+            var prefixMetadataIndex = hasCrossFeature ? 1 : 0;
+            var hasPrefixMetadata = poco.OwnedRelationship.Count > prefixMetadataIndex && poco.OwnedRelationship[prefixMetadataIndex].IsValidForPrefixMetadataMember(writerContext);
 
-            if (!poco.IsEnd && (poco.IsAbstract || poco.IsDerived || hasPrefixMetadata))
+            if (hasCrossFeature || hasPrefixMetadata || !poco.HasFeatureDeclaration(writerContext) || (!poco.IsEnd && (poco.IsAbstract || poco.IsDerived)))
             {
                 // Alt 1: FeaturePrefix ('feature' | ownedRelationship += PrefixMetadataMember) FeatureDeclaration?
                 SharedTextualNotationBuilder.BuildFeaturePrefix(poco, writerContext, stringBuilder);
@@ -150,7 +150,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
                 if (ownedRelationshipCursor.Current is IOwningMembership prefixMetadata
-                    && prefixMetadata.OwnedRelatedElement.OfType<IMetadataUsage>().Any())
+                    && prefixMetadata.IsValidForPrefixMetadataMember(writerContext))
                 {
                     // PrefixMetadataMember alternative — consume a single metadata annotation
                     OwningMembershipTextualNotationBuilder.BuildPrefixMetadataMember(prefixMetadata, writerContext, stringBuilder);
@@ -185,20 +185,20 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName))
             {
                 stringBuilder.Append('<');
-                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredShortName);
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredShortName, writerContext);
                 stringBuilder.Append('>');
 
                 if (!string.IsNullOrWhiteSpace(poco.DeclaredName))
                 {
                     stringBuilder.Append(' ');
-                    SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName);
+                    SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName, writerContext);
                 }
 
                 stringBuilder.Append(' ');
             }
             else if (!string.IsNullOrWhiteSpace(poco.DeclaredName))
             {
-                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName);
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName, writerContext);
                 stringBuilder.Append(' ');
             }
         }
@@ -237,7 +237,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
             if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership multiplicityMember
-                && multiplicityMember.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Core.Types.IMultiplicity>().Any())
+                && multiplicityMember.IsOwnedMultiplicity(writerContext))
             {
                 OwningMembershipTextualNotationBuilder.BuildOwnedMultiplicity(multiplicityMember, writerContext, stringBuilder);
                 ownedRelationshipCursor.Move();
@@ -268,21 +268,28 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         ///   | ownedRelationship += OwnedFeatureTyping ( ownedRelationship += OwnedMultiplicity )?
         ///   | ownedRelationship += OwnedMultiplicity ownedRelationship += OwnedFeatureTyping
         /// </remarks>
-        private static void BuildPayloadFeatureHandCoded(IFeature poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        internal static void BuildPayloadFeatureHandCoded(IFeature poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
             var hasIdentification = !string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName);
 
-            // An unnamed payload whose specialization is a LONE OwnedFeatureTyping (optionally followed by a
-            // multiplicity) is alternative 2 — a bare type name. Alternative 1 always routes through
-            // PayloadFeatureSpecializationPart, which emits `: Type`; a FeatureTyping IS an ISpecialization,
-            // so without this test alternative 2 is unreachable and `accept X` comes out as `accept : X`.
-            var isBareTypedPayload = !hasIdentification
-                                     && ownedRelationshipCursor.Current is IFeatureTyping
-                                     && ownedRelationshipCursor.GetNext(1) is not ISpecialization;
+            // Alternatives 2 and 3 hold a typing and at most a multiplicity; whatever else the payload has needs alternative 1.
+            var isPlain = !hasIdentification && poco is { IsOrdered: false, IsUnique: true };
+            var next = ownedRelationshipCursor.GetNext(1);
+            var hasNoThird = ownedRelationshipCursor.GetNext(2) == null;
 
-            if (!isBareTypedPayload && (hasIdentification || ownedRelationshipCursor.Current is ISpecialization))
+            var isBareTypedPayload = isPlain
+                                     && ownedRelationshipCursor.Current is IFeatureTyping
+                                     && (next == null || (next.IsOwnedMultiplicity(writerContext) && hasNoThird));
+
+            var isMultiplicityThenTyping = isPlain
+                                           && ownedRelationshipCursor.Current.IsOwnedMultiplicity(writerContext)
+                                           && next is IFeatureTyping
+                                           && hasNoThird;
+
+            if (!isBareTypedPayload && !isMultiplicityThenTyping
+                && (hasIdentification || ownedRelationshipCursor.Current is ISpecialization or IFeatureValue || poco.StartsWithMultiplicityPart(writerContext)))
             {
                 // Alt 1: Identification? PayloadFeatureSpecializationPart ValuePart?
                 if (hasIdentification)

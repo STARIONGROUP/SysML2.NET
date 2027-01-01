@@ -43,13 +43,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule AliasMember
-        /// <para>AliasMember:Membership=MemberPrefix'alias'('&lt;'memberShortName=NAME'&gt;')?(memberName=NAME)?'for'memberElement=[QualifiedName]RelationshipBody</para>
+        /// Builds the Textual Notation string for the rule AliasMember in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Namespaces.IMembership" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildAliasMember(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLAliasMember(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLAliasMember(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule AliasMember when SysML is written
+        /// <para>AliasMember:Membership=MemberPrefix'alias'('&lt;'memberShortName=NAME'&gt;')?(memberName=NAME)?'for'memberElement=[QualifiedName]RelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Namespaces.IMembership" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLAliasMember(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             BuildMemberPrefix(poco, writerContext, stringBuilder);
             stringBuilder.Append("alias ");
@@ -57,7 +75,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (!string.IsNullOrWhiteSpace(poco.MemberShortName))
             {
                 stringBuilder.Append("<");
-                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.MemberShortName);
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.MemberShortName, writerContext);
                 stringBuilder.Append(">");
                 stringBuilder.Append(' ');
             }
@@ -65,7 +83,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             if (!string.IsNullOrWhiteSpace(poco.MemberName))
             {
-                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.MemberName);
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.MemberName, writerContext);
                 stringBuilder.Append(' ');
             }
 
@@ -76,22 +94,40 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.MemberElement, writerContext, poco);
                 stringBuilder.Append(' ');
             }
-            RelationshipTextualNotationBuilder.BuildRelationshipBody(poco, writerContext, stringBuilder);
+            RelationshipTextualNotationBuilder.BuildSysMLRelationshipBody(poco, writerContext, stringBuilder);
 
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule FeatureChainMember
-        /// <para>FeatureChainMember:Membership=memberElement=[QualifiedName]|OwnedFeatureChainMember</para>
+        /// Builds the Textual Notation string for the rule FeatureChainMember in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Namespaces.IMembership" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildFeatureChainMember(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLFeatureChainMember(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLFeatureChainMember(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureChainMember when SysML is written
+        /// <para>FeatureChainMember:Membership=memberElement=[QualifiedName]|OwnedFeatureChainMember</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Namespaces.IMembership" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLFeatureChainMember(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             if (poco is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership owningMembership0)
             {
-                OwningMembershipTextualNotationBuilder.BuildOwnedFeatureChainMember(owningMembership0, writerContext, stringBuilder);
+                OwningMembershipTextualNotationBuilder.BuildSysMLOwnedFeatureChainMember(owningMembership0, writerContext, stringBuilder);
             }
             else if (poco.MemberElement != null)
             {
@@ -139,17 +175,35 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule InstantiatedTypeMember
-        /// <para>InstantiatedTypeMember:Membership=memberElement=InstantiatedTypeReference|OwnedFeatureChainMember</para>
+        /// Builds the Textual Notation string for the rule InstantiatedTypeMember in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Namespaces.IMembership" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildInstantiatedTypeMember(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLInstantiatedTypeMember(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLInstantiatedTypeMember(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule InstantiatedTypeMember when SysML is written
+        /// <para>InstantiatedTypeMember:Membership=memberElement=InstantiatedTypeReference|OwnedFeatureChainMember</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Namespaces.IMembership" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLInstantiatedTypeMember(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             if (poco is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership owningMembership0)
             {
-                OwningMembershipTextualNotationBuilder.BuildOwnedFeatureChainMember(owningMembership0, writerContext, stringBuilder);
+                OwningMembershipTextualNotationBuilder.BuildSysMLOwnedFeatureChainMember(owningMembership0, writerContext, stringBuilder);
             }
             else
             {
@@ -165,29 +219,86 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule MetadataBodyElement
-        /// <para>MetadataBodyElement:Membership=NonFeatureMember|MetadataBodyFeatureMember|AliasMember|Import</para>
+        /// Builds the Textual Notation string for the rule AliasMember when KerML is written
+        /// <para>AliasMember:Membership=MemberPrefix'alias'('&lt;'memberShortName=NAME'&gt;')?(memberName=NAME)?'for'memberElement=[QualifiedName]RelationshipBody</para>
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Namespaces.IMembership" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
-        [GrammarUnreachable("No production in the effective SysML v2 textual grammar (SysML definitions override same-named KerML ones) references this rule, so it can never be reached from RootNamespace.")]
-        public static void BuildMetadataBodyElement(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        public static void BuildKerMLAliasMember(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            BuildMemberPrefix(poco, writerContext, stringBuilder);
+            stringBuilder.Append("alias ");
+
+            if (!string.IsNullOrWhiteSpace(poco.MemberShortName))
+            {
+                stringBuilder.Append("<");
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.MemberShortName, writerContext);
+                stringBuilder.Append(">");
+                stringBuilder.Append(' ');
+            }
+
+
+            if (!string.IsNullOrWhiteSpace(poco.MemberName))
+            {
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.MemberName, writerContext);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append("for ");
+
+            if (poco.MemberElement != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.MemberElement, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+            RelationshipTextualNotationBuilder.BuildKerMLRelationshipBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureChainMember when KerML is written
+        /// <para>FeatureChainMember:Membership=FeatureReferenceMember|OwnedFeatureChainMember</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Namespaces.IMembership" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLFeatureChainMember(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             switch (poco)
             {
-                case SysML2.NET.Core.POCO.Core.Types.IFeatureMembership pocoFeatureMembershipMetadataBodyFeatureMember when pocoFeatureMembershipMetadataBodyFeatureMember.ownedMemberFeature is SysML2.NET.Core.POCO.Core.Features.IFeature:
-                    FeatureMembershipTextualNotationBuilder.BuildMetadataBodyFeatureMember(pocoFeatureMembershipMetadataBodyFeatureMember, writerContext, stringBuilder);
-                    break;
-                case SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership pocoOwningMembershipNonFeatureMember when writerContext.CursorCache.GetOrCreateCursor(pocoOwningMembershipNonFeatureMember.Id, "ownedRelatedElement", pocoOwningMembershipNonFeatureMember.OwnedRelatedElement).Current is SysML2.NET.Core.POCO.Root.Elements.IElement:
-                    OwningMembershipTextualNotationBuilder.BuildNonFeatureMember(pocoOwningMembershipNonFeatureMember, writerContext, stringBuilder);
-                    break;
-                case SysML2.NET.Core.POCO.Root.Namespaces.IImport pocoImport:
-                    ImportTextualNotationBuilder.BuildImport(pocoImport, writerContext, stringBuilder);
+                case SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership pocoOwningMembershipKerMLOwnedFeatureChainMember when pocoOwningMembershipKerMLOwnedFeatureChainMember.ownedMemberElement is SysML2.NET.Core.POCO.Core.Features.IFeature:
+                    OwningMembershipTextualNotationBuilder.BuildKerMLOwnedFeatureChainMember(pocoOwningMembershipKerMLOwnedFeatureChainMember, writerContext, stringBuilder);
                     break;
                 default:
-                    BuildAliasMember(poco, writerContext, stringBuilder);
+                    BuildFeatureReferenceMember(poco, writerContext, stringBuilder);
                     break;
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule InstantiatedTypeMember when KerML is written
+        /// <para>InstantiatedTypeMember:Membership=memberElement=InstantiatedTypeReference|OwnedFeatureChainMember</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Namespaces.IMembership" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLInstantiatedTypeMember(SysML2.NET.Core.POCO.Root.Namespaces.IMembership poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (poco is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership owningMembership0)
+            {
+                OwningMembershipTextualNotationBuilder.BuildKerMLOwnedFeatureChainMember(owningMembership0, writerContext, stringBuilder);
+            }
+            else
+            {
+
+                if (poco.MemberElement != null)
+                {
+                    SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.MemberElement, writerContext, poco);
+                    stringBuilder.Append(' ');
+                }
+
             }
 
         }

@@ -9,11 +9,13 @@
 
 namespace SysML2.NET.Serializer.TextualNotation.Writers
 {
+    using System;
     using System.Linq;
 
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Kernel.Behaviors;
+    using SysML2.NET.Core.POCO.Kernel.Connectors;
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Core.POCO.Systems.States;
@@ -98,6 +100,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                     // Tested BEFORE ActionBehaviorMember: a guard-carrying TransitionUsage IS an
                     // IActionUsage, so the broader behavior guard would otherwise claim it.
                     case IFeatureMembership featureMembershipForGuarded when featureMembershipForGuarded.IsValidForGuardedSuccessionMember(writerContext):
+                        TakeEmptyParameterAfterSource(featureMembershipForGuarded, writerContext);
                         FeatureMembershipTextualNotationBuilder.BuildGuardedSuccessionMember(featureMembershipForGuarded, writerContext, stringBuilder);
                         ownedRelationshipCursor.Move();
                         break;
@@ -148,23 +151,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that contains the entire textual notation</param>
         private static void BuildTypeDeclarationHandCoded(IType poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            if (poco.IsSufficient)
-            {
-                stringBuilder.Append("all ");
-            }
-
-            ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
-
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, OwnedRelationshipCollection, poco.OwnedRelationship);
-
-            // Optional OwnedMultiplicity: single += consumption if the current ownedRelationship element
-            // is an OwningMembership containing an IMultiplicity (OwnedMultiplicity:OwningMembership).
-            if (ownedRelationshipCursor.Current is IOwningMembership multiplicityMember
-                && multiplicityMember.OwnedRelatedElement.OfType<IMultiplicity>().Any())
-            {
-                OwningMembershipTextualNotationBuilder.BuildOwnedMultiplicity(multiplicityMember, writerContext, stringBuilder);
-                ownedRelationshipCursor.Move();
-            }
 
             // (SpecializationPart | ConjugationPart)+ — delegate to the existing Part builders.
             // OwnedSpecialization:Specialization and OwnedConjugation:Conjugation — cursor elements ARE
@@ -261,7 +248,11 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                         StateSubactionMembershipTextualNotationBuilder.BuildEntryActionMember(entryActionMember, writerContext, stringBuilder);
                         ownedRelationshipCursor.Move();
 
-                        while (ownedRelationshipCursor.Current is IFeatureMembership entryTransition && entryTransition.IsValidForEntryTransitionMemberRule(writerContext))
+                        var entryAction = entryActionMember.OwnedRelatedElement.OfType<IFeature>().FirstOrDefault();
+
+                        while (ownedRelationshipCursor.Current is IFeatureMembership entryTransition
+                               && entryTransition.IsValidForEntryTransitionMemberRule(writerContext)
+                               && CanLeaveSourceImplicit(entryTransition, entryAction, ownedRelationshipCursor, writerContext))
                         {
                             FeatureMembershipTextualNotationBuilder.BuildEntryTransitionMember(entryTransition, writerContext, stringBuilder);
                             ownedRelationshipCursor.Move();
@@ -336,6 +327,46 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
+        /// Queries whether an <c>EntryTransitionMember</c>, which has no notation for a source or a declaration, can write a
+        /// membership after the entry action of a state.
+        /// </summary>
+        /// <param name="entryTransition">The <see cref="IFeatureMembership"/> that owns the succession or the transition.</param>
+        /// <param name="entryAction">The entry action; may be <see langword="null"/>.</param>
+        /// <param name="ownedRelationshipCursor">The body cursor, positioned at <paramref name="entryTransition" />.</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> for the current write.</param>
+        /// <returns>False when the membership has to be written as a <c>TransitionUsageMember</c>.</returns>
+        private static bool CanLeaveSourceImplicit(IFeatureMembership entryTransition, IFeature entryAction, CollectionCursor<IElement> ownedRelationshipCursor, TextualNotationWriterContext writerContext)
+        {
+            if (entryTransition.OwnedRelatedElement.OfType<ITransitionUsage>().FirstOrDefault() is not { } transitionUsage
+                || StatesNoSource(entryTransition)
+                || !RecordsWritableSource(entryTransition))
+            {
+                return true;
+            }
+
+            return QueryImpliedSourceTransition(entryTransition, entryAction) != null
+                && !((writerContext.TransitionSourceNotation == TransitionSourceNotation.AsRecorded || transitionUsage.IsDeclared() || !HoldsOnlyAGuard(transitionUsage))
+                     && QueryRunHoldsOnly(ownedRelationshipCursor, candidate => candidate.IsValidForEntryTransitionMemberRule(writerContext), RecordsWritableSource));
+        }
+
+        /// <summary>
+        /// Queries whether a transition with a stated source has nothing more than a guard and a target, which is all that
+        /// <c>GuardedTargetSuccession</c> writes.
+        /// </summary>
+        /// <param name="transitionUsage">The <see cref="ITransitionUsage"/>.</param>
+        /// <returns>False when the transition has a trigger, an effect or a body.</returns>
+        private static bool HoldsOnlyAGuard(ITransitionUsage transitionUsage)
+        {
+            return transitionUsage.OwnedRelationship.Skip(1).All(relationship => relationship switch
+            {
+                ITransitionFeatureMembership transitionFeature => transitionFeature.Kind == SysML2.NET.Core.Systems.States.TransitionFeatureKind.Guard,
+                IParameterMembership parameterMembership => parameterMembership.IsEmptyParameterMember(),
+                IOwningMembership owningMembership => owningMembership.OwnedRelatedElement.OfType<ISuccession>().Any(),
+                _ => false
+            });
+        }
+
+        /// <summary>
         /// Emits the <c>( ownedRelationship += TargetTransitionUsageMember )*</c> run that may follow a
         /// <c>BehaviorUsageMember</c>, using the shorthand form (<c>accept X then Y;</c>) whose source is
         /// implied by <paramref name="anchorMember" />.
@@ -350,14 +381,19 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             while (ownedRelationshipCursor.Current is IFeatureMembership targetTransition
                    && targetTransition.IsValidForTargetTransitionUsageMember(writerContext)
-                   && QueryImpliedSourceTransition(targetTransition, anchorFeature) is { } transitionUsage)
+                   && (StatesNoSource(targetTransition)
+                       || (QueryImpliedSourceTransition(targetTransition, anchorFeature) != null
+                           && !(writerContext.TransitionSourceNotation == TransitionSourceNotation.AsRecorded
+                                && QueryRunHoldsOnly(ownedRelationshipCursor, candidate => candidate.IsValidForTargetTransitionUsageMember(writerContext), RecordsWritableSource)))))
             {
-                // TargetTransitionUsage has NO notation for the source, but the model records it (the pilot
-                // resolves the shorthand at parse time), so the cursor must step past it unemitted before
-                // the generated builder reads the EmptyParameterMember.
-                writerContext.CursorCache
-                    .GetOrCreateCursor(transitionUsage.Id, OwnedRelationshipCollection, transitionUsage.OwnedRelationship)
-                    .Move();
+                // TargetTransitionUsage has NO notation for the source; a model that records it must have the
+                // cursor step past it unemitted before the generated builder reads the EmptyParameterMember.
+                if (QueryImpliedSourceTransition(targetTransition, anchorFeature) is { } transitionUsage)
+                {
+                    writerContext.CursorCache
+                        .GetOrCreateCursor(transitionUsage.Id, OwnedRelationshipCollection, transitionUsage.OwnedRelationship)
+                        .Move();
+                }
 
                 FeatureMembershipTextualNotationBuilder.BuildTargetTransitionUsageMember(targetTransition, writerContext, stringBuilder);
                 ownedRelationshipCursor.Move();
@@ -389,7 +425,15 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             {
                 var impliedTransition = QueryImpliedSourceTransition(targetSuccession, anchorFeature);
 
-                if (impliedTransition == null && targetSuccession.OwnedRelatedElement.OfType<ITransitionUsage>().Any())
+                // A member that leaves the run ends it, so the GuardedSuccession form needs every later member to take it as well.
+                if (impliedTransition != null
+                    && (writerContext.TransitionSourceNotation == TransitionSourceNotation.AsRecorded || impliedTransition.IsDeclared())
+                    && QueryRunHoldsOnly(ownedRelationshipCursor, candidate => candidate.IsValidForActionTargetSuccessionMember(writerContext), candidate => RecordsWritableSource(candidate) && candidate.IsValidForGuardedSuccessionMember(writerContext)))
+                {
+                    break;
+                }
+
+                if (impliedTransition == null && targetSuccession.OwnedRelatedElement.OfType<ITransitionUsage>().Any() && !StatesNoSource(targetSuccession))
                 {
                     // A guard-carrying transition re-dispatches to the explicit GuardedSuccessionMember
                     // form. A NON-guarded transition with a foreign source has no explicit production at
@@ -412,6 +456,90 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 FeatureMembershipTextualNotationBuilder.BuildActionTargetSuccessionMember(targetSuccession, writerContext, stringBuilder);
                 ownedRelationshipCursor.Move();
             }
+        }
+
+        /// <summary>
+        /// Takes the empty parameter that a model may record right after the source of a guarded succession, for which
+        /// <c>GuardedSuccession</c> has no notation, so that the body of the transition is still reached.
+        /// </summary>
+        /// <param name="guardedSuccessionMember">The <see cref="IFeatureMembership"/> that owns the transition.</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> for the current write.</param>
+        private static void TakeEmptyParameterAfterSource(IFeatureMembership guardedSuccessionMember, TextualNotationWriterContext writerContext)
+        {
+            var transitionUsage = guardedSuccessionMember.OwnedRelatedElement.OfType<ITransitionUsage>().FirstOrDefault();
+
+            if (transitionUsage?.OwnedRelationship.SkipWhile(IsPartOfDeclaration).Skip(1).FirstOrDefault() is IParameterMembership parameterMembership && parameterMembership.IsEmptyParameterMember())
+            {
+                writerContext.CursorCache
+                    .GetOrCreateCursor(transitionUsage.Id, OwnedRelationshipCollection, transitionUsage.OwnedRelationship)
+                    .TryTake<IParameterMembership>(candidate => ReferenceEquals(candidate, parameterMembership), out _);
+            }
+        }
+
+        /// <summary>
+        /// Determines whether every member of the run that starts at the cursor satisfies <paramref name="predicate" />.
+        /// </summary>
+        /// <param name="ownedRelationshipCursor">The body cursor, positioned at the first member of the run.</param>
+        /// <param name="isRunMember">Tells whether a membership belongs to the run.</param>
+        /// <param name="predicate">The condition each member of the run has to meet.</param>
+        /// <returns>True when no member of the run fails <paramref name="predicate" />.</returns>
+        private static bool QueryRunHoldsOnly(CollectionCursor<IElement> ownedRelationshipCursor, Func<IFeatureMembership, bool> isRunMember, Func<IFeatureMembership, bool> predicate)
+        {
+            for (var offset = 0; ownedRelationshipCursor.GetNext(offset) is IFeatureMembership candidate && isRunMember(candidate); offset++)
+            {
+                if (!predicate(candidate))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Determines whether the transition owned by <paramref name="candidate" /> leads with a source that has a notation:
+        /// a membership of an element that has an effective name, or an owned feature chain.
+        /// </summary>
+        /// <param name="candidate">The candidate <see cref="IFeatureMembership"/>.</param>
+        /// <returns>True when the explicit form can name the source of the transition.</returns>
+        private static bool RecordsWritableSource(IFeatureMembership candidate)
+        {
+            return candidate.OwnedRelatedElement.OfType<ITransitionUsage>().FirstOrDefault()?.OwnedRelationship.FirstOrDefault(relationship => !IsPartOfDeclaration(relationship)) switch
+            {
+                IFeatureMembership => false,
+                IOwningMembership owningMembership => owningMembership.OwnedRelatedElement.OfType<IFeature>().Any(feature => feature.OwnedRelationship.OfType<IFeatureChaining>().Any()),
+                IMembership membership => !string.IsNullOrWhiteSpace(membership.MemberElement?.name) || !string.IsNullOrWhiteSpace(membership.MemberElement?.shortName),
+                _ => false
+            };
+        }
+
+        /// <summary>
+        /// Queries whether a relationship of a transition belongs to its <c>UsageDeclaration</c>, which comes before the source.
+        /// </summary>
+        /// <param name="relationship">The <see cref="IRelationship"/>.</param>
+        /// <returns>True for a specialization and for the membership of a multiplicity.</returns>
+        private static bool IsPartOfDeclaration(IRelationship relationship)
+        {
+            return relationship is ISpecialization
+                || (relationship is IOwningMembership owningMembership && owningMembership.OwnedRelatedElement.OfType<IMultiplicity>().Any());
+        }
+
+        /// <summary>
+        /// Determines whether the transition owned by <paramref name="candidate" /> records no source, which is the
+        /// shape the shorthand productions (<c>TargetTransitionUsage</c>, <c>GuardedTargetSuccession</c>,
+        /// <c>DefaultTargetSuccession</c>) synthesize: none of them assigns a <c>FeatureChainMember</c>.
+        /// </summary>
+        /// <param name="candidate">The candidate <see cref="IFeatureMembership"/>.</param>
+        /// <returns>True when the transition leads with a feature membership or with the membership of its succession.</returns>
+        private static bool StatesNoSource(IFeatureMembership candidate)
+        {
+            return candidate.OwnedRelatedElement.OfType<ITransitionUsage>().FirstOrDefault() is { } transitionUsage
+                   && transitionUsage.OwnedRelationship.FirstOrDefault() switch
+                   {
+                       IFeatureMembership => true,
+                       IOwningMembership owningMembership => owningMembership.OwnedRelatedElement.OfType<ISuccession>().FirstOrDefault() != null,
+                       _ => false
+                   };
         }
 
         /// <summary>

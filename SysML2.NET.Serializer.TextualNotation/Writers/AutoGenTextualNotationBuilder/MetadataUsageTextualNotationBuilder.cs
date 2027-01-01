@@ -39,7 +39,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IFeatureTyping elementAsFeatureTyping)
                 {
-                    FeatureTypingTextualNotationBuilder.BuildOwnedFeatureTyping(elementAsFeatureTyping, writerContext, stringBuilder);
+                    FeatureTypingTextualNotationBuilder.BuildSysMLOwnedFeatureTyping(elementAsFeatureTyping, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }
@@ -72,7 +72,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IFeatureTyping elementAsFeatureTyping)
                 {
-                    FeatureTypingTextualNotationBuilder.BuildOwnedFeatureTyping(elementAsFeatureTyping, writerContext, stringBuilder);
+                    FeatureTypingTextualNotationBuilder.BuildSysMLOwnedFeatureTyping(elementAsFeatureTyping, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }
@@ -135,7 +135,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 stringBuilder.Append(' ');
             }
 
-            TypeTextualNotationBuilder.BuildMetadataBody(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildSysMLMetadataBody(poco, writerContext, stringBuilder);
 
         }
     }

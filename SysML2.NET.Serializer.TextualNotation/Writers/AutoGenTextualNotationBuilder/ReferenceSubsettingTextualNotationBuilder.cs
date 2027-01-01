@@ -24,17 +24,41 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class ReferenceSubsettingTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule OwnedReferenceSubsetting
-        /// <para>OwnedReferenceSubsetting:ReferenceSubsetting=referencedFeature=[QualifiedName]|referencedFeature=OwnedFeatureChain{ownedRelatedElement+=referenceFeature}</para>
+        /// Builds the Textual Notation string for the rule OwnedReferenceSubsetting in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildOwnedReferenceSubsetting(SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLOwnedReferenceSubsetting(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLOwnedReferenceSubsetting(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule OwnedReferenceSubsetting when SysML is written
+        /// <para>OwnedReferenceSubsetting:ReferenceSubsetting=referencedFeature=[QualifiedName]|referencedFeature=OwnedFeatureChain{ownedRelatedElement+=referenceFeature}</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLOwnedReferenceSubsetting(SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             if (poco.OwnedRelatedElement.Contains(poco.ReferencedFeature) && poco.ReferencedFeature is SysML2.NET.Core.POCO.Core.Features.IFeature chainedReferencedFeatureAsFeature)
             {
-                FeatureTextualNotationBuilder.BuildOwnedFeatureChain(chainedReferencedFeatureAsFeature, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLOwnedFeatureChain(chainedReferencedFeatureAsFeature, writerContext, stringBuilder);
+                var chainedReferencedFeatureAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedReferencedFeatureAsFeatureCursor.Current, chainedReferencedFeatureAsFeature))
+                {
+                    chainedReferencedFeatureAsFeatureCursor.Move();
+                }
             }
             else if (poco.ReferencedFeature != null)
             {
@@ -56,12 +80,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (poco.OwnedRelatedElement.Contains(poco.ReferencedFeature) && poco.ReferencedFeature is SysML2.NET.Core.POCO.Core.Features.IFeature chainedReferencedFeatureAsFeature)
             {
                 FeatureTextualNotationBuilder.BuildFeatureChainPrefix(chainedReferencedFeatureAsFeature, writerContext, stringBuilder);
+                var chainedReferencedFeatureAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedReferencedFeatureAsFeatureCursor.Current, chainedReferencedFeatureAsFeature))
+                {
+                    chainedReferencedFeatureAsFeatureCursor.Move();
+                }
             }
             else if (poco.ReferencedFeature != null)
             {
                 SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.ReferencedFeature, writerContext, poco);
                 stringBuilder.Append(".");
             }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule OwnedReferenceSubsetting when KerML is written
+        /// <para>OwnedReferenceSubsetting:ReferenceSubsetting=GeneralType</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLOwnedReferenceSubsetting(SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            SpecializationTextualNotationBuilder.BuildKerMLGeneralType(poco, writerContext, stringBuilder);
 
         }
     }

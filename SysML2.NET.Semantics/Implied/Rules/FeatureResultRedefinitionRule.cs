@@ -14,8 +14,6 @@ namespace SysML2.NET.Semantics.Implied.Rules
     using System.Linq;
 
     using SysML2.NET.Core.POCO.Core.Features;
-    using SysML2.NET.Core.POCO.Core.Types;
-    using SysML2.NET.Core.POCO.Kernel.Functions;
     using SysML2.NET.Core.POCO.Root.Elements;
 
     /// <summary>
@@ -39,13 +37,20 @@ namespace SysML2.NET.Semantics.Implied.Rules
         private readonly IImpliedRelationshipFactory factory;
 
         /// <summary>
+        /// Answers the questions about the general Types.
+        /// </summary>
+        private readonly ITypeQueries typeQueries;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="FeatureResultRedefinitionRule" /> class.
         /// </summary>
         /// <param name="factory">The factory creating the detached Redefinitions.</param>
+        /// <param name="typeQueries">Answers the questions about the general Types, or <c>null</c> to answer them from the model each time.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="factory" /> is null.</exception>
-        public FeatureResultRedefinitionRule(IImpliedRelationshipFactory factory)
+        public FeatureResultRedefinitionRule(IImpliedRelationshipFactory factory, ITypeQueries typeQueries = null)
         {
             this.factory = factory ?? throw new ArgumentNullException(nameof(factory));
+            this.typeQueries = typeQueries ?? new TypeQueries();
         }
 
         /// <summary>
@@ -67,7 +72,7 @@ namespace SysML2.NET.Semantics.Implied.Rules
                 throw new ArgumentNullException(nameof(element));
             }
 
-            if (element is not IFeature { owningType: not null } feature || !ReferenceEquals(QueryResult(feature.owningType), feature))
+            if (element is not IFeature { owningType: not null } feature || !ReferenceEquals(this.typeQueries.QueryResult(feature.owningType), feature))
             {
                 return [];
             }
@@ -75,25 +80,12 @@ namespace SysML2.NET.Semantics.Implied.Rules
             return
             [
                 ..feature.owningType.ownedSpecialization
-                    .Select(specialization => QueryResult(specialization.General))
+                    .Select(specialization => specialization.General)
+                    .Where(supertype => supertype != null)
+                    .Select(this.typeQueries.QueryResult)
                     .Where(supertypeResult => supertypeResult != null)
                     .Select(supertypeResult => this.factory.CreateImpliedRedefinition(feature, supertypeResult))
             ];
-        }
-
-        /// <summary>
-        /// Returns the result parameter of a Type when it is a Function or an Expression.
-        /// </summary>
-        /// <param name="type">The Type to inspect, which may be null.</param>
-        /// <returns>The result parameter, or <c>null</c> when the Type has none.</returns>
-        private static IFeature QueryResult(IType type)
-        {
-            return type switch
-            {
-                IFunction function => function.result,
-                IExpression expression => expression.result,
-                _ => null
-            };
         }
     }
 }

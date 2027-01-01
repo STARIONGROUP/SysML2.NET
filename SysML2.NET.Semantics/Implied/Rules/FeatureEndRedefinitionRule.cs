@@ -38,13 +38,20 @@ namespace SysML2.NET.Semantics.Implied.Rules
         private readonly IImpliedRelationshipFactory factory;
 
         /// <summary>
+        /// Answers the questions about the general Types.
+        /// </summary>
+        private readonly ITypeQueries typeQueries;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="FeatureEndRedefinitionRule" /> class.
         /// </summary>
         /// <param name="factory">The factory creating the detached Redefinitions.</param>
+        /// <param name="typeQueries">Answers the questions about the general Types, or <c>null</c> to answer them from the model each time.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="factory" /> is null.</exception>
-        public FeatureEndRedefinitionRule(IImpliedRelationshipFactory factory)
+        public FeatureEndRedefinitionRule(IImpliedRelationshipFactory factory, ITypeQueries typeQueries = null)
         {
             this.factory = factory ?? throw new ArgumentNullException(nameof(factory));
+            this.typeQueries = typeQueries ?? new TypeQueries();
         }
 
         /// <summary>
@@ -82,8 +89,10 @@ namespace SysML2.NET.Semantics.Implied.Rules
             [
                 ..endFeature.owningType.ownedSpecialization
                     .Select(specialization => specialization.General)
-                    .Where(supertype => supertype != null && supertype.endFeature.Count > position)
-                    .Select(supertype => this.factory.CreateImpliedRedefinition(endFeature, supertype.endFeature[position]))
+                    .Where(supertype => supertype != null)
+                    .Select(this.typeQueries.QueryEndFeatures)
+                    .Where(supertypeEnds => supertypeEnds.Count > position)
+                    .Select(supertypeEnds => this.factory.CreateImpliedRedefinition(endFeature, supertypeEnds[position]))
             ];
         }
     }

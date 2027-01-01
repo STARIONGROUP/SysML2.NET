@@ -17,6 +17,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
     using HandlebarsDotNet;
 
     using SysML2.NET.CodeGenerator.Extensions;
+    using SysML2.NET.CodeGenerator.Grammar;
     using SysML2.NET.CodeGenerator.Grammar.Model;
 
     using uml4net;
@@ -355,14 +356,14 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             {
                 var caseVarName = $"poco{targetClass.Name}";
                 writer.WriteSafeString($"case {targetClass.QueryFullyQualifiedTypeName()} {caseVarName}:{Environment.NewLine}");
-                EmitCompoundPocoTypeBranch(writer, umlClass, leadingNonTerminal, alternative, targetClass, caseVarName);
+                EmitCompoundPocoTypeBranch(writer, umlClass, leadingNonTerminal, alternative, targetClass, caseVarName, ruleGenerationContext);
                 writer.WriteSafeString($"break;{Environment.NewLine}");
             }
 
             if (defaultBranch.NonTerminal != null)
             {
                 writer.WriteSafeString($"default:{Environment.NewLine}");
-                EmitCompoundPocoTypeBranch(writer, umlClass, defaultBranch.NonTerminal, defaultBranch.Alternative, defaultBranch.TargetClass, "poco");
+                EmitCompoundPocoTypeBranch(writer, umlClass, defaultBranch.NonTerminal, defaultBranch.Alternative, defaultBranch.TargetClass, "poco", ruleGenerationContext);
                 writer.WriteSafeString($"break;{Environment.NewLine}");
             }
 
@@ -392,7 +393,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
             var referenceTargetClass = RuleQueryUtilities.ResolveRuleTargetClass(firstNonTerminal, umlClass.Cache, ruleGenerationContext.AllRules);
 
-            if (referenceTargetClass == null)
+            if (referenceTargetClass is not { Name: "ReferenceSubsetting" })
             {
                 return false;
             }
@@ -459,10 +460,11 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             this.DeclareAllRequiredCursors(writer, umlClass, alt1, ruleGenerationContext);
 
             var variableName = ruleGenerationContext.CurrentVariableName ?? "poco";
-            var collectionPropertyAccessor = collectionProperty.QueryPropertyNameBasedOnUmlProperties();
-            var referenceTypeName = referenceTargetClass.QueryFullyQualifiedTypeName();
 
-            writer.WriteSafeString($"if ({variableName}.{collectionPropertyAccessor}.OfType<{referenceTypeName}>().Any()){Environment.NewLine}");
+            var inlineRuleName = ((NonTerminalElement)alt2.Elements[alt2NonTerminalIndex]).Name;
+            var guardName = HoldsValuePart(inlineRuleName, ruleGenerationContext.AllRules) ? "IsDeclaredByReferenceWithoutValue" : "IsDeclaredByReference";
+
+            writer.WriteSafeString($"if ({variableName}.{guardName}(writerContext)){Environment.NewLine}");
             writer.WriteSafeString($"{{{Environment.NewLine}");
             this.EmitAlternativeBody(writer, umlClass, alt1, ruleGenerationContext);
             writer.WriteSafeString($"}}{Environment.NewLine}");
@@ -472,6 +474,22 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             writer.WriteSafeString($"}}{Environment.NewLine}");
 
             return true;
+        }
+
+        /// <summary>
+        /// Queries whether a rule writes the value of a feature itself, so that the alternative beside it has no place for one.
+        /// </summary>
+        /// <param name="ruleName">The name of the rule</param>
+        /// <param name="allRules">All available rules</param>
+        /// <returns><c>true</c> when the rule refers to <c>ValuePart</c></returns>
+        private static bool HoldsValuePart(string ruleName, IReadOnlyCollection<TextualNotationRule> allRules)
+        {
+            return allRules
+                .Where(rule => rule.RuleName == ruleName)
+                .SelectMany(rule => rule.Alternatives)
+                .SelectMany(alternative => alternative.Elements)
+                .OfType<NonTerminalElement>()
+                .Any(element => element.Name == "ValuePart");
         }
 
         /// <summary>
@@ -680,7 +698,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                                 for (var elementIndex = 0; elementIndex < unguardedElements.Count - 1; elementIndex++)
                                 {
                                     var element = unguardedElements[elementIndex];
-                                    whenGuards[element.RuleElement] = $"{{0}}.IsValidFor{element.RuleElement.Name}(writerContext)";
+                                    whenGuards[element.RuleElement] = $"{{0}}.IsValidFor{GrammarCombiner.QuerySourceRuleName(element.RuleElement.Name)}(writerContext)";
                                 }
                             }
                         }
@@ -734,7 +752,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                         .Where(ruleElement => RequiresHandCodedAlternativeGuard(ruleElement.Name)
                             && !whenGuards.ContainsKey(ruleElement)))
                     {
-                        whenGuards[unguarded] = $"{{0}}.IsValidFor{unguarded.Name}(writerContext)";
+                        whenGuards[unguarded] = $"{{0}}.IsValidFor{GrammarCombiner.QuerySourceRuleName(unguarded.Name)}(writerContext)";
                     }
 
                     // A rule using its own target class as an alternative makes that arm the catch-all, so sibling
@@ -952,7 +970,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                                 }
                                 else
                                 {
-                                    writer.WriteSafeString($"case {orderedElement.UmlClass.QueryFullyQualifiedTypeName()} {orderedElement.UmlClass.Name.LowerCaseFirstLetter()} when {orderedElement.UmlClass.Name.LowerCaseFirstLetter()}.IsValidFor{orderedElement.RuleElement.Name}(writerContext):{Environment.NewLine}");
+                                    writer.WriteSafeString($"case {orderedElement.UmlClass.QueryFullyQualifiedTypeName()} {orderedElement.UmlClass.Name.LowerCaseFirstLetter()} when {orderedElement.UmlClass.Name.LowerCaseFirstLetter()}.IsValidFor{GrammarCombiner.QuerySourceRuleName(orderedElement.RuleElement.Name)}(writerContext):{Environment.NewLine}");
                                 }
 
                                 var previousVariableName = ruleGenerationContext.CurrentVariableName;
@@ -1005,7 +1023,10 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                                 }
                                 else
                                 {
-                                    writer.WriteSafeString($"case {orderedElement.UmlClass.QueryFullyQualifiedTypeName()} {orderedElement.UmlClass.Name.LowerCaseFirstLetter()}:{Environment.NewLine}");
+                                    var laterArms = orderElementsByInheritance.Skip(orderElementsByInheritance.IndexOf(orderedElement) + 1);
+                                    var exclusion = ResolveSharedSubclassExclusion(orderedElement, laterArms, umlClass.Cache, ruleGenerationContext);
+
+                                    writer.WriteSafeString($"case {orderedElement.UmlClass.QueryFullyQualifiedTypeName()} {orderedElement.UmlClass.Name.LowerCaseFirstLetter()}{exclusion}:{Environment.NewLine}");
                                 }
 
                                 var previousVariableName = ruleGenerationContext.CurrentVariableName;
@@ -1145,17 +1166,17 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         /// <summary>
         /// Emits a single type-dispatched branch body.
         /// </summary>
-        private static void EmitCompoundPocoTypeBranch(EncodedTextWriter writer, IClass umlClass, NonTerminalElement leadingNonTerminal, Alternatives alternative, IClass targetClass, string variableName)
+        private static void EmitCompoundPocoTypeBranch(EncodedTextWriter writer, IClass umlClass, NonTerminalElement leadingNonTerminal, Alternatives alternative, IClass targetClass, string variableName, RuleGenerationContext ruleGenerationContext)
         {
             string builderCall;
 
             if (targetClass == umlClass)
             {
-                builderCall = $"Build{leadingNonTerminal.Name}({variableName}, writerContext, stringBuilder);";
+                builderCall = $"{ruleGenerationContext.QueryBuilderMethodName(leadingNonTerminal.Name)}({variableName}, writerContext, stringBuilder);";
             }
             else
             {
-                builderCall = $"{targetClass.Name}TextualNotationBuilder.Build{leadingNonTerminal.Name}({variableName}, writerContext, stringBuilder);";
+                builderCall = $"{targetClass.Name}TextualNotationBuilder.{ruleGenerationContext.QueryBuilderMethodName(leadingNonTerminal.Name)}({variableName}, writerContext, stringBuilder);";
             }
 
             writer.WriteSafeString($"{builderCall}{Environment.NewLine}");
@@ -1276,6 +1297,44 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             hoisted.Sort((a, b) => b.UmlClass.QueryAllGeneralClassifiers().Count.CompareTo(a.UmlClass.QueryAllGeneralClassifiers().Count));
 
             return hoisted;
+        }
+
+        /// <summary>
+        /// Builds the <c>when</c> clause that keeps a switch arm from taking an element a later arm dispatches to:
+        /// an element of a class that specializes both the arm's class and an unrelated class the later arm reaches.
+        /// </summary>
+        /// <param name="arm">The arm that is emitted first</param>
+        /// <param name="laterArms">The arms emitted after it</param>
+        /// <param name="cache">The <see cref="IXmiElementCache" /> used to resolve rule targets</param>
+        /// <param name="ruleGenerationContext">The current <see cref="RuleGenerationContext" /></param>
+        /// <returns>The <c>when</c> clause with a leading space, or an empty string when the arm takes nothing of a later arm</returns>
+        private static string ResolveSharedSubclassExclusion((NonTerminalElement RuleElement, IClass UmlClass) arm, IEnumerable<(NonTerminalElement RuleElement, IClass UmlClass)> laterArms, IXmiElementCache cache, RuleGenerationContext ruleGenerationContext)
+        {
+            var armReachableClasses = QueryReachableTargetClasses(arm.RuleElement, cache, ruleGenerationContext.AllRules);
+
+            var unrelatedLaterClasses = laterArms
+                .SelectMany(laterArm => QueryReachableTargetClasses(laterArm.RuleElement, cache, ruleGenerationContext.AllRules))
+                .Distinct()
+                .Where(laterClass => laterClass != arm.UmlClass
+                                     && !laterClass.QueryAllGeneralClassifiers().Contains(arm.UmlClass)
+                                     && !arm.UmlClass.QueryAllGeneralClassifiers().Contains(laterClass))
+                .ToList();
+
+            var sharedSubclasses = cache.Values.OfType<IClass>()
+                .Where(candidate => candidate.QueryAllGeneralClassifiers().Contains(arm.UmlClass)
+                                    && unrelatedLaterClasses.Any(candidate.QueryAllGeneralClassifiers().Contains)
+                                    && !armReachableClasses.Contains(candidate))
+                .ToList();
+
+            var excludedTypeNames = sharedSubclasses
+                .Where(candidate => !sharedSubclasses.Any(other => other != candidate && candidate.QueryAllGeneralClassifiers().Contains(other)))
+                .Select(candidate => candidate.QueryFullyQualifiedTypeName())
+                .Order(StringComparer.Ordinal)
+                .ToList();
+
+            return excludedTypeNames.Count == 0
+                ? string.Empty
+                : $" when {arm.UmlClass.Name.LowerCaseFirstLetter()} is not {string.Join(" and not ", excludedTypeNames)}";
         }
 
         /// <summary>

@@ -20,6 +20,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
 
     using NUnit.Framework;
 
+    using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Root.Namespaces;
@@ -86,6 +87,66 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
                 Assert.That(withSetC, Does.Contain("parts"), "a PartUsage subsets Parts::parts");
                 Assert.That(withSetC, Does.Contain("things"), "a Feature subsets Base::things");
             }
+        }
+
+        [Test]
+        public void GetImpliedRelationships_WithFixedLibraries_GivesTheSameRelationships()
+        {
+            var libraryTypes = new List<IType>();
+            var visited = new HashSet<IElement>();
+
+            foreach (var libraryNamespace in this.libraryNamespaces)
+            {
+                CollectTypes(libraryNamespace, libraryTypes, visited);
+            }
+
+            var types = libraryTypes.Where((_, index) => index % 50 == 0).Concat(this.modelTypes).ToList();
+
+            using var calculating = new ServiceCollection()
+                .AddSysML2Semantics(options => options.EnableLibrarySpecializations = true)
+                .AddLibraryTypeIndex(this.libraryNamespaces)
+                .BuildServiceProvider();
+
+            using var remembering = new ServiceCollection()
+                .AddSysML2Semantics(options => options.EnableLibrarySpecializations = true)
+                .AddFixedLibraries(new FixedLibraries(this.libraryNamespaces))
+                .BuildServiceProvider();
+
+            var expected = Describe(calculating, types);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(expected, Has.Some.Contains(nameof(Redefinition)));
+                Assert.That(Describe(remembering, types), Is.EqualTo(expected));
+                Assert.That(Describe(remembering, types), Is.EqualTo(expected));
+            }
+        }
+
+        /// <summary>
+        /// Describes the implied Relationships of Types as a provider that has computed nothing yet gives them.
+        /// </summary>
+        /// <param name="services">The container with the semantics.</param>
+        /// <param name="types">The Types.</param>
+        /// <returns>The position of each Type with the kind and the general Type of each implied Specialization.</returns>
+        private static List<string> Describe(IServiceProvider services, List<IType> types)
+        {
+            var provider = services.GetRequiredService<IImpliedRelationshipProviderFactory>().Create();
+
+            return [..types.SelectMany((type, index) => provider.GetImpliedRelationships(type)
+                .OfType<ISpecialization>()
+                .Select(specialization => $"{index} {specialization.GetType().Name} {DescribeGeneral(specialization.General)}"))];
+        }
+
+        /// <summary>
+        /// Describes a general Type by its identifier, or by those of its chained Features when it is a Feature chain made for the implied Specialization.
+        /// </summary>
+        /// <param name="general">The general Type.</param>
+        /// <returns>The identifiers.</returns>
+        private static string DescribeGeneral(IType general)
+        {
+            return general is IFeature { OwningRelationship: null, chainingFeature: { Count: > 0 } chained }
+                ? string.Join('.', chained.Select(feature => feature.Id))
+                : general.Id.ToString();
         }
 
         /// <summary>

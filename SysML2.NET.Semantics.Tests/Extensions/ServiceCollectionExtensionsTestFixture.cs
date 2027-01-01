@@ -49,6 +49,40 @@ namespace SysML2.NET.Semantics.Tests.Extensions
         }
 
         [Test]
+        public void VerifyAddFixedLibraries()
+        {
+            var fixedLibraries = new FixedLibraries([]);
+            var index = OwnershipTreeLibraryTypeIndex.Build([]);
+            var services = new ServiceCollection();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => ((IServiceCollection)null).AddFixedLibraries(fixedLibraries), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(() => new ServiceCollection().AddFixedLibraries(null), Throws.TypeOf<ArgumentNullException>());
+                Assert.That(services.AddFixedLibraries(fixedLibraries).AddSysML2Semantics(), Is.SameAs(services));
+                Assert.That(() => services.AddFixedLibraries(new FixedLibraries([])), Throws.TypeOf<InvalidOperationException>());
+            }
+
+            using var serviceProvider = services.BuildServiceProvider();
+            using var scope = serviceProvider.CreateScope();
+            using var withOwnIndex = new ServiceCollection().AddSingleton<ILibraryTypeIndex>(index).AddFixedLibraries(fixedLibraries).BuildServiceProvider();
+            using var withoutFixedLibraries = new ServiceCollection().AddSysML2Semantics().AddLibraryTypeIndex([]).BuildServiceProvider();
+            using var scopeWithoutFixedLibraries = withoutFixedLibraries.CreateScope();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(serviceProvider.GetRequiredService<FixedLibraries>(), Is.SameAs(fixedLibraries));
+                Assert.That(serviceProvider.GetRequiredService<ILibraryTypeIndex>(), Is.SameAs(fixedLibraries.TypeIndex));
+                Assert.That(withOwnIndex.GetRequiredService<ILibraryTypeIndex>(), Is.SameAs(index));
+
+                Assert.That(scope.ServiceProvider.GetRequiredService<ITypeQueries>(), Is.Not.TypeOf<TypeQueries>());
+                Assert.That(scope.ServiceProvider.GetRequiredService<IImpliedRelationshipProvider>(), Is.Not.TypeOf<ImpliedRelationshipProvider>());
+                Assert.That(scopeWithoutFixedLibraries.ServiceProvider.GetRequiredService<ITypeQueries>(), Is.TypeOf<TypeQueries>());
+                Assert.That(scopeWithoutFixedLibraries.ServiceProvider.GetRequiredService<IImpliedRelationshipProvider>(), Is.TypeOf<ImpliedRelationshipProvider>());
+            }
+        }
+
+        [Test]
         public void VerifyAddImpliedRelationshipRule()
         {
             Assert.That(() => ((IServiceCollection)null).AddImpliedRelationshipRule<VariationUsageSpecializationRule>(), Throws.TypeOf<ArgumentNullException>());
