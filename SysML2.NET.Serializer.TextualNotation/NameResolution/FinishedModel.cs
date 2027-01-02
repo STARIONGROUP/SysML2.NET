@@ -12,6 +12,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
 
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
@@ -59,6 +60,11 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         private readonly Func<IType, IType> findType;
 
         /// <summary>
+        /// The token that cancels the resolution.
+        /// </summary>
+        private readonly CancellationToken cancellationToken;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="FinishedModel" /> class.
         /// </summary>
         /// <param name="root">The root namespace of the model.</param>
@@ -66,14 +72,16 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <param name="impliedRelationshipProvider">The provider of the implied specializations through which a type inherits members.</param>
         /// <param name="queryWrittenName">Gives the name written for a relationship, or <c>null</c> while there is none.</param>
         /// <param name="findType">Finds a type in the model and its libraries by a type of another copy of them, or gives that type.</param>
-        public FinishedModel(INamespace root, IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider, Func<IElement, QualifiedNameSyntax> queryWrittenName, Func<IType, IType> findType)
+        /// <param name="cancellationToken">The token that cancels the resolution.</param>
+        public FinishedModel(INamespace root, IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider, Func<IElement, QualifiedNameSyntax> queryWrittenName, Func<IType, IType> findType, CancellationToken cancellationToken)
         {
             this.root = root;
             this.globalNamespace = globalNamespace;
             this.impliedRelationshipProvider = impliedRelationshipProvider;
             this.queryWrittenName = queryWrittenName;
             this.findType = findType;
-            this.resolution = new FinishedModelResolution(this, globalNamespace, impliedRelationshipProvider, root);
+            this.cancellationToken = cancellationToken;
+            this.resolution = new FinishedModelResolution(this, globalNamespace, impliedRelationshipProvider, root, cancellationToken);
         }
 
         /// <summary>
@@ -100,7 +108,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         {
             var references = writtenNames.Select(written => CreateReference(written.Owner, written.Name)).ToList();
 
-            new FinishedModelResolution(this, this.globalNamespace, this.impliedRelationshipProvider).Resolve(references, this.root);
+            new FinishedModelResolution(this, this.globalNamespace, this.impliedRelationshipProvider, this.cancellationToken).Resolve(references, this.root);
 
             return references.Select(reference => QueryNamedElement(reference.Owner, reference.Target)).ToList();
         }

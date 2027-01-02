@@ -14,19 +14,24 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
     using System.IO;
     using System.Linq;
     using System.Text;
+    using System.Threading;
+    using System.Threading.Tasks;
 
     using Moq;
 
     using NUnit.Framework;
 
     using SysML2.NET.Core.POCO.Core.Features;
+    using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Kernel.Packages;
+    using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Core.POCO.Systems.Parts;
     using SysML2.NET.Core.Root.Namespaces;
     using SysML2.NET.Extensions;
     using SysML2.NET.Semantics.Implied;
     using SysML2.NET.Serializer.TextualNotation.Readers;
+    using SysML2.NET.Serializer.TextualNotation.Tests.Readers;
     using SysML2.NET.Serializer.TextualNotation.Writers;
 
     [TestFixture]
@@ -78,6 +83,8 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
             using var kerMLStream = new MemoryStream();
             writer.Write(kerMLStream, this.model, kerML);
 
+            using var cancelledStream = new MemoryStream();
+
             using (Assert.EnterMultipleScope())
             {
                 Assert.That(written, Does.Contain("package 'part'").And.Contain("part 'caf\u00e9': D;"));
@@ -91,6 +98,9 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
                 Assert.That(() => writer.Write(null), Throws.ArgumentNullException);
                 Assert.That(() => writer.Write(stream, null), Throws.ArgumentNullException);
                 Assert.That(() => writer.Write(null, this.model), Throws.ArgumentNullException);
+                Assert.That(() => writer.Write(this.model, cancellationToken: new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(() => writer.Write(cancelledStream, this.model, cancellationToken: new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(cancelledStream.Length, Is.Zero);
             }
         }
 
@@ -105,6 +115,87 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
                 Assert.That(writer.Write(model), Does.Contain("a or (b and c)").And.Not.Contain("transition s"));
                 Assert.That(writer.Write(model, new TextualNotationWriterOptions { EmitOperatorParentheses = false }), Does.Contain("a or b and c"));
                 Assert.That(writer.Write(model, new TextualNotationWriterOptions { TransitionSourceNotation = TransitionSourceNotation.AsRecorded }), Does.Contain("transition s then t;"));
+            }
+        }
+
+        [Test]
+        public async Task VerifyWriteAsync()
+        {
+            var writer = new TextualNotationWriter([this.library]);
+            var expected = writer.Write(this.model);
+
+            using var stream = new MemoryStream();
+            await writer.WriteAsync(stream, this.model);
+
+            using var cancelledStream = new MemoryStream();
+            using var cancellation = new CancellationTokenSource();
+            var cancellingProvider = new Mock<IImpliedRelationshipProvider>();
+            cancellingProvider.Setup(provider => provider.GetImpliedSpecializations(It.IsAny<IType>())).Callback(cancellation.Cancel).Returns([]);
+            cancellingProvider.Setup(provider => provider.GetImpliedRedefinitions(It.IsAny<IFeature>())).Returns([]);
+            cancellingProvider.Setup(provider => provider.GetImpliedRelationships(It.IsAny<IElement>())).Returns([]);
+            var cancelledWriter = new TextualNotationWriter([this.library], () => cancellingProvider.Object);
+            var modelWithExpression = new TextualNotationReader().Read("attribute a; attribute b; attribute c; attribute d = a or b and c;", TextualNotationLanguage.SysML).Root;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await writer.WriteAsync(this.model), Is.EqualTo(expected));
+                Assert.That(await writer.WriteAsync(this.model, null), Is.EqualTo(expected));
+                Assert.That(stream.CanWrite, Is.True);
+                Assert.That(stream.ToArray(), Is.EqualTo(new UTF8Encoding(false).GetBytes(expected)));
+                Assert.That(() => writer.WriteAsync(null), Throws.ArgumentNullException);
+                Assert.That(() => writer.WriteAsync(stream, null), Throws.ArgumentNullException);
+                Assert.That(() => writer.WriteAsync(null, this.model), Throws.ArgumentNullException);
+                Assert.That(() => writer.WriteAsync(this.model, cancellationToken: new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(() => cancelledWriter.WriteAsync(cancelledStream, modelWithExpression, cancellationToken: cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(cancellation.IsCancellationRequested, Is.True);
+                Assert.That(cancelledStream.Length, Is.Zero);
+            }
+        }
+
+        [Test]
+        public async Task WriteAsync_WhileWriting_DoesNotHoldUpTheCaller()
+        {
+            using var released = new ManualResetEventSlim();
+            using var stream = new MemoryStream();
+
+            var writer = new TextualNotationWriter([this.library], () =>
+            {
+                released.Wait(TimeSpan.FromSeconds(10));
+
+                return null;
+            });
+
+            var toText = writer.WriteAsync(this.model);
+            var toStream = writer.WriteAsync(stream, this.model);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(toText.IsCompleted, Is.False);
+                Assert.That(toStream.IsCompleted, Is.False);
+                Assert.That(stream.Length, Is.Zero);
+            }
+
+            released.Set();
+            await toStream;
+
+            Assert.That(stream.ToArray(), Is.EqualTo(new UTF8Encoding(false).GetBytes(await toText)));
+        }
+
+        [Test]
+        public async Task WriteAsync_SeveralModelsAtOnce_WritesEachAsOnItsOwn()
+        {
+            var files = LibraryCorpus.QueryFiles().Select(file => (Text: (string)file.Arguments[0], Language: (TextualNotationLanguage)file.Arguments[1])).ToList();
+            var models = new TextualNotationReader().Read(files);
+            var writer = new TextualNotationWriter(models.Select(read => read.Root));
+            var written = models.Where(read => read.Tree.Source.Text.Length < 20000).ToList();
+
+            var expected = written.Select(read => writer.Write(read.Root, new TextualNotationWriterOptions { Language = read.Tree.Language })).ToList();
+            var texts = await Task.WhenAll(written.Select(read => writer.WriteAsync(read.Root, new TextualNotationWriterOptions { Language = read.Tree.Language })));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(written, Has.Count.GreaterThan(50));
+                Assert.That(texts, Is.EqualTo(expected));
             }
         }
 

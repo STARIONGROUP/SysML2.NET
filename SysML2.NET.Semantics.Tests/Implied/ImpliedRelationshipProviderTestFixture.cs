@@ -38,11 +38,7 @@ namespace SysML2.NET.Semantics.Tests.Implied
             this.factory = new ImpliedRelationshipFactory();
 
             this.variation = new PartUsage { Id = Guid.NewGuid(), DeclaredName = "p", IsVariation = true };
-            this.variant = new PartUsage { Id = Guid.NewGuid(), DeclaredName = "p1" };
-
-            var membership = new VariantMembership { Id = Guid.NewGuid() };
-            ((IContainedRelationship)membership).OwnedRelatedElement.Add(this.variant);
-            ((IContainedElement)this.variation).OwnedRelationship.Add(membership);
+            this.variant = this.CreateVariant();
         }
 
         [Test]
@@ -70,6 +66,27 @@ namespace SysML2.NET.Semantics.Tests.Implied
                 Assert.That(provider.GetImpliedSpecializations(this.variant), Is.SameAs(specializations));
 
                 Assert.That(() => provider.GetImpliedSpecializations(null), Throws.TypeOf<ArgumentNullException>());
+            }
+        }
+
+        [Test]
+        public void GetImpliedSpecializations_FromSeveralThreads_GivesEachThreadTheSameResult()
+        {
+            var provider = this.CreateProvider();
+            var usages = Enumerable.Range(0, 2000).Select(_ => this.CreateVariant()).ToList();
+
+            var answers = Enumerable.Range(0, 8)
+                .AsParallel()
+                .WithDegreeOfParallelism(8)
+                .WithExecutionMode(ParallelExecutionMode.ForceParallelism)
+                .Select(_ => usages.Select(usage => (Specializations: provider.GetImpliedSpecializations(usage), Redefinitions: provider.GetImpliedRedefinitions(usage))).ToList())
+                .ToList();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(answers[0].Select(answer => answer.Specializations), Has.All.Count.EqualTo(1));
+                Assert.That(answers.Where(answer => answer.Where((entry, position) => !ReferenceEquals(entry.Specializations, answers[0][position].Specializations)).Any()), Is.Empty);
+                Assert.That(answers.Where(answer => answer.Where((entry, position) => !ReferenceEquals(entry.Redefinitions, answers[0][position].Redefinitions)).Any()), Is.Empty);
             }
         }
 
@@ -156,6 +173,17 @@ namespace SysML2.NET.Semantics.Tests.Implied
 
             Assert.That(() => provider.GetImpliedSpecializations(classifier), Throws.TypeOf<UnresolvedLibraryTypeException>()
                 .Or.TypeOf<MissingImpliedRuleGuardException>());
+        }
+
+        private PartUsage CreateVariant()
+        {
+            var created = new PartUsage { Id = Guid.NewGuid(), DeclaredName = "p1" };
+
+            var membership = new VariantMembership { Id = Guid.NewGuid() };
+            ((IContainedRelationship)membership).OwnedRelatedElement.Add(created);
+            ((IContainedElement)this.variation).OwnedRelationship.Add(membership);
+
+            return created;
         }
 
         private ImpliedRelationshipProvider CreateProvider(ImpliedRelationshipOptions options)

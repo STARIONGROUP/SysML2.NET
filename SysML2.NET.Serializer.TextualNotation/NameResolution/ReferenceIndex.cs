@@ -12,6 +12,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
 
     using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Root.Elements;
@@ -49,12 +50,14 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <param name="root">The root namespace of the model.</param>
         /// <param name="otherRoots">The other available root namespaces.</param>
         /// <param name="fixedReferences">The references in those of the available root namespaces that do not change, or <c>null</c>.</param>
-        internal ReferenceIndex(INamespace root, IReadOnlyCollection<INamespace> otherRoots, RootNamespaceReferences fixedReferences = null)
+        /// <param name="cancellationToken">The token that cancels the indexing.</param>
+        /// <exception cref="OperationCanceledException">The indexing is cancelled.</exception>
+        internal ReferenceIndex(INamespace root, IReadOnlyCollection<INamespace> otherRoots, RootNamespaceReferences fixedReferences, CancellationToken cancellationToken)
         {
             this.otherRoots = otherRoots;
             this.roots = [root, ..otherRoots];
 
-            this.references = QueryReferences([root, ..otherRoots], fixedReferences);
+            this.references = QueryReferences([root, ..otherRoots], fixedReferences, cancellationToken);
         }
 
         /// <summary>
@@ -176,15 +179,17 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// </summary>
         /// <param name="roots">The root namespaces, that of the model first.</param>
         /// <param name="fixedReferences">The references that are known already, those of the model possibly among them, or <c>null</c>.</param>
+        /// <param name="cancellationToken">The token that cancels the indexing.</param>
         /// <returns>The references, in the order of the root namespaces.</returns>
-        private static IReadOnlyList<RootNamespaceReferences> QueryReferences(INamespace[] roots, RootNamespaceReferences fixedReferences)
+        /// <exception cref="OperationCanceledException">The indexing is cancelled.</exception>
+        private static IReadOnlyList<RootNamespaceReferences> QueryReferences(INamespace[] roots, RootNamespaceReferences fixedReferences, CancellationToken cancellationToken)
         {
             var fixedRoots = fixedReferences?.Roots.Where(fixedRoot => !ReferenceEquals(fixedRoot, roots[0])).ToList() ?? [];
             var start = fixedRoots.Count == 0 ? -1 : Array.IndexOf(roots, fixedRoots[0]);
 
             return start < 0 || !roots.Skip(start).Take(fixedRoots.Count).SequenceEqual(fixedRoots)
-                ? [new RootNamespaceReferences(roots)]
-                : [new RootNamespaceReferences(roots[..start]), fixedReferences, new RootNamespaceReferences(roots[(start + fixedRoots.Count)..])];
+                ? [new RootNamespaceReferences(roots, cancellationToken)]
+                : [new RootNamespaceReferences(roots[..start], cancellationToken), fixedReferences, new RootNamespaceReferences(roots[(start + fixedRoots.Count)..], cancellationToken)];
         }
 
         /// <summary>

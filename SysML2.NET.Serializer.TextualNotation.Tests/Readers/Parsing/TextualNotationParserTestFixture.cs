@@ -9,8 +9,10 @@
 
 namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Parsing
 {
+    using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
 
     using NUnit.Framework;
 
@@ -88,6 +90,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Parsing
         [Test]
         public void VerifyParseWithRecovery()
         {
+            using var cancellation = new CancellationTokenSource();
             var parser = new SysMLParser();
 
             var valid = parser.ParseWithRecovery("package P { part def A; }");
@@ -153,6 +156,11 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Parsing
                 Assert.That(unclosed.Root, Is.Null);
                 Assert.That(unclosed.Diagnostics, Has.Count.EqualTo(1));
                 Assert.That(() => parser.ParseWithRecovery(null), Throws.ArgumentNullException);
+                Assert.That(() => parser.ParseWithRecovery("package P { part def A; }", new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(() => new CancellingParser(cancellation).ParseWithRecovery("package P { part def A; }", cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(new CancellingParser(cancellation).ParseWithRecovery("package P { part def A; }").IsValid, Is.True);
+                Assert.That(parser.Parse("package P { part def A; }").IsValid, Is.True);
+                Assert.That(parser.ParseWithRecovery("package P { part def A; }").IsValid, Is.True);
             }
         }
 
@@ -190,6 +198,23 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Parsing
                 Assert.That(TextualNotationParser.Describe(TokenKind.EndOfInput), Is.EqualTo("the end of the text"));
                 Assert.That(TextualNotationParser.Describe(TokenKind.Keyword), Is.EqualTo("Keyword"));
                 Assert.That(TextualNotationParser.Describe(TokenKind.Unknown), Is.EqualTo("Unknown"));
+            }
+        }
+
+        private sealed class CancellingParser : SysMLParser
+        {
+            private readonly CancellationTokenSource cancellation;
+
+            public CancellingParser(CancellationTokenSource cancellation)
+            {
+                this.cancellation = cancellation;
+            }
+
+            protected override bool ParseRootNamespace(SyntaxNode node, Func<bool> next)
+            {
+                this.cancellation.Cancel();
+
+                return base.ParseRootNamespace(node, next);
             }
         }
     }

@@ -12,8 +12,11 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Resolution
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
 
     using Microsoft.Extensions.DependencyInjection;
+
+    using Moq;
 
     using NUnit.Framework;
 
@@ -111,6 +114,24 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Resolution
                     "'truck' names an element of PartUsage, which the property 'superclassifier' of Subclassification cannot refer to."
                 }));
                 Assert.That(model.IsValid, Is.False);
+            }
+        }
+
+        [Test]
+        public void Resolve_WhenCancelled_LeavesTheNamesThatFollowWithoutATarget()
+        {
+            using var cancellation = new CancellationTokenSource();
+            var cancellingNamespace = new Mock<IGlobalNamespace>();
+            cancellingNamespace.Setup(available => available.Resolve(It.IsAny<string>())).Callback(cancellation.Cancel).Returns((IMembership)null);
+            var model = new ModelSynthesizer().Synthesize(new SysMLParser().Parse("package P { part def A; part a : A; part b : Outside; part c : A; }"));
+            var resolver = new NameResolver(cancellingNamespace.Object, null);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => resolver.Resolve([model], cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(model.Elements.OfType<IFeatureTyping>().Count(typing => typing.Type == null), Is.GreaterThan(1));
+                Assert.That(model.Diagnostics, Is.Empty);
+                Assert.That(() => resolver.Resolve([], cancellation.Token), Throws.Nothing);
             }
         }
 

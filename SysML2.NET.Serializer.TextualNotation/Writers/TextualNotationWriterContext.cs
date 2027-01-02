@@ -11,6 +11,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 {
     using System;
     using System.Collections.Generic;
+    using System.Threading;
 
     using SysML2.NET.Core.POCO.Kernel.Functions;
     using SysML2.NET.Core.POCO.Root.Namespaces;
@@ -57,8 +58,11 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// is not noticed.
         /// </param>
         /// <param name="language">The language whose productions and reserved keywords the model is written by.</param>
-        public TextualNotationWriterContext(INamespace contextNamespace, IEnumerable<INamespace> globalNamespaces = null, IImpliedRelationshipProvider impliedRelationshipProvider = null, TextualNotationLanguage language = TextualNotationLanguage.SysML)
-            : this(contextNamespace, globalNamespaces, impliedRelationshipProvider, language, null)
+        /// <param name="cancellationToken">The token that cancels the writing, here and while the builders use this context.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="contextNamespace" /> is <c>null</c>.</exception>
+        /// <exception cref="OperationCanceledException">The writing is cancelled.</exception>
+        public TextualNotationWriterContext(INamespace contextNamespace, IEnumerable<INamespace> globalNamespaces = null, IImpliedRelationshipProvider impliedRelationshipProvider = null, TextualNotationLanguage language = TextualNotationLanguage.SysML, CancellationToken cancellationToken = default)
+            : this(contextNamespace, globalNamespaces, impliedRelationshipProvider, language, null, cancellationToken)
         {
         }
 
@@ -70,7 +74,10 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// <param name="impliedRelationshipProvider">The provider of the implied <c>Relationships</c> that the model omits, or <c>null</c>.</param>
         /// <param name="language">The language whose productions and reserved keywords the model is written by.</param>
         /// <param name="fixedReferences">The references in those of the available root <see cref="INamespace"/>s that do not change, or <c>null</c>.</param>
-        internal TextualNotationWriterContext(INamespace contextNamespace, IEnumerable<INamespace> globalNamespaces, IImpliedRelationshipProvider impliedRelationshipProvider, TextualNotationLanguage language, RootNamespaceReferences fixedReferences)
+        /// <param name="cancellationToken">The token that cancels the writing, here and while the builders use this context.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="contextNamespace" /> is <c>null</c>.</exception>
+        /// <exception cref="OperationCanceledException">The writing is cancelled.</exception>
+        internal TextualNotationWriterContext(INamespace contextNamespace, IEnumerable<INamespace> globalNamespaces, IImpliedRelationshipProvider impliedRelationshipProvider, TextualNotationLanguage language, RootNamespaceReferences fixedReferences, CancellationToken cancellationToken)
         {
             this.ContextNamespace = contextNamespace ?? throw new ArgumentNullException(nameof(contextNamespace));
             this.Language = language;
@@ -84,9 +91,9 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             // scope has to be closed here or it would stay open on this thread for good.
             try
             {
-                this.CursorCache = new CursorCache();
+                this.CursorCache = new CursorCache(cancellationToken);
                 this.ImpliedRelationshipProvider = impliedRelationshipProvider ?? NullImpliedRelationshipProvider.Instance;
-                this.NameResolutionCache = new NameResolutionCache(contextNamespace, globalNamespaces, this.ImpliedRelationshipProvider, language, fixedReferences);
+                this.NameResolutionCache = new NameResolutionCache(contextNamespace, globalNamespaces, this.ImpliedRelationshipProvider, language, fixedReferences, cancellationToken);
                 this.OperatorContextStack = new Stack<IExpression>();
                 this.EmitOperatorParentheses = true;
             }

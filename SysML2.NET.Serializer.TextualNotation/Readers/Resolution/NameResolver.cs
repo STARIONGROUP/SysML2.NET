@@ -11,6 +11,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Resolution
 {
     using System;
     using System.Collections.Generic;
+    using System.Threading;
 
     using SysML2.NET.Semantics.Implied;
     using SysML2.NET.Serializer.TextualNotation.Readers.Synthesis;
@@ -46,15 +47,17 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Resolution
         /// Resolves the qualified names of models that are available to each other, and reports each name that has no resolution.
         /// </summary>
         /// <param name="models">The synthesized models.</param>
+        /// <param name="cancellationToken">The token that cancels the resolution, which leaves the models without some of their names.</param>
         /// <exception cref="ArgumentNullException"><paramref name="models" /> is <c>null</c>.</exception>
-        public void Resolve(IReadOnlyCollection<SyntaxModel> models)
+        /// <exception cref="OperationCanceledException">The resolution is cancelled.</exception>
+        public void Resolve(IReadOnlyCollection<SyntaxModel> models, CancellationToken cancellationToken = default)
         {
             if (models == null)
             {
                 throw new ArgumentNullException(nameof(models));
             }
 
-            new SyntaxModelResolution(models, this.globalNamespace, this.impliedRelationshipProvider).Run();
+            new SyntaxModelResolution(models, this.globalNamespace, this.impliedRelationshipProvider, cancellationToken).Run();
         }
     }
 }

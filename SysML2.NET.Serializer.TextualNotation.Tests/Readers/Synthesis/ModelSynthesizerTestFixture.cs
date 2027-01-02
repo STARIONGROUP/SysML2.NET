@@ -11,6 +11,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Synthesis
 {
     using System;
     using System.Linq;
+    using System.Threading;
 
     using NUnit.Framework;
 
@@ -141,6 +142,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Synthesis
                 Assert.That(tooLarge.Diagnostics[0].Column, Is.EqualTo(15));
 
                 Assert.That(() => new ModelSynthesizer().Synthesize(null), Throws.ArgumentNullException);
+                Assert.That(() => new ModelSynthesizer().Synthesize(new SysMLParser().Parse("part def A;"), new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
             }
         }
 

@@ -11,7 +11,11 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Linq;
+    using System.Text;
+    using System.Threading;
+    using System.Threading.Tasks;
 
     using NUnit.Framework;
 
@@ -20,6 +24,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
     using SysML2.NET.Serializer.TextualNotation.Readers;
     using SysML2.NET.Serializer.TextualNotation.Readers.Parsing;
     using SysML2.NET.Serializer.TextualNotation.Readers.Resolution;
+    using SysML2.NET.Serializer.TextualNotation.Readers.Synthesis;
 
     [TestFixture]
     public class TextualNotationReaderTestFixture
@@ -87,6 +92,128 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
                 Assert.That(() => reader.Read(null, TextualNotationLanguage.SysML), Throws.ArgumentNullException);
                 Assert.That(() => reader.Read((IEnumerable<(string, TextualNotationLanguage)>)null), Throws.ArgumentNullException);
                 Assert.That(() => reader.Read((IReadOnlyList<SyntaxTree>)null), Throws.ArgumentNullException);
+            }
+        }
+
+        [Test]
+        public async Task VerifyReadAsync()
+        {
+            const string text = "package P { part def A; part a : A; part b : Missing; part 5; part 'caf\u00e9'; }";
+
+            var reader = new TextualNotationReader();
+            var expected = reader.Read(text, TextualNotationLanguage.SysML);
+
+            using var stream = new MemoryStream(new UTF8Encoding(false).GetBytes(text));
+            using var streamWithMark = new MemoryStream([..Encoding.Unicode.GetPreamble(), ..Encoding.Unicode.GetBytes(text)]);
+            using var longStream = new MemoryStream(Encoding.UTF8.GetBytes(string.Concat(Enumerable.Range(0, 3000).Select(number => $"part def D{number};\n"))));
+            using var cancellation = new CancellationTokenSource();
+            using var cancelledWhileRead = new CancellingStream(cancellation);
+
+            var fromText = await reader.ReadAsync(text, TextualNotationLanguage.SysML);
+            var fromStream = await reader.ReadAsync(stream, TextualNotationLanguage.SysML);
+            var fromStreamWithMark = await reader.ReadAsync(streamWithMark, TextualNotationLanguage.SysML);
+            var fromLongStream = await reader.ReadAsync(longStream, TextualNotationLanguage.SysML);
+
+            var together = await reader.ReadAsync(
+            [
+                ("package Library { part def Wheel; }", TextualNotationLanguage.SysML),
+                ("package Use { part w : Library::Wheel; }", TextualNotationLanguage.SysML)
+            ]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                foreach (var model in new[] { fromText, fromStream, fromStreamWithMark })
+                {
+                    Assert.That(model.Tree.Source.Text, Is.EqualTo(text));
+                    Assert.That(ModelOutline.Write(model.Root, ModelOutline.Locate), Is.EqualTo(ModelOutline.Write(expected.Root, ModelOutline.Locate)));
+                    Assert.That(model.Diagnostics.Select(diagnostic => diagnostic.ToString()), Is.EqualTo(expected.Diagnostics.Select(diagnostic => diagnostic.ToString())));
+                }
+
+                Assert.That(expected.Diagnostics, Has.Count.EqualTo(2));
+                Assert.That(stream.CanRead, Is.True);
+                Assert.That(fromLongStream.Elements.OfType<IPartDefinition>().ToList(), Has.Count.EqualTo(3000));
+                Assert.That(together.SelectMany(model => model.Diagnostics), Is.Empty);
+                Assert.That(together[1].Elements.OfType<IFeatureTyping>().Single().Type, Is.SameAs(together[0].Elements.OfType<IPartDefinition>().Single()));
+
+                Assert.That(() => reader.ReadAsync((string)null, TextualNotationLanguage.SysML), Throws.ArgumentNullException);
+                Assert.That(() => reader.ReadAsync((Stream)null, TextualNotationLanguage.SysML), Throws.ArgumentNullException);
+                Assert.That(() => reader.ReadAsync(null), Throws.ArgumentNullException);
+                Assert.That(() => reader.ReadAsync([(null, TextualNotationLanguage.SysML)]), Throws.ArgumentNullException);
+                Assert.That(() => reader.ReadAsync(text, TextualNotationLanguage.SysML, new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(() => reader.ReadAsync([(text, TextualNotationLanguage.SysML)], new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(() => reader.ReadAsync(cancelledWhileRead, TextualNotationLanguage.SysML, cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(() => reader.Read(text, TextualNotationLanguage.SysML, new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+            }
+        }
+
+        [Test]
+        public async Task ReadAsync_WhileReading_DoesNotHoldUpTheCaller()
+        {
+            using var released = new ManualResetEventSlim();
+            using var stream = new MemoryStream(Encoding.UTF8.GetBytes("part def B;"));
+
+            var reader = new TextualNotationReader(null, () =>
+            {
+                released.Wait(TimeSpan.FromSeconds(10));
+
+                return null;
+            });
+
+            var ofText = reader.ReadAsync("part def A;", TextualNotationLanguage.SysML);
+            var ofStream = reader.ReadAsync(stream, TextualNotationLanguage.SysML);
+            var ofTexts = reader.ReadAsync([("part def C;", TextualNotationLanguage.SysML)]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(ofText.IsCompleted, Is.False);
+                Assert.That(ofStream.IsCompleted, Is.False);
+                Assert.That(ofTexts.IsCompleted, Is.False);
+            }
+
+            released.Set();
+            IReadOnlyList<SyntaxModel> models = [await ofText, await ofStream, ..await ofTexts];
+
+            Assert.That(models.SelectMany(model => model.Elements).OfType<IPartDefinition>().Select(definition => definition.DeclaredName), Is.EqualTo(["A", "B", "C"]));
+        }
+
+        [Test]
+        public async Task ReadAsync_SeveralTimesAtOnce_GivesTheModelsOfSeparateReadings()
+        {
+            var files = LibraryCorpus.QueryFiles().Select(file => (Text: (string)file.Arguments[0], Language: (TextualNotationLanguage)file.Arguments[1])).ToList();
+            var library = new TextualNotationReader().Read(files);
+            var reader = new TextualNotationReader(new RootNamespaceIndex(library.Select(model => model.Root)));
+            var read = files.Take(24).ToList();
+
+            var expected = read.Select(file => reader.Read(file.Text, file.Language)).ToList();
+            var models = await Task.WhenAll(read.Select(file => reader.ReadAsync(file.Text, file.Language)));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(models, Has.Length.EqualTo(24));
+                Assert.That(models.Select(QueryOutline), Is.EqualTo(expected.Select(QueryOutline)));
+            }
+        }
+
+        private static List<string> QueryOutline(SyntaxModel model)
+        {
+            return [..ModelOutline.Write(model.Root, ModelOutline.Locate), ..model.Diagnostics.Select(diagnostic => diagnostic.ToString())];
+        }
+
+        private sealed class CancellingStream : MemoryStream
+        {
+            private readonly CancellationTokenSource cancellation;
+
+            public CancellingStream(CancellationTokenSource cancellation)
+                : base(Encoding.UTF8.GetBytes("part def A;"))
+            {
+                this.cancellation = cancellation;
+            }
+
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                this.cancellation.Cancel();
+
+                return base.ReadAsync(buffer, cancellationToken);
             }
         }
     }

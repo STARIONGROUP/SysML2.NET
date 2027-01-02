@@ -13,6 +13,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
     using System.Collections.Generic;
     using System.Linq;
     using System.Runtime.CompilerServices;
+    using System.Threading;
 
     using SysML2.NET.Core.POCO.Core.Classifiers;
     using SysML2.NET.Core.POCO.Core.Features;
@@ -75,6 +76,11 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// The provider of implied specializations, or <c>null</c>.
         /// </summary>
         private readonly IImpliedRelationshipProvider impliedRelationshipProvider;
+
+        /// <summary>
+        /// The token that cancels the resolution.
+        /// </summary>
+        private readonly CancellationToken cancellationToken;
 
         /// <summary>
         /// The results derived so far from the answers of names.
@@ -169,13 +175,15 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <param name="globalNamespace">The memberships of the other available root namespaces, or <c>null</c>.</param>
         /// <param name="impliedRelationshipProvider">The provider of implied specializations, or <c>null</c>.</param>
         /// <param name="isChoosing">Whether names are resolved one by one while the names of a finished model are chosen.</param>
-        protected QualifiedNameResolution(IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider, bool isChoosing)
+        /// <param name="cancellationToken">The token that cancels the resolution.</param>
+        protected QualifiedNameResolution(IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider, bool isChoosing, CancellationToken cancellationToken)
         {
             this.globalNamespace = globalNamespace;
             this.impliedRelationshipProvider = impliedRelationshipProvider;
             this.IsChoosing = isChoosing;
             this.isAnsweringAgain = isChoosing;
             this.tolerance = isChoosing ? Tolerance.Final : Tolerance.Settled;
+            this.cancellationToken = cancellationToken;
         }
 
         /// <summary>
@@ -941,6 +949,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
             try
             {
                 RuntimeHelpers.EnsureSufficientExecutionStack();
+                this.cancellationToken.ThrowIfCancellationRequested();
 
                 var deferralsBefore = this.deferrals;
                 var exactDeferralsBefore = this.exactDeferrals;
@@ -1640,6 +1649,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
             try
             {
                 RuntimeHelpers.EnsureSufficientExecutionStack();
+                this.cancellationToken.ThrowIfCancellationRequested();
 
                 membership = this.LookupOwned(scope, name, reach) ?? this.LookupInherited(scope, name, reach) ?? this.LookupImported(scope, name, reach);
             }
@@ -2132,6 +2142,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
             }
 
             RuntimeHelpers.EnsureSufficientExecutionStack();
+            this.cancellationToken.ThrowIfCancellationRequested();
 
             var generals = new List<IType>();
             var isSettled = true;

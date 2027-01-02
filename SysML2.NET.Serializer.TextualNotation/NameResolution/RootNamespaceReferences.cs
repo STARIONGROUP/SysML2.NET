@@ -9,8 +9,10 @@
 
 namespace SysML2.NET.Serializer.TextualNotation.NameResolution
 {
+    using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
 
     using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Root.Elements;
@@ -46,12 +48,15 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// Initializes a new instance of the <see cref="RootNamespaceReferences" /> class.
         /// </summary>
         /// <param name="roots">The root namespaces, which do not change as long as this object is used.</param>
-        internal RootNamespaceReferences(IEnumerable<INamespace> roots)
+        /// <param name="cancellationToken">The token that cancels the indexing.</param>
+        /// <exception cref="OperationCanceledException">The indexing is cancelled.</exception>
+        internal RootNamespaceReferences(IEnumerable<INamespace> roots, CancellationToken cancellationToken = default)
         {
             this.Roots = [..roots];
 
             foreach (var relationship in ReferenceIndex.QueryElements(this.Roots).OfType<IRelationship>())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 this.Add(relationship.OwningRelatedElement, relationship);
             }
         }
