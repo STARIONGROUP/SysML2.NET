@@ -10,8 +10,11 @@
 namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Workspace
 {
     using System;
+    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
+    using System.Threading.Tasks;
 
     using NUnit.Framework;
 
@@ -19,6 +22,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Workspace
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Systems.Attributes;
     using SysML2.NET.Core.POCO.Systems.Parts;
+    using SysML2.NET.Semantics.Implied;
     using SysML2.NET.Serializer.TextualNotation.Readers;
     using SysML2.NET.Serializer.TextualNotation.Readers.Resolution;
     using SysML2.NET.Serializer.TextualNotation.Readers.Workspace;
@@ -331,6 +335,382 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Workspace
             }
         }
 
+        [Test]
+        public async Task VerifyAddRangeAsync()
+        {
+            using var readings = new HeldReadings();
+            using var cancellation = new CancellationTokenSource();
+            var held = new TextualNotationWorkspace(null, readings.CreateProvider);
+            var added = await held.AddRangeAsync([("use", UseText, TextualNotationLanguage.SysML), ("library", LibraryText, TextualNotationLanguage.SysML)]);
+            var documents = held.Documents;
+            var models = added.Select(document => document.Model).ToList();
+
+            readings.IsHolding = true;
+            var adding = held.AddRangeAsync([("other", "package Library { part def Extra; }", TextualNotationLanguage.SysML)], cancellation.Token);
+            await readings.WaitUntilReading();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(added.Select(document => document.Name), Is.EqualTo(["use", "library"]));
+                Assert.That(added[0].Model.Diagnostics, Is.Empty);
+                Assert.That(held.Documents, Is.SameAs(documents));
+                Assert.That(documents, Is.EqualTo(added));
+                Assert.That(() => held.Add("sync", "part def X;", TextualNotationLanguage.SysML), Throws.InvalidOperationException);
+                Assert.That(() => held.Remove(added[0]), Throws.InvalidOperationException);
+                Assert.That(() => held.Submit(added[0], UseText), Throws.InvalidOperationException);
+                Assert.That(() => held.Submit(added[0], added[0].Model.Elements.OfType<IPartUsage>().First(), "part x;"), Throws.InvalidOperationException);
+            }
+
+            await cancellation.CancelAsync();
+            readings.Release();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => adding, Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(held.Documents, Is.SameAs(documents));
+                Assert.That(added.Select(document => document.Model), Is.EqualTo(models));
+            }
+
+            readings.IsHolding = false;
+            var again = await held.AddRangeAsync([("other", "package Library { part def Extra; }", TextualNotationLanguage.SysML)]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(held.Documents, Is.EqualTo([..added, ..again]));
+                Assert.That(documents, Has.Count.EqualTo(2));
+                Assert.That(added[0].Model, Is.Not.SameAs(models[0]));
+                Assert.That(await held.AddRangeAsync([]), Is.Empty);
+                Assert.That(() => held.AddRangeAsync(null), Throws.ArgumentNullException);
+                Assert.That(() => held.AddRangeAsync([(null, "part def X;", TextualNotationLanguage.SysML)]), Throws.ArgumentNullException);
+                Assert.That(() => held.AddRangeAsync([("last", null, TextualNotationLanguage.SysML)]), Throws.ArgumentNullException);
+                Assert.That(() => held.AddRangeAsync([("use", "part def X;", TextualNotationLanguage.SysML)]), Throws.ArgumentException);
+                Assert.That(() => held.AddRangeAsync([("last", "part def X;", TextualNotationLanguage.SysML)], new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(() => held.Add("last", "part def X;", TextualNotationLanguage.SysML), Throws.Nothing);
+            }
+        }
+
+        [Test]
+        public async Task AddRangeAsync_TwiceWithOneName_FailsForTheSecondCall()
+        {
+            using var readings = new HeldReadings();
+            var held = new TextualNotationWorkspace(null, readings.CreateProvider);
+
+            readings.IsHolding = true;
+            var first = held.AddRangeAsync([("same", "part def First;", TextualNotationLanguage.SysML)]);
+            await readings.WaitUntilReading();
+            var second = held.AddRangeAsync([("same", "part def Second;", TextualNotationLanguage.SysML)]);
+
+            readings.IsHolding = false;
+            readings.Release();
+            var added = await first;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => second, Throws.ArgumentException);
+                Assert.That(held.Documents, Is.EqualTo(added));
+                Assert.That(added[0].Text, Is.EqualTo("part def First;"));
+            }
+        }
+
+        [Test]
+        public async Task AddRangeAsync_WhenTheReadingFails_LeavesTheWorkspaceAsItWas()
+        {
+            var isFailing = false;
+            var failing = new TextualNotationWorkspace(null, () => isFailing ? throw new NotSupportedException() : null);
+            var added = await failing.AddRangeAsync([("use", UseText, TextualNotationLanguage.SysML)]);
+            var documents = failing.Documents;
+            var model = added[0].Model;
+
+            isFailing = true;
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => failing.AddRangeAsync([("library", LibraryText, TextualNotationLanguage.SysML)]), Throws.TypeOf<NotSupportedException>());
+                Assert.That(() => failing.SubmitAsync(added[0], "part def X;"), Throws.TypeOf<NotSupportedException>());
+                Assert.That(failing.Documents, Is.SameAs(documents));
+                Assert.That(added[0].Model, Is.SameAs(model));
+                Assert.That(added[0].Text, Is.EqualTo(UseText));
+            }
+
+            isFailing = false;
+            await failing.AddRangeAsync([("library", LibraryText, TextualNotationLanguage.SysML)]);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(failing.Documents, Has.Count.EqualTo(2));
+                Assert.That(added[0].Model.Diagnostics, Is.Empty);
+            }
+        }
+
+        [Test]
+        public async Task VerifyRemoveAsync()
+        {
+            var useModel = this.use.Model;
+
+            Assert.That(() => this.workspace.RemoveAsync(this.library, new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(this.workspace.Documents, Is.EqualTo([this.use, this.library]));
+                Assert.That(this.use.Model, Is.SameAs(useModel));
+                Assert.That(await this.workspace.RemoveAsync(this.library), Is.True);
+                Assert.That(await this.workspace.RemoveAsync(this.library), Is.False);
+                Assert.That(await this.workspace.RemoveAsync(null), Is.False);
+                Assert.That(this.workspace.Documents, Is.EqualTo([this.use]));
+                Assert.That(this.use.Model.Diagnostics, Has.Count.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public async Task RemoveAsync_WhenCancelledWhileReading_LeavesTheWorkspaceAsItWas()
+        {
+            using var cancellation = new CancellationTokenSource();
+            using var readings = new HeldReadings();
+            var held = new TextualNotationWorkspace(null, readings.CreateProvider);
+            var added = held.AddRange([("use", UseText, TextualNotationLanguage.SysML), ("library", LibraryText, TextualNotationLanguage.SysML)]);
+            var documents = held.Documents;
+            var models = added.Select(document => document.Model).ToList();
+
+            readings.IsHolding = true;
+            var removing = held.RemoveAsync(added[1], cancellation.Token);
+            await readings.WaitUntilReading();
+            await cancellation.CancelAsync();
+            readings.Release();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => removing, Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(held.Documents, Is.SameAs(documents));
+                Assert.That(added.Select(document => document.Model), Is.EqualTo(models));
+            }
+
+            readings.IsHolding = false;
+
+            Assert.That(await held.RemoveAsync(added[1]), Is.True);
+        }
+
+        [Test]
+        public async Task RemoveAsync_WhenCancelledAfterTheReading_LeavesTheWorkspaceAsItWas()
+        {
+            using var cancellation = new CancellationTokenSource();
+            using var readings = new HeldReadings();
+            var held = new TextualNotationWorkspace(null, readings.CreateProvider);
+            var added = held.AddRange([("kept", "package U { part x; }", TextualNotationLanguage.SysML), ("aside", "package Aside { part def Alone; }", TextualNotationLanguage.SysML)]);
+            var documents = held.Documents;
+
+            readings.IsHolding = true;
+            var removing = held.RemoveAsync(added[1], cancellation.Token);
+            await readings.WaitUntilReading();
+            await cancellation.CancelAsync();
+            readings.Release();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => removing, Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(held.Documents, Is.SameAs(documents));
+            }
+
+            readings.IsHolding = false;
+
+            Assert.That(await held.RemoveAsync(added[1]), Is.True);
+        }
+
+        [Test]
+        public async Task VerifySubmitAsync()
+        {
+            var documents = this.workspace.Documents;
+            var afterwards = new TextualNotationWorkspace();
+            afterwards.AddRange([("use", UseText, TextualNotationLanguage.SysML), ("library", LibraryText, TextualNotationLanguage.SysML)]);
+            afterwards.Submit(afterwards.Documents[1], "package Library { part def Wheel; part def Motor; }");
+
+            var carBefore = this.use.Model.Elements.OfType<IPartUsage>().Single(part => part.DeclaredName == "car");
+            var accepted = await this.workspace.SubmitAsync(this.library, "package Library { part def Wheel; part def Motor; }");
+            var outlines = QueryOutlines(this.workspace);
+            var rejected = await this.workspace.SubmitAsync(this.use, "package Use { part 5; part w : Library::Motor; }");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(accepted.IsAccepted, Is.True);
+                Assert.That(accepted.Model, Is.SameAs(this.library.Model));
+                Assert.That(this.workspace.Documents, Is.SameAs(documents));
+                Assert.That(outlines, Is.EqualTo(QueryOutlines(afterwards)));
+                Assert.That(this.use.Model.Elements.OfType<IPartUsage>().Single(part => part.DeclaredName == "car").Id, Is.EqualTo(carBefore.Id));
+                Assert.That(rejected.IsAccepted, Is.False);
+                Assert.That(rejected.Diagnostics, Has.Count.EqualTo(1));
+                Assert.That(rejected.Model.Elements.OfType<IFeatureTyping>().Single().Type, Is.Not.Null);
+                Assert.That(QueryOutlines(this.workspace), Is.EqualTo(outlines));
+            }
+
+            var wheelPart = this.use.Model.Elements.OfType<IPartUsage>().Single(part => part.DeclaredName == "w");
+            var single = await this.workspace.SubmitAsync(this.use, wheelPart, "part w : Library::Motor;");
+            var motorPart = this.use.Model.Elements.OfType<IPartUsage>().Single(part => part.DeclaredName == "w");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(single.IsAccepted, Is.True);
+                Assert.That(this.use.Text, Is.EqualTo("package Use { part car { part w : Library::Motor; } }"));
+                Assert.That(this.use.Model.Elements.OfType<IPartUsage>().Single(part => part.DeclaredName == "w").Id, Is.EqualTo(wheelPart.Id));
+
+                Assert.That(() => this.workspace.SubmitAsync(null, "part def X;"), Throws.ArgumentNullException);
+                Assert.That(() => this.workspace.SubmitAsync(this.use, (string)null), Throws.ArgumentNullException);
+                Assert.That(() => new TextualNotationWorkspace().SubmitAsync(this.use, "part def X;"), Throws.ArgumentException);
+                Assert.That(() => this.workspace.SubmitAsync(this.use, "part def X;", new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(() => this.workspace.SubmitAsync(null, carBefore, "part x;"), Throws.ArgumentNullException);
+                Assert.That(() => this.workspace.SubmitAsync(this.use, carBefore, null), Throws.ArgumentNullException);
+                Assert.That(() => this.workspace.SubmitAsync(this.use, null, "part x;"), Throws.ArgumentNullException);
+                Assert.That(() => this.workspace.SubmitAsync(this.use, carBefore, " "), Throws.ArgumentException);
+                Assert.That(() => this.workspace.SubmitAsync(this.use, carBefore, "part x;"), Throws.ArgumentException);
+                Assert.That(() => this.workspace.SubmitAsync(this.use, motorPart, "part x;", new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(this.use.Text, Is.EqualTo("package Use { part car { part w : Library::Motor; } }"));
+            }
+        }
+
+        [Test]
+        public async Task SubmitAsync_WhenCancelled_LeavesTheWorkspaceAsItWas()
+        {
+            using var cancellation = new CancellationTokenSource();
+            using var readings = new HeldReadings();
+            var held = new TextualNotationWorkspace(null, readings.CreateProvider);
+            var added = held.AddRange([("use", UseText, TextualNotationLanguage.SysML), ("library", LibraryText, TextualNotationLanguage.SysML)]);
+            var models = added.Select(document => document.Model).ToList();
+            var outlines = QueryOutlines(held);
+
+            readings.IsHolding = true;
+            var submitting = held.SubmitAsync(added[1], "package Library { part def Motor; }", cancellation.Token);
+            await readings.WaitUntilReading();
+
+            Assert.That(QueryOutlines(held), Is.EqualTo(outlines));
+
+            await cancellation.CancelAsync();
+            readings.Release();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => submitting, Throws.InstanceOf<OperationCanceledException>().With.Property(nameof(OperationCanceledException.CancellationToken)).EqualTo(cancellation.Token));
+                Assert.That(added.Select(document => document.Model), Is.EqualTo(models));
+                Assert.That(added[1].Text, Is.EqualTo(LibraryText));
+                Assert.That(QueryOutlines(held), Is.EqualTo(outlines));
+            }
+
+            readings.IsHolding = false;
+            var outcome = held.Submit(added[1], "package Library { part def Motor; }");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(outcome.IsAccepted, Is.True);
+                Assert.That(added[0].Model.Diagnostics, Has.Count.EqualTo(1));
+            }
+        }
+
+        [Test]
+        public async Task SubmitAsync_WithLaterSubmissions_ReplacesOnlyTheEarlierTextsOfTheDocument()
+        {
+            using var readings = new HeldReadings();
+            var held = new TextualNotationWorkspace(null, readings.CreateProvider);
+            var added = held.AddRange([("use", UseText, TextualNotationLanguage.SysML), ("library", LibraryText, TextualNotationLanguage.SysML)]);
+            var wheelPart = added[0].Model.Elements.OfType<IPartUsage>().Single(part => part.DeclaredName == "w");
+
+            readings.IsHolding = true;
+            var adding = held.AddRangeAsync([("other", "part def Other;", TextualNotationLanguage.SysML)]);
+            await readings.WaitUntilReading();
+
+            var ofOtherDocument = held.SubmitAsync(added[1], "package Library { part def Wheel; attribute def Speed; }");
+            var replaced = held.SubmitAsync(added[0], "package Use { part replaced; }");
+            var replacing = held.SubmitAsync(added[0], "package Use { part car { part front; part w : Library::Wheel; } }");
+
+            Assert.That(() => replaced, Throws.InstanceOf<OperationCanceledException>());
+
+            var withError = held.SubmitAsync(added[0], "package Use { part 5; }");
+            var ofElement = held.SubmitAsync(added[0], wheelPart, "part w : Library::Wheel { }");
+            var ofLostElement = held.SubmitAsync(added[1], added[1].Model.Elements.OfType<IPartDefinition>().Single(definition => definition.DeclaredName == "Engine"), "part def Engine { }");
+
+            readings.IsHolding = false;
+            readings.Release();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(await adding, Has.Count.EqualTo(1));
+                Assert.That((await ofOtherDocument).IsAccepted, Is.True);
+                Assert.That((await replacing).IsAccepted, Is.True);
+                Assert.That((await withError).IsAccepted, Is.False);
+                Assert.That((await ofElement).IsAccepted, Is.True);
+                Assert.That(() => ofLostElement, Throws.ArgumentException);
+                Assert.That(added[0].Text, Is.EqualTo("package Use { part car { part front; part w : Library::Wheel { } } }"));
+                Assert.That(added[0].Model.Diagnostics, Is.Empty);
+                Assert.That(added[0].Model.Elements.OfType<IPartUsage>().Single(part => part.DeclaredName == "w").Id, Is.EqualTo(wheelPart.Id));
+            }
+        }
+
+        [Test]
+        public async Task SubmitAsync_OfAWholeTextAfterAnElement_DoesNotReplaceTheElement()
+        {
+            const string later = "package Use { part car { part w : Library::Wheel; part later; } }";
+
+            using var readings = new HeldReadings();
+            var held = new TextualNotationWorkspace(null, readings.CreateProvider);
+            var added = held.AddRange([("use", UseText, TextualNotationLanguage.SysML), ("library", LibraryText, TextualNotationLanguage.SysML)]);
+            var wheelPart = added[0].Model.Elements.OfType<IPartUsage>().Single(part => part.DeclaredName == "w");
+
+            readings.IsHolding = true;
+            var ofElement = held.SubmitAsync(added[0], wheelPart, "part w : Library::Wheel { }");
+            await readings.WaitUntilReading();
+            var ofText = held.SubmitAsync(added[0], later);
+
+            readings.IsHolding = false;
+            readings.Release();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That((await ofElement).IsAccepted, Is.True);
+                Assert.That((await ofText).IsAccepted, Is.True);
+                Assert.That(added[0].Text, Is.EqualTo(later));
+                Assert.That(() => held.SubmitAsync(added[0], wheelPart, "part x;"), Throws.ArgumentException);
+            }
+        }
+
+        [Test]
+        public void SubmitAsync_WithASynchronizationContext_MakesTheChangeOnIt()
+        {
+            using var cancellation = new CancellationTokenSource();
+            using var context = new QueueingContext();
+            using var readings = new HeldReadings();
+            var held = new TextualNotationWorkspace(null, readings.CreateProvider);
+            var document = held.Add("library", LibraryText, TextualNotationLanguage.SysML);
+            var model = document.Model;
+
+            readings.IsHolding = true;
+            var cancelled = context.Call(() => held.SubmitAsync(document, "package Library { }", cancellation.Token));
+            readings.Release();
+            var first = context.Take();
+            cancellation.Cancel();
+            context.RunUntilDone(first, cancelled);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => cancelled, Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(document.Model, Is.SameAs(model));
+            }
+
+            var submitting = context.Call(() => held.SubmitAsync(document, "package Library { part def Wheel; part def Motor; }"));
+            readings.Release();
+            first = context.Take();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(submitting.IsCompleted, Is.False);
+                Assert.That(document.Model, Is.SameAs(model));
+                Assert.That(document.Text, Is.EqualTo(LibraryText));
+            }
+
+            context.RunUntilDone(first, submitting);
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(submitting.Result.IsAccepted, Is.True);
+                Assert.That(document.Model, Is.SameAs(submitting.Result.Model));
+            }
+        }
+
         private static TextualNotationWorkspace ReadAfresh(TextualNotationWorkspace workspace)
         {
             var afresh = new TextualNotationWorkspace();
@@ -355,6 +735,80 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers.Workspace
             var owner = workspace.Documents.FirstOrDefault(document => document.Model.Origins.ContainsKey(element));
 
             return $"{owner?.Name}:{ModelOutline.Locate(element)}";
+        }
+
+        private sealed class HeldReadings : IDisposable
+        {
+            private readonly SemaphoreSlim started = new(0);
+
+            private readonly SemaphoreSlim released = new(0);
+
+            public bool IsHolding { get; set; }
+
+            public IImpliedRelationshipProvider CreateProvider()
+            {
+                if (this.IsHolding)
+                {
+                    this.started.Release();
+                    this.released.Wait(TimeSpan.FromSeconds(30));
+                }
+
+                return null;
+            }
+
+            public void Dispose()
+            {
+                this.started.Dispose();
+                this.released.Dispose();
+            }
+
+            public void Release() => this.released.Release();
+
+            public Task WaitUntilReading() => this.started.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+
+        private sealed class QueueingContext : SynchronizationContext, IDisposable
+        {
+            private readonly BlockingCollection<Action> posted = [];
+
+            public T Call<T>(Func<T> action)
+            {
+                var previous = Current;
+                SetSynchronizationContext(this);
+
+                try
+                {
+                    return action();
+                }
+                finally
+                {
+                    SetSynchronizationContext(previous);
+                }
+            }
+
+            public void Dispose() => this.posted.Dispose();
+
+            public override void Post(SendOrPostCallback callback, object state) => this.posted.Add(() => callback(state));
+
+            public void RunUntilDone(Action first, Task task)
+            {
+                this.Call(() =>
+                {
+                    first();
+
+                    while (!task.IsCompleted)
+                    {
+                        this.Take()();
+                    }
+
+                    return task;
+                });
+            }
+
+            public Action Take()
+            {
+                return this.posted.TryTake(out var callback, TimeSpan.FromSeconds(30)) ? callback : throw new TimeoutException("Nothing is posted.");
+            }
         }
     }
 }

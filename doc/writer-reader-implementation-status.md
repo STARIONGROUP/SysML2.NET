@@ -1,6 +1,7 @@
 # Textual notation writer and reader: implementation status
 
-Status on 2027-01-02, branch `textual-notation-reader`, PR #547.
+Status on 2027-01-02. Steps 1 and 2: branch `textual-notation-reader`, PR #547. Step 3: branch
+`textual-notation-async`, which starts from it.
 
 This file tracks what is built, what is open and in which order the work continues. How the reader and
 writer work, and why, is in `SysML2.NET.CodeGenerator/GRAMMAR.md`. Update this file in the change that
@@ -35,7 +36,7 @@ data and is no claim of conformance.
 |---|---|---|---|
 | 1 | Corrections: content the writer loses, and the reader | W1, W2, W3, R1, R9, L1 | done |
 | 2 | Review of PR #547; later steps go on a new branch | | not started |
-| 3 | Asynchronous and cancellable reading and writing; the writer stops on what it cannot write; better error reports | A1 to A4, W4 to W7, W9, W12, W13, R2 to R7 | in progress |
+| 3 | Asynchronous and cancellable reading and writing; the writer stops on what it cannot write; better error reports | A1 to A4, W4 to W7, W9, W12, W13, R2 to R7 | in progress: part 1 done |
 | 4 | Measure XMI → text → model again | M1 | not started |
 | 5 | Exact-text writer: unchanged text is written back as it was read | T1, T2 | not started |
 | 6 | Implied relationships: ask for them, and write XMI and JSON with or without them. A separate PR | I0 to I5 | not started |
@@ -141,13 +142,13 @@ How P24 to P28 were checked:
 
 Order within this step:
 
-| Part | Work | Items |
-|---|---|---|
-| 1 | Asynchronous reading and writing that can be cancelled, and the writer class | A1, A2, A3 |
-| 2 | The writer writes nothing and reports why when it cannot write a model; this needs the writer class of part 1 | W4, W5, W9 |
-| 3 | The other content the writer still loses or moves | W6, W7, W12 |
-| 4 | Error handling and warnings of the reader, `Update` and `Delete` | R2 to R7 |
-| 5 | Speed: resolving the model libraries, and writing small models with many inherited members | A4, W13 |
+| Part | Work | Items | Status |
+|---|---|---|---|
+| 1 | Asynchronous reading and writing that can be cancelled, and the writer class | A1, A2, A3 | done |
+| 2 | The writer writes nothing and reports why when it cannot write a model; this needs the writer class of part 1 | W4, W5, W9 | not started |
+| 3 | The other content the writer still loses or moves | W6, W7, W12 | not started |
+| 4 | Error handling and warnings of the reader, `Update` and `Delete` | R2 to R7 | not started |
+| 5 | Speed: resolving the model libraries, and writing small models with many inherited members | A4, W13 | not started |
 
 What exists today:
 
@@ -157,15 +158,16 @@ What exists today:
 | XMI | async | async |
 | MessagePack | async | async |
 | Kpar | async | async |
-| Textual notation | **synchronous only** | **synchronous only** |
+| Textual notation | async | async |
 
-The entry points are `TextualNotationReader` and `TextualNotationWriter`.
+How the asynchronous methods behave, and what a caller sees while one is under way, is in `GRAMMAR.md`,
+"Reading and writing asynchronously".
 
 | Item | Work | Status |
 |---|---|---|
-| A1 | `ReadAsync` on `TextualNotationReader`, from text and from a stream, with a `CancellationToken` that parsing, synthesis and name resolution check | not started |
-| A2 | `AddRangeAsync` and `SubmitAsync` on `TextualNotationWorkspace`; a cancelled call leaves the workspace as it was; define what a caller sees while a reading is under way, and that a later submit replaces an earlier one | not started |
-| A3 | `TextualNotationWriter` with `Write`, to a text and to a stream, and `TextualNotationWriterOptions` are done; `WriteAsync` and a `CancellationToken` are not | in progress |
+| A1 | `ReadAsync` on `TextualNotationReader`, from a text, from several texts and from a stream. Parsing, synthesis and name resolution check the `CancellationToken`, which `Read` and `Parse` take as well | done |
+| A2 | `AddRangeAsync`, `SubmitAsync` and `RemoveAsync` on `TextualNotationWorkspace`. A cancelled call leaves the workspace as it was; until a call is done the caller sees the workspace as before; a later submit of a whole text replaces an earlier one that is still under way, unless the later text has a syntax error | done |
+| A3 | `TextualNotationWriter` with `Write` and `WriteAsync`, to a text and to a stream, and `TextualNotationWriterOptions` for the language, the notation of transitions and the parentheses | done |
 | A4 | Resolving the model libraries takes about 5 seconds at start: profile it, and let it run in the background | not started |
 
 Reading and writing are work for the processor, not waiting for a file. Asynchronous methods therefore

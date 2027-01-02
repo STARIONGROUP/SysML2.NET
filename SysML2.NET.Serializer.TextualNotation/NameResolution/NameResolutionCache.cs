@@ -12,6 +12,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
 
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
@@ -114,9 +115,11 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// member inherited through one is written by a longer name.
         /// </param>
         /// <param name="language">The language by whose reserved keywords names are escaped.</param>
+        /// <param name="cancellationToken">The token that cancels the choice of names, here and later.</param>
         /// <exception cref="ArgumentNullException"><paramref name="rootNamespace" /> is <c>null</c>.</exception>
-        public NameResolutionCache(INamespace rootNamespace, IEnumerable<INamespace> globalNamespaces = null, IImpliedRelationshipProvider impliedRelationshipProvider = null, TextualNotationLanguage language = TextualNotationLanguage.SysML)
-            : this(rootNamespace, globalNamespaces, impliedRelationshipProvider, language, null)
+        /// <exception cref="OperationCanceledException">The choice of names is cancelled.</exception>
+        public NameResolutionCache(INamespace rootNamespace, IEnumerable<INamespace> globalNamespaces = null, IImpliedRelationshipProvider impliedRelationshipProvider = null, TextualNotationLanguage language = TextualNotationLanguage.SysML, CancellationToken cancellationToken = default)
+            : this(rootNamespace, globalNamespaces, impliedRelationshipProvider, language, null, cancellationToken)
         {
         }
 
@@ -128,8 +131,10 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <param name="impliedRelationshipProvider">The provider of the implied relationships that the model omits, or <c>null</c>.</param>
         /// <param name="language">The language by whose reserved keywords names are escaped.</param>
         /// <param name="fixedReferences">The references in those of the available root namespaces that do not change, or <c>null</c>.</param>
+        /// <param name="cancellationToken">The token that cancels the choice of names, here and later.</param>
         /// <exception cref="ArgumentNullException"><paramref name="rootNamespace" /> is <c>null</c>.</exception>
-        internal NameResolutionCache(INamespace rootNamespace, IEnumerable<INamespace> globalNamespaces, IImpliedRelationshipProvider impliedRelationshipProvider, TextualNotationLanguage language, RootNamespaceReferences fixedReferences)
+        /// <exception cref="OperationCanceledException">The choice of names is cancelled.</exception>
+        internal NameResolutionCache(INamespace rootNamespace, IEnumerable<INamespace> globalNamespaces, IImpliedRelationshipProvider impliedRelationshipProvider, TextualNotationLanguage language, RootNamespaceReferences fixedReferences, CancellationToken cancellationToken)
         {
             this.rootNamespace = rootNamespace ?? throw new ArgumentNullException(nameof(rootNamespace));
             this.language = language;
@@ -140,8 +145,8 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
                 .Distinct()
                 .ToList() ?? [];
 
-            this.index = new ReferenceIndex(rootNamespace, otherRoots, fixedReferences);
-            this.finishedModel = new FinishedModel(rootNamespace, new RootNamespaceIndex(otherRoots, true), this.impliedRelationshipProvider, this.QueryWrittenName, this.index.FindType);
+            this.index = new ReferenceIndex(rootNamespace, otherRoots, fixedReferences, cancellationToken);
+            this.finishedModel = new FinishedModel(rootNamespace, new RootNamespaceIndex(otherRoots, true), this.impliedRelationshipProvider, this.QueryWrittenName, this.index.FindType, cancellationToken);
         }
 
         /// <summary>

@@ -13,6 +13,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Threading;
     using System.Threading.Tasks;
 
     using Microsoft.Extensions.DependencyInjection;
@@ -154,6 +155,28 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
             }
         }
 
+        [Test]
+        public async Task ReadAsyncAndWriteAsync_SeveralAtOnceInOneSession_GivesTheSameModelsAndTexts()
+        {
+            using var session = new Session(this.libraries, true);
+            using var cancellation = new CancellationTokenSource();
+            await cancellation.CancelAsync();
+
+            Assert.That(() => session.Writer.WriteAsync(this.libraries[0], cancellationToken: cancellation.Token), Throws.InstanceOf<OperationCanceledException>());
+
+            var workspaces = Enumerable.Range(0, 3).Select(_ => session.CreateWorkspace()).ToList();
+            await Task.WhenAll(workspaces.Select(workspace => workspace.AddRangeAsync(QueryDocuments(this.apolloTexts))));
+
+            var outlines = workspaces.Select(workspace => QueryOutlines(workspace, ModelOutline.Locate)).ToList();
+            var texts = await Task.WhenAll(workspaces[0].Documents.Select(document => session.Writer.WriteAsync(document.Model.Root)));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(outlines, Has.All.EqualTo(this.expectedOutlines));
+                Assert.That(texts, Is.EqualTo(this.expectedTexts));
+            }
+        }
+
         private static List<INamespace> ReadLibraries()
         {
             var models = LibraryCorpus.QueryFiles()
@@ -177,6 +200,8 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
             return texts.Select((text, index) => ($"document{index}", text, TextualNotationLanguage.SysML));
         }
 
+        private static List<string> QueryOutlines(TextualNotationWorkspace workspace, Func<IElement, string> locate) => [..workspace.Documents.SelectMany(document => ModelOutline.Write(document.Model.Root, locate))];
+
         private static string LocateByName(IElement element) => element.qualifiedName ?? ModelOutline.Locate(element);
 
         private static IElement QueryRoot(IElement element)
@@ -191,11 +216,9 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
 
         private sealed class Session : IDisposable
         {
+            private readonly IReadOnlyList<INamespace> libraries;
+
             private readonly ServiceProvider serviceProvider;
-
-            private readonly TextualNotationWriter writer;
-
-            private readonly TextualNotationWorkspace workspace;
 
             public Session(IReadOnlyList<INamespace> libraries, bool areFixed)
             {
@@ -204,21 +227,27 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
 
                 this.serviceProvider = (areFixed ? services.AddFixedLibraries(fixedLibraries) : services.AddLibraryTypeIndex(libraries)).BuildServiceProvider();
 
-                var factory = this.serviceProvider.GetRequiredService<IImpliedRelationshipProviderFactory>();
-
-                this.workspace = new TextualNotationWorkspace(new RootNamespaceIndex(libraries), factory.Create);
-                this.writer = new TextualNotationWriter([..libraries], factory.Create, fixedLibraries);
+                this.libraries = libraries;
+                this.Workspace = this.CreateWorkspace();
+                this.Writer = new TextualNotationWriter([..libraries], this.serviceProvider.GetRequiredService<IImpliedRelationshipProviderFactory>().Create, fixedLibraries);
             }
 
-            public TextualNotationWorkspace Workspace => this.workspace;
+            public TextualNotationWorkspace Workspace { get; }
+
+            public TextualNotationWriter Writer { get; }
+
+            public TextualNotationWorkspace CreateWorkspace()
+            {
+                return new TextualNotationWorkspace(new RootNamespaceIndex(this.libraries), this.serviceProvider.GetRequiredService<IImpliedRelationshipProviderFactory>().Create);
+            }
 
             public void Dispose() => this.serviceProvider.Dispose();
 
-            public List<string> QueryDiagnostics() => [..this.workspace.Documents.SelectMany(document => document.Model.Diagnostics).Select(diagnostic => diagnostic.ToString())];
+            public List<string> QueryDiagnostics() => [..this.Workspace.Documents.SelectMany(document => document.Model.Diagnostics).Select(diagnostic => diagnostic.ToString())];
 
-            public List<string> QueryOutlines(Func<IElement, string> locate) => [..this.workspace.Documents.SelectMany(document => ModelOutline.Write(document.Model.Root, locate))];
+            public List<string> QueryOutlines(Func<IElement, string> locate) => FixedLibrariesRoundTripTestFixture.QueryOutlines(this.Workspace, locate);
 
-            public List<string> WriteDocuments() => [..this.workspace.Documents.Select(document => this.writer.Write(document.Model.Root))];
+            public List<string> WriteDocuments() => [..this.Workspace.Documents.Select(document => this.Writer.Write(document.Model.Root))];
         }
     }
 }

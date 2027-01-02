@@ -14,6 +14,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Parsing
     using System.Diagnostics.CodeAnalysis;
     using System.Linq;
     using System.Runtime.CompilerServices;
+    using System.Threading;
 
     using SysML2.NET.Extensions.Core.DTO.References;
     using SysML2.NET.Serializer.TextualNotation.Readers.Lexing;
@@ -38,6 +39,11 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Parsing
         /// The number of statements a parse with recovery leaves out before it gives up.
         /// </summary>
         private const int MaximumRecoveries = 100;
+
+        /// <summary>
+        /// The token that cancels the parse under way.
+        /// </summary>
+        private CancellationToken cancellationToken;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TextualNotationParser" /> class.
@@ -105,18 +111,20 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Parsing
         /// <exception cref="ArgumentNullException"><paramref name="text" /> is <c>null</c>.</exception>
         public SyntaxTree Parse(string text)
         {
-            return this.Parse(text, this.ParseRootNamespace, 0);
+            return this.Parse(text, this.ParseRootNamespace, 0, CancellationToken.None);
         }
 
         /// <summary>
         /// Parses a text from the starting production of the grammar, leaving out each statement that does not conform to it.
         /// </summary>
         /// <param name="text">The text.</param>
+        /// <param name="cancellationToken">The token that cancels the parse.</param>
         /// <returns>The syntax tree of the statements that conform, with an error for each one left out.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text" /> is <c>null</c>.</exception>
-        public SyntaxTree ParseWithRecovery(string text)
+        /// <exception cref="OperationCanceledException">The parse is cancelled.</exception>
+        public SyntaxTree ParseWithRecovery(string text, CancellationToken cancellationToken = default)
         {
-            return this.Parse(text, this.ParseRootNamespace, MaximumRecoveries);
+            return this.Parse(text, this.ParseRootNamespace, MaximumRecoveries, cancellationToken);
         }
 
         /// <summary>
@@ -136,7 +144,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Parsing
         /// <exception cref="ArgumentNullException"><paramref name="text" /> is <c>null</c>.</exception>
         protected SyntaxTree Parse(string text, Func<SyntaxNode, Func<bool>, bool> production)
         {
-            return this.Parse(text, production, 0);
+            return this.Parse(text, production, 0, CancellationToken.None);
         }
 
         /// <summary>
@@ -145,10 +153,14 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Parsing
         /// <param name="text">The text.</param>
         /// <param name="production">The rule method of the production.</param>
         /// <param name="recoveries">The number of statements that may be left out.</param>
+        /// <param name="cancellationToken">The token that cancels the parse.</param>
         /// <returns>The syntax tree, with a <c>null</c> root when the text still does not match the production.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text" /> is <c>null</c>.</exception>
-        private SyntaxTree Parse(string text, Func<SyntaxNode, Func<bool>, bool> production, int recoveries)
+        /// <exception cref="OperationCanceledException">The parse is cancelled.</exception>
+        private SyntaxTree Parse(string text, Func<SyntaxNode, Func<bool>, bool> production, int recoveries, CancellationToken cancellationToken)
         {
+            this.cancellationToken = cancellationToken;
+
             var lexed = Lexer.Tokenize(text, this.Language);
             var diagnostics = new List<TextualNotationDiagnostic>(lexed.Diagnostics);
             var tokens = lexed.Tokens.ToList();
@@ -156,6 +168,8 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Parsing
 
             for (var recovery = 0; ; recovery++)
             {
+                this.cancellationToken.ThrowIfCancellationRequested();
+
                 this.Tokens = tokens;
                 this.Position = 0;
                 this.FarthestFailure = 0;
@@ -321,9 +335,11 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Parsing
         /// </summary>
         /// <param name="node">The element being synthesized, or <c>null</c>.</param>
         /// <returns>The state.</returns>
+        /// <exception cref="OperationCanceledException">The parse is cancelled.</exception>
         protected ParserMark Mark(SyntaxNode node)
         {
             RuntimeHelpers.EnsureSufficientExecutionStack();
+            this.cancellationToken.ThrowIfCancellationRequested();
 
             return new ParserMark(this.Position, node?.Assignments.Count ?? 0, node?.Metaclass);
         }

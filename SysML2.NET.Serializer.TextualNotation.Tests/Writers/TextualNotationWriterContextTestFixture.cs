@@ -10,11 +10,16 @@
 namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
 {
     using System;
+    using System.Linq;
+    using System.Threading;
     using System.Threading.Tasks;
 
     using NUnit.Framework;
 
+    using SysML2.NET.Core.POCO.Core.Classifiers;
     using SysML2.NET.Core.POCO.Root.Namespaces;
+    using SysML2.NET.Core.POCO.Systems.Parts;
+    using SysML2.NET.Extensions;
     using SysML2.NET.Serializer.TextualNotation.Readers;
     using SysML2.NET.Serializer.TextualNotation.Writers;
 
@@ -47,6 +52,38 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
                 Assert.That(Task.Run(() => Write(contextOfAnotherThread)).GetAwaiter().GetResult(), Does.Contain("package part").And.Contain("package 'member'"));
                 Assert.That(() => new TextualNotationWriterContext(null), Throws.TypeOf<ArgumentNullException>());
             }
+        }
+
+        [Test]
+        public void Constructor_WithAToken_CancelsTheWritingThatUsesTheContext()
+        {
+            var model = new TextualNotationReader().Read("package P { part def A; }", TextualNotationLanguage.SysML).Root;
+
+            using var cancellation = new CancellationTokenSource();
+            using var writerContext = new TextualNotationWriterContext(model, cancellationToken: cancellation.Token);
+            using var otherContext = new TextualNotationWriterContext(model);
+
+            cancellation.Cancel();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(() => NamespaceTextualNotationBuilder.BuildRootNamespace(model, writerContext, new IndentedStringBuilder()), Throws.InstanceOf<OperationCanceledException>());
+                Assert.That(() => NamespaceTextualNotationBuilder.BuildRootNamespace(model, otherContext, new IndentedStringBuilder()), Throws.Nothing);
+            }
+        }
+
+        [Test]
+        public void Constructor_WhenCancelled_LeavesNoInheritanceScopeOpen()
+        {
+            var model = new TextualNotationReader().Read("part def General { part inherited; } part def Middle; part def Special :> Middle;", TextualNotationLanguage.SysML);
+            var definitions = model.Elements.OfType<IPartDefinition>().ToList();
+
+            Assert.That(() => new TextualNotationWriterContext(model.Root, cancellationToken: new CancellationToken(true)), Throws.InstanceOf<OperationCanceledException>());
+            Assert.That(definitions[2].inheritedMembership, Is.Empty);
+
+            definitions[1].AssignOwnership(new Subclassification { Subclassifier = definitions[1], Superclassifier = definitions[0] });
+
+            Assert.That(definitions[2].inheritedMembership, Has.Count.EqualTo(1));
         }
     }
 }

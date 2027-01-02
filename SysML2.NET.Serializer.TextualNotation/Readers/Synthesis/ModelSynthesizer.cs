@@ -13,6 +13,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Synthesis
     using System.Collections.Generic;
     using System.Globalization;
     using System.Linq;
+    using System.Threading;
 
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
@@ -86,9 +87,11 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Synthesis
         /// Synthesizes the model elements of a syntax tree.
         /// </summary>
         /// <param name="tree">The syntax tree.</param>
+        /// <param name="cancellationToken">The token that cancels the synthesis.</param>
         /// <returns>The model, without a root namespace when the tree has no root.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="tree" /> is <c>null</c>.</exception>
-        public SyntaxModel Synthesize(SyntaxTree tree)
+        /// <exception cref="OperationCanceledException">The synthesis is cancelled.</exception>
+        public SyntaxModel Synthesize(SyntaxTree tree, CancellationToken cancellationToken = default)
         {
             if (tree == null)
             {
@@ -116,6 +119,8 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Synthesis
 
             while (pending.Count > 0)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+
                 var (node, element) = pending.Pop();
                 var children = new List<(SyntaxNode Node, IElement Element)>();
 

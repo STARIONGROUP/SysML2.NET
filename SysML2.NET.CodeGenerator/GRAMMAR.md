@@ -840,7 +840,7 @@ first one that is resolved to the element. In a finished model every other refer
 `TextualNotationReader` (`Readers/`) is the entry point, as `TextualNotationWriter` (`Writers/`) is for
 writing: `Read(text, language)` for one text, `Read(texts)` for texts whose root namespaces are available to each other. It parses with recovery,
 synthesizes and resolves; the global namespace (the model libraries, as a `RootNamespaceIndex`) and
-the `IImpliedRelationshipProvider` are optional constructor arguments. Every finding is a
+a factory of `IImpliedRelationshipProvider` are optional constructor arguments. Every finding is a
 `TextualNotationDiagnostic` on the `SyntaxModel`; reading does not throw on the content of a text.
 
 **Error recovery** (`TextualNotationParser.ParseWithRecovery`). The grammar states no recovery, so
@@ -888,9 +888,9 @@ text with the `SyntaxModel` read from it, resolved relative to each other.
   subsetting, the last feature of an owned chain). The name a membership derives from its member is
   not used, so the match does not depend on whether a name resolves. A renamed element is a new element. A document that was not edited
   keeps every identifier: models of one syntax tree correspond element by element.
-- The writer and the workspace take a factory of `IImpliedRelationshipProvider` and ask it for each
-  writing or reading, because a provider keeps what it computed for the elements it was asked about: a
-  model that changes between two writings needs a new one. The workspace itself
+- The reader, the writer and the workspace take a factory of `IImpliedRelationshipProvider` and ask it
+  for each reading or writing, because a provider keeps what it computed for the elements it was asked
+  about: a model that changes between two writings needs a new one. The workspace itself
   keeps the implied specializations of the types that are not read again, those of the global
   namespace included, and drops those of a model that is replaced or removed.
 - `TextualNotationDocument.TryQuerySpan` and `QueryElementAt` map between an element and its text.
@@ -902,11 +902,46 @@ same models in three orders of the documents. The unit of reuse is
 the document. An edited document is parsed, synthesized and resolved as a
 whole, and so is every document that depends on it, so an edit to a document that many others use
 costs as much as reading those. Model libraries belong in the global namespace and not among the
-documents. Reading is synchronous; there is no cancellation.
+documents.
 
 `Submit_OnWriterBaselines_GivesTheModelOfAFullRead` and `Submit_OnDependentDocuments_ReadsOnlyWhatItCanAffect`
 compare the models after a series of changes with those of a workspace that reads the same texts
 afresh.
+
+## Reading and writing asynchronously
+
+`ReadAsync`, `WriteAsync` and the asynchronous methods of the workspace do the work on a thread of the
+thread pool. They keep the caller responsive and can be cancelled; they are not faster.
+
+- **Cancelling.** The `CancellationToken` is checked at each parser mark and each recovery, for each
+  node that is synthesized, for each name that is resolved and for each cursor the writer asks for. A
+  cancelled call ends with an `OperationCanceledException`.
+- **Reader.** `ReadAsync` takes a text, several texts or a stream. A stream is UTF-8 unless it starts
+  with the byte order mark of another encoding, and stays open. A cancelled reading gives no model.
+- **Writer.** The whole text is made on one thread, because `InheritanceScope` belongs to a thread, and
+  only then written to the stream, as UTF-8 without a byte order mark. A call cancelled before that
+  leaves the stream untouched. The model must not change while it is written.
+- **Several at once.** A reader and a writer keep nothing of a call, so one instance can serve several
+  calls at the same time. They can share a `RootNamespaceIndex`, the fixed libraries of a container (see
+  below), and an `ImpliedRelationshipProvider` as long as the models do not change.
+
+The workspace takes one change at a time, in the order of the calls:
+
+- Until a call is done, `Documents` and the model of every document are as they were. The change is then
+  made in one step on the synchronization context of the caller, so in a program with a user interface
+  the thread of the interface never sees half a change. A caller without such a context leaves the models
+  alone until the call is done. `Documents` is a new list after documents are added or removed; a submit
+  leaves the list as it is and gives its documents new models.
+- A cancelled or failed call leaves the workspace as it was.
+- `SubmitAsync(document, text)` replaces the earlier calls of the same method for that document that are
+  still under way; those end with an `OperationCanceledException`, as soon as the later text is parsed and
+  also when the later call is then cancelled or fails. A text with a syntax error replaces nothing,
+  because it is not accepted itself.
+- `SubmitAsync(document, element, text)` replaces nothing and is not replaced, because it is an edit
+  relative to the text before it. When an earlier call reads the document again, the element is the one
+  that took over the identifier; when there is none, the call fails with an `ArgumentException`.
+- A synchronous change while an asynchronous one is under way is refused with an
+  `InvalidOperationException`: waiting for it could block the thread it needs to finish.
 
 ## Reading and writing with libraries that do not change
 

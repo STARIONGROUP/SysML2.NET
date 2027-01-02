@@ -842,11 +842,10 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
                 return providers[^1].ServiceProvider.GetRequiredService<IImpliedRelationshipProvider>();
             }
 
-            SyntaxModel Read(string text) => new TextualNotationReader(new RootNamespaceIndex(this.libraryRoots), CreateProvider()).Read(text, TextualNotationLanguage.SysML);
-
+            var reader = new TextualNotationReader(new RootNamespaceIndex(this.libraryRoots), CreateProvider);
             var writer = new TextualNotationWriter(this.libraryRoots, CreateProvider);
 
-            var model = Read("package P { flow def C { end occurrence a; end occurrence b; event occurrence s :> sourceEvent; } }");
+            var model = reader.Read("package P { flow def C { end occurrence a; end occurrence b; event occurrence s :> sourceEvent; } }", TextualNotationLanguage.SysML);
             var before = writer.Write(model.Root);
 
             model.Elements.OfType<IDefinition>().Single().AssignOwnership(new FeatureMembership(), new OccurrenceUsage { DeclaredName = "c", IsEnd = true });
@@ -857,12 +856,35 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Readers
                 Assert.That(model.Diagnostics, Is.Empty);
                 Assert.That(before, Does.Contain(":> sourceEvent;"));
                 Assert.That(after, Does.Contain("::sourceEvent;"));
-                Assert.That(Read(before).Diagnostics, Is.Empty);
-                Assert.That(Read(after).Diagnostics, Is.Empty);
+                Assert.That(reader.Read(before, TextualNotationLanguage.SysML).Diagnostics, Is.Empty);
+                Assert.That(reader.Read(after, TextualNotationLanguage.SysML).Diagnostics, Is.Empty);
                 Assert.That(providers, Has.Count.EqualTo(5));
             }
 
             providers.ForEach(provider => provider.Dispose());
+        }
+
+        [Test]
+        public async Task WriteAsync_SeveralModelsAtOnceWithOneProvider_WritesEachAsOnItsOwn()
+        {
+            using var scopeOfOne = this.serviceProvider.CreateScope();
+            using var scopeOfAll = this.serviceProvider.CreateScope();
+            var providerOfOne = scopeOfOne.ServiceProvider.GetRequiredService<IImpliedRelationshipProvider>();
+            var providerOfAll = scopeOfAll.ServiceProvider.GetRequiredService<IImpliedRelationshipProvider>();
+            var models = this.libraryModels.Where(model => model.Tree.Source.Text.Length < 20000).ToList();
+
+            List<string> WriteEach(TextualNotationWriter writer) => [..models.Select(model => writer.Write(model.Root, new TextualNotationWriterOptions { Language = model.Tree.Language }))];
+
+            var expected = WriteEach(new TextualNotationWriter(this.libraryRoots, () => providerOfOne));
+            var sharing = new TextualNotationWriter(this.libraryRoots, () => providerOfAll);
+            var texts = await Task.WhenAll(models.Select(model => sharing.WriteAsync(model.Root, new TextualNotationWriterOptions { Language = model.Tree.Language })));
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(models, Has.Count.GreaterThan(50));
+                Assert.That(texts, Is.EqualTo(expected));
+                Assert.That(texts, Is.Not.EqualTo(WriteEach(new TextualNotationWriter(this.libraryRoots))));
+            }
         }
 
         [Test]

@@ -11,6 +11,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Resolution
 {
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
 
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
@@ -56,8 +57,9 @@ namespace SysML2.NET.Serializer.TextualNotation.Readers.Resolution
         /// <param name="models">The models being resolved.</param>
         /// <param name="globalNamespace">The memberships of the other available root namespaces, or <c>null</c>.</param>
         /// <param name="impliedRelationshipProvider">The provider of implied specializations, or <c>null</c>.</param>
-        public SyntaxModelResolution(IReadOnlyCollection<SyntaxModel> models, IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider)
-            : base(globalNamespace, impliedRelationshipProvider, false)
+        /// <param name="cancellationToken">The token that cancels the resolution.</param>
+        public SyntaxModelResolution(IReadOnlyCollection<SyntaxModel> models, IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider, CancellationToken cancellationToken)
+            : base(globalNamespace, impliedRelationshipProvider, false, cancellationToken)
         {
             this.models = models;
         }

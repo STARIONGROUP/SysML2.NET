@@ -12,6 +12,7 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
     using System;
     using System.Collections.Generic;
     using System.Linq;
+    using System.Threading;
 
     using SysML2.NET.Core.POCO.Core.Classifiers;
     using SysML2.NET.Core.POCO.Core.Features;
@@ -39,8 +40,9 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <param name="finishedModel">The finished model.</param>
         /// <param name="globalNamespace">The memberships of the other available root namespaces.</param>
         /// <param name="impliedRelationshipProvider">The provider of implied specializations.</param>
-        public FinishedModelResolution(FinishedModel finishedModel, IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider)
-            : base(globalNamespace, impliedRelationshipProvider, false)
+        /// <param name="cancellationToken">The token that cancels the resolution.</param>
+        public FinishedModelResolution(FinishedModel finishedModel, IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider, CancellationToken cancellationToken)
+            : base(globalNamespace, impliedRelationshipProvider, false, cancellationToken)
         {
             this.finishedModel = finishedModel;
         }
@@ -52,8 +54,9 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
         /// <param name="globalNamespace">The memberships of the other available root namespaces.</param>
         /// <param name="impliedRelationshipProvider">The provider of implied specializations.</param>
         /// <param name="root">The root namespace of the model.</param>
-        public FinishedModelResolution(FinishedModel finishedModel, IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider, INamespace root)
-            : base(globalNamespace, impliedRelationshipProvider, true)
+        /// <param name="cancellationToken">The token that cancels the resolution.</param>
+        public FinishedModelResolution(FinishedModel finishedModel, IGlobalNamespace globalNamespace, IImpliedRelationshipProvider impliedRelationshipProvider, INamespace root, CancellationToken cancellationToken)
+            : base(globalNamespace, impliedRelationshipProvider, true, cancellationToken)
         {
             this.finishedModel = finishedModel;
             this.AddRootMemberships([root]);

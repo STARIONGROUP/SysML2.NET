@@ -10,6 +10,7 @@
 namespace SysML2.NET.Semantics.Implied
 {
     using System;
+    using System.Collections.Concurrent;
     using System.Collections.Generic;
     using System.Linq;
 
@@ -27,18 +28,20 @@ namespace SysML2.NET.Semantics.Implied
     /// isImplied, so isImpliedIncluded stays false and the model remains a faithful match to what was read.
     /// Results are memoised for the lifetime of this instance, which is therefore scoped to one model — the
     /// object graph is mutable and the SDK offers no invalidation hook.
+    /// <para>One instance can be used from several threads at the same time, as long as the models it is asked about do
+    /// not change meanwhile.</para>
     /// </remarks>
     public class ImpliedRelationshipProvider : IImpliedRelationshipProvider
     {
         /// <summary>
         /// The memoised implied Specializations, keyed by the Type they were computed for.
         /// </summary>
-        private readonly Dictionary<IType, IReadOnlyList<ISpecialization>> specializationsByType = [];
+        private readonly ConcurrentDictionary<IType, IReadOnlyList<ISpecialization>> specializationsByType = new();
 
         /// <summary>
         /// The memoised implied Redefinitions, keyed by the Feature they were computed for.
         /// </summary>
-        private readonly Dictionary<IFeature, IReadOnlyList<IRedefinition>> redefinitionsByFeature = [];
+        private readonly ConcurrentDictionary<IFeature, IReadOnlyList<IRedefinition>> redefinitionsByFeature = new();
 
         /// <summary>
         /// The index used to resolve the library Types the constraints target.
@@ -213,9 +216,7 @@ namespace SysML2.NET.Semantics.Implied
                 ..ruleSpecializations.OfType<IRedefinition>()
             ];
 
-            this.specializationsByType[type] = result;
-
-            return result;
+            return this.specializationsByType.GetOrAdd(type, result);
         }
 
         /// <summary>
@@ -236,13 +237,9 @@ namespace SysML2.NET.Semantics.Implied
                 throw new ArgumentNullException(nameof(feature));
             }
 
-            if (!this.redefinitionsByFeature.TryGetValue(feature, out var redefinitions))
-            {
-                redefinitions = this.ApplyRules(feature).OfType<IRedefinition>().ToList();
-                this.redefinitionsByFeature[feature] = redefinitions;
-            }
-
-            return redefinitions;
+            return this.redefinitionsByFeature.TryGetValue(feature, out var redefinitions)
+                ? redefinitions
+                : this.redefinitionsByFeature.GetOrAdd(feature, this.ApplyRules(feature).OfType<IRedefinition>().ToList());
         }
 
         /// <summary>
