@@ -16,6 +16,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
     using HandlebarsDotNet;
 
     using SysML2.NET.CodeGenerator.Extensions;
+    using SysML2.NET.CodeGenerator.Grammar;
     using SysML2.NET.CodeGenerator.Grammar.Model;
 
     using uml4net.Classification;
@@ -138,7 +139,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                         {
                             var guardVariableName = $"{targetProperty.Name.LowerCaseFirstLetter()}BodyItem";
 
-                            whileCondition = $"{cursorVariableName}.Current is SysML2.NET.Core.POCO.Root.Elements.IRelationship {guardVariableName} && {guardVariableName}.IsValidFor{nonTerminalElement.Name}(writerContext)";
+                            whileCondition = $"{cursorVariableName}.Current is SysML2.NET.Core.POCO.Root.Elements.IRelationship {guardVariableName} && {guardVariableName}.IsValidFor{GrammarCombiner.QuerySourceRuleName(nonTerminalElement.Name)}(writerContext)";
                         }
 
                         writer.WriteSafeString($"while ({whileCondition}){Environment.NewLine}");
@@ -465,7 +466,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                 var handCodedGuardVariableName = $"{referencedRule.RuleName.LowerCaseFirstLetter()}Guard{ruleGenerationContext.NarrowedTypeCheckCounter}";
                 ruleGenerationContext.NarrowedTypeCheckCounter++;
 
-                return $"{cursorVariableName}.Current is SysML2.NET.Core.POCO.Root.Elements.IRelationship {handCodedGuardVariableName} && {handCodedGuardVariableName}.IsValidFor{referencedRule.RuleName}(writerContext)";
+                return $"{cursorVariableName}.Current is SysML2.NET.Core.POCO.Root.Elements.IRelationship {handCodedGuardVariableName} && {handCodedGuardVariableName}.IsValidFor{GrammarCombiner.QuerySourceRuleName(referencedRule.RuleName)}(writerContext)";
             }
 
             var outerTargetName = referencedRule.EffectiveTarget;
@@ -550,7 +551,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         {
             if (typeTarget == ruleGenerationContext.NamedElementToGenerate.Name)
             {
-                return $"Build{nonTerminalElement.Name}({ruleGenerationContext.CurrentVariableName}, writerContext, stringBuilder);";
+                return $"{ruleGenerationContext.QueryBuilderMethodName(nonTerminalElement.Name)}({ruleGenerationContext.CurrentVariableName}, writerContext, stringBuilder);";
             }
 
             var targetType = RuleQueryUtilities.FindNamedElement(umlClass.Cache, typeTarget);
@@ -559,13 +560,13 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
             {
                 if (umlClass.QueryAllGeneralClassifiers().Contains(targetClass))
                 {
-                    return $"{targetType.Name}TextualNotationBuilder.Build{nonTerminalElement.Name}({ruleGenerationContext.CurrentVariableName}, writerContext, stringBuilder);";
+                    return $"{targetType.Name}TextualNotationBuilder.{ruleGenerationContext.QueryBuilderMethodName(nonTerminalElement.Name)}({ruleGenerationContext.CurrentVariableName}, writerContext, stringBuilder);";
                 }
 
                 return null;
             }
 
-            return $"Build{nonTerminalElement.Name}({ruleGenerationContext.CurrentVariableName}, writerContext, stringBuilder);";
+            return $"{ruleGenerationContext.QueryBuilderMethodName(nonTerminalElement.Name)}({ruleGenerationContext.CurrentVariableName}, writerContext, stringBuilder);";
         }
 
         /// <summary>
@@ -627,6 +628,11 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                 }
             }
 
+            conditionParts.AddRange(referencedRule.QueryPropertyNamesPinnedToFalse(ruleGenerationContext.AllRules)
+                .Select(propertyName => allProperties.FirstOrDefault(property => string.Equals(property.Name, propertyName, StringComparison.OrdinalIgnoreCase)))
+                .Where(property => property != null && property.QueryIsBool())
+                .Select(property => $"!{variableName}.{property.QueryPropertyNameBasedOnUmlProperties()}"));
+
             return conditionParts.Count != 0 ? string.Join(" || ", conditionParts) : null;
         }
 
@@ -657,7 +663,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                 return null;
             }
 
-            var resolvedTypes = new List<(string Wrapper, string Inner)>();
+            var resolvedTypes = new List<(string Wrapper, string Inner, string Guard)>();
 
             foreach (var assignmentElement in collectionAssignments)
             {
@@ -669,7 +675,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                 }
 
                 var innerType = TryResolveWrappedInnerTypeName(assignmentElement, targetClass, ruleGenerationContext);
-                var entry = (Wrapper: wrapperType, Inner: innerType);
+                var entry = (Wrapper: wrapperType, Inner: innerType, Guard: QueryMembershipGuard(assignmentElement));
 
                 if (!resolvedTypes.Contains(entry))
                 {
@@ -681,10 +687,10 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
             if (resolvedTypes.Count == 1)
             {
-                return BuildTypeCheck(cursorVariableName, resolvedTypes[0].Wrapper, resolvedTypes[0].Inner, ruleGenerationContext);
+                return BuildTypeCheck(cursorVariableName, resolvedTypes[0].Wrapper, resolvedTypes[0].Inner, resolvedTypes[0].Guard, ruleGenerationContext);
             }
 
-            var typeChecks = resolvedTypes.Select(entry => BuildTypeCheck(cursorVariableName, entry.Wrapper, entry.Inner, ruleGenerationContext));
+            var typeChecks = resolvedTypes.Select(entry => BuildTypeCheck(cursorVariableName, entry.Wrapper, entry.Inner, entry.Guard, ruleGenerationContext));
 
             return $"({string.Join(" || ", typeChecks)})";
         }
@@ -697,10 +703,16 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         /// <param name="cursorVariableName">The cursor variable name in scope at the emission site.</param>
         /// <param name="wrapperType">The fully-qualified wrapper type name.</param>
         /// <param name="innerType">The fully-qualified inner element type name when narrowing applies; otherwise <see langword="null" />.</param>
+        /// <param name="guard">The call of the hand-coded guard of the rule, which replaces the type check; otherwise <see langword="null" />.</param>
         /// <param name="ruleGenerationContext">The current <see cref="RuleGenerationContext" /> providing the per-rule counter for unique pattern-variable names.</param>
         /// <returns>The C# boolean expression to emit.</returns>
-        private static string BuildTypeCheck(string cursorVariableName, string wrapperType, string innerType, RuleGenerationContext ruleGenerationContext)
+        private static string BuildTypeCheck(string cursorVariableName, string wrapperType, string innerType, string guard, RuleGenerationContext ruleGenerationContext)
         {
+            if (guard != null)
+            {
+                return $"{cursorVariableName}.Current.{guard}";
+            }
+
             if (innerType == null)
             {
                 return $"{cursorVariableName}.Current is {wrapperType}";

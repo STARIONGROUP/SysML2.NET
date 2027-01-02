@@ -10,6 +10,7 @@
 namespace SysML2.NET.Tests.Extend
 {
     using System;
+    using System.Linq;
 
     using NUnit.Framework;
 
@@ -17,6 +18,7 @@ namespace SysML2.NET.Tests.Extend
     using SysML2.NET.Core.POCO.Core.Features;
     using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Root.Namespaces;
+    using SysML2.NET.Core.POCO.Systems.Actions;
     using SysML2.NET.Core.Root.Namespaces;
     using SysML2.NET.Extensions;
 
@@ -489,6 +491,36 @@ namespace SysML2.NET.Tests.Extend
             featureNoNaming.AssignOwnership(redefinitionNoTarget);
 
             Assert.That(featureNoNaming.ComputeRedefinedEffectiveShortNameOperation(), Is.Null);
+
+            var indirect = new Feature();
+            indirect.AssignOwnership(new Redefinition { RedefinedFeature = featureWithRedefinition });
+
+            Assert.That(indirect.ComputeRedefinedEffectiveShortNameOperation(), Is.EqualTo("nfShort"));
+
+            var performed = new ActionUsage { DeclaredName = "run", DeclaredShortName = "r" };
+            var perform = new PerformActionUsage();
+            var redefinesThePerform = new ActionUsage();
+            redefinesThePerform.AssignOwnership(new Redefinition { RedefinedFeature = perform });
+
+            Assert.That(redefinesThePerform.ComputeRedefinedEffectiveShortNameOperation(), Is.Null);
+
+            perform.AssignOwnership(new ReferenceSubsetting { ReferencedFeature = performed });
+
+            Assert.That(redefinesThePerform.ComputeRedefinedEffectiveShortNameOperation(), Is.EqualTo("r"));
+
+            var redefinesItself = new Feature();
+            redefinesItself.AssignOwnership(new Redefinition { RedefinedFeature = redefinesItself });
+
+            Assert.That(redefinesItself.ComputeRedefinedEffectiveShortNameOperation(), Is.Null);
+
+            var first = new Feature();
+            var second = new Feature();
+            var leadsToThem = new Feature();
+            first.AssignOwnership(new Redefinition { RedefinedFeature = second });
+            second.AssignOwnership(new Redefinition { RedefinedFeature = first });
+            leadsToThem.AssignOwnership(new Redefinition { RedefinedFeature = first });
+
+            Assert.That(new[] { first, second, leadsToThem }.Select(circular => circular.ComputeRedefinedEffectiveShortNameOperation()), Is.All.Null);
         }
 
         [Test]
@@ -520,6 +552,36 @@ namespace SysML2.NET.Tests.Extend
             featureNoNaming.AssignOwnership(redefinitionNoTarget);
 
             Assert.That(featureNoNaming.ComputeRedefinedEffectiveNameOperation(), Is.Null);
+
+            var indirect = new Feature();
+            indirect.AssignOwnership(new Redefinition { RedefinedFeature = featureWithRedefinition });
+
+            Assert.That(indirect.ComputeRedefinedEffectiveNameOperation(), Is.EqualTo("nfName"));
+
+            var performed = new ActionUsage { DeclaredName = "run", DeclaredShortName = "r" };
+            var perform = new PerformActionUsage();
+            var redefinesThePerform = new ActionUsage();
+            redefinesThePerform.AssignOwnership(new Redefinition { RedefinedFeature = perform });
+
+            Assert.That(redefinesThePerform.ComputeRedefinedEffectiveNameOperation(), Is.Null);
+
+            perform.AssignOwnership(new ReferenceSubsetting { ReferencedFeature = performed });
+
+            Assert.That(redefinesThePerform.ComputeRedefinedEffectiveNameOperation(), Is.EqualTo("run"));
+
+            var redefinesItself = new Feature();
+            redefinesItself.AssignOwnership(new Redefinition { RedefinedFeature = redefinesItself });
+
+            Assert.That(redefinesItself.ComputeRedefinedEffectiveNameOperation(), Is.Null);
+
+            var first = new Feature();
+            var second = new Feature();
+            var leadsToThem = new Feature();
+            first.AssignOwnership(new Redefinition { RedefinedFeature = second });
+            second.AssignOwnership(new Redefinition { RedefinedFeature = first });
+            leadsToThem.AssignOwnership(new Redefinition { RedefinedFeature = first });
+
+            Assert.That(new[] { first, second, leadsToThem }.Select(circular => circular.ComputeRedefinedEffectiveNameOperation()), Is.All.Null);
         }
 
         [Test]

@@ -24,13 +24,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class AnnotationTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule OwnedAnnotation
-        /// <para>OwnedAnnotation:Annotation=ownedRelatedElement+=AnnotatingElement</para>
+        /// Builds the Textual Notation string for the rule OwnedAnnotation in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Annotations.IAnnotation" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildOwnedAnnotation(SysML2.NET.Core.POCO.Root.Annotations.IAnnotation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLOwnedAnnotation(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLOwnedAnnotation(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule OwnedAnnotation when SysML is written
+        /// <para>OwnedAnnotation:Annotation=ownedRelatedElement+=AnnotatingElement</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Annotations.IAnnotation" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLOwnedAnnotation(SysML2.NET.Core.POCO.Root.Annotations.IAnnotation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             var ownedRelatedElementCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
 
@@ -39,7 +57,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelatedElementCursor.Current is SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement elementAsAnnotatingElement)
                 {
-                    AnnotatingElementTextualNotationBuilder.BuildAnnotatingElement(elementAsAnnotatingElement, writerContext, stringBuilder);
+                    AnnotatingElementTextualNotationBuilder.BuildSysMLAnnotatingElement(elementAsAnnotatingElement, writerContext, stringBuilder);
                     ownedRelatedElementCursor.Move();
 
                 }
@@ -48,13 +66,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule PrefixMetadataAnnotation
-        /// <para>PrefixMetadataAnnotation:Annotation='#'annotatingElement=PrefixMetadataUsage{ownedRelatedElement+=annotatingElement}</para>
+        /// Builds the Textual Notation string for the rule PrefixMetadataAnnotation in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Annotations.IAnnotation" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildPrefixMetadataAnnotation(SysML2.NET.Core.POCO.Root.Annotations.IAnnotation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLPrefixMetadataAnnotation(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLPrefixMetadataAnnotation(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule PrefixMetadataAnnotation when SysML is written
+        /// <para>PrefixMetadataAnnotation:Annotation='#'annotatingElement=PrefixMetadataUsage{ownedRelatedElement+=annotatingElement}</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Annotations.IAnnotation" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLPrefixMetadataAnnotation(SysML2.NET.Core.POCO.Root.Annotations.IAnnotation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             stringBuilder.Append("#");
 
@@ -67,6 +103,49 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 }
             }
             // NonParsing Assignment Element : ownedRelatedElement += annotatingElement => Does not have to be process
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule OwnedAnnotation when KerML is written
+        /// <para>OwnedAnnotation:Annotation=ownedRelatedElement+=AnnotatingElement</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Annotations.IAnnotation" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLOwnedAnnotation(SysML2.NET.Core.POCO.Root.Annotations.IAnnotation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            var ownedRelatedElementCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+            if (ownedRelatedElementCursor.Current != null)
+            {
+
+                if (ownedRelatedElementCursor.Current is SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement elementAsAnnotatingElement)
+                {
+                    AnnotatingElementTextualNotationBuilder.BuildKerMLAnnotatingElement(elementAsAnnotatingElement, writerContext, stringBuilder);
+                    ownedRelatedElementCursor.Move();
+
+                }
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule PrefixMetadataAnnotation when KerML is written
+        /// <para>PrefixMetadataAnnotation:Annotation='#'ownedRelatedElement+=PrefixMetadataFeature</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Annotations.IAnnotation" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLPrefixMetadataAnnotation(SysML2.NET.Core.POCO.Root.Annotations.IAnnotation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            var ownedRelatedElementCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+            stringBuilder.Append("#");
+
+            if (ownedRelatedElementCursor.TryTake<SysML2.NET.Core.POCO.Kernel.Metadata.IMetadataFeature>(candidate => candidate.OwnedRelationship.OfType<SysML2.NET.Core.POCO.Core.Features.IFeatureTyping>().Any(), out var elementAsMetadataFeature0))
+            {
+                MetadataFeatureTextualNotationBuilder.BuildKerMLPrefixMetadataFeature(elementAsMetadataFeature0, writerContext, stringBuilder);
+            }
 
         }
 

@@ -42,7 +42,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             stringBuilder.Append(' ');
             stringBuilder.Append("satisfy ");
-            if (poco.OwnedRelationship.OfType<SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting>().Any())
+            if (poco.IsDeclaredByReference(writerContext))
             {
 
                 if (ownedRelationshipCursor.Current != null)
@@ -50,15 +50,15 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                     if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting elementAsReferenceSubsetting)
                     {
-                        ReferenceSubsettingTextualNotationBuilder.BuildOwnedReferenceSubsetting(elementAsReferenceSubsetting, writerContext, stringBuilder);
+                        ReferenceSubsettingTextualNotationBuilder.BuildSysMLOwnedReferenceSubsetting(elementAsReferenceSubsetting, writerContext, stringBuilder);
                         ownedRelationshipCursor.Move();
 
                     }
                 }
 
-                if ((ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IFeatureTyping || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ISubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ICrossSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IRedefinition || (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership owningMembership0 && owningMembership0.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange>().Any())) || poco.IsOrdered)
+                if ((ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IFeatureTyping || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ISubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ICrossSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IRedefinition || ownedRelationshipCursor.Current.IsOwnedMultiplicity(writerContext)) || poco.IsOrdered || !poco.IsUnique)
                 {
-                    FeatureTextualNotationBuilder.BuildFeatureSpecializationPart(poco, writerContext, stringBuilder);
+                    FeatureTextualNotationBuilder.BuildSysMLFeatureSpecializationPart(poco, writerContext, stringBuilder);
                 }
             }
             else
@@ -71,14 +71,14 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Kernel.FeatureValues.IFeatureValue || !string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName) || poco.Direction.HasValue || poco.IsDerived || poco.IsAbstract || poco.IsConstant || poco.IsOrdered || poco.IsEnd || poco.IsComposite || poco.IsPortion || poco.IsVariable || poco.IsSufficient)
             {
-                FeatureTextualNotationBuilder.BuildValuePart(poco, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLValuePart(poco, writerContext, stringBuilder);
             }
 
-            if (ownedRelationshipCursor.Contains<SysML2.NET.Core.POCO.Systems.Requirements.ISubjectMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage>().Any()))
+            if (ownedRelationshipCursor.Contains<SysML2.NET.Core.POCO.Systems.Requirements.ISubjectMembership>(candidate => candidate.IsSatisfactionSubjectMember(writerContext)))
             {
                 stringBuilder.Append("by ");
 
-                if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Systems.Requirements.ISubjectMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage>().Any(), out var elementAsSubjectMembership0))
+                if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Systems.Requirements.ISubjectMembership>(candidate => candidate.IsSatisfactionSubjectMember(writerContext), out var elementAsSubjectMembership0))
                 {
                     SubjectMembershipTextualNotationBuilder.BuildSatisfactionSubjectMember(elementAsSubjectMembership0, writerContext, stringBuilder);
                 }

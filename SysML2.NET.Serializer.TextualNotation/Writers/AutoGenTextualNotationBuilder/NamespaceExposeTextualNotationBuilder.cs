@@ -32,7 +32,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildNamespaceExpose(SysML2.NET.Core.POCO.Systems.Views.INamespaceExpose poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            NamespaceImportTextualNotationBuilder.BuildNamespaceImport(poco, writerContext, stringBuilder);
+            NamespaceImportTextualNotationBuilder.BuildSysMLNamespaceImport(poco, writerContext, stringBuilder);
 
         }
     }

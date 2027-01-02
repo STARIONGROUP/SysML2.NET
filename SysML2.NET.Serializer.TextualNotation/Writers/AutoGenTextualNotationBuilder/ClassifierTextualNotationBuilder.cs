@@ -40,7 +40,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Classifiers.ISubclassification elementAsSubclassification)
                 {
-                    SubclassificationTextualNotationBuilder.BuildOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
+                    SubclassificationTextualNotationBuilder.BuildSysMLOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }
@@ -55,7 +55,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                     if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Classifiers.ISubclassification elementAsSubclassification)
                     {
-                        SubclassificationTextualNotationBuilder.BuildOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
+                        SubclassificationTextualNotationBuilder.BuildSysMLOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
                     }
                 }
                 ownedRelationshipCursor.Move();
@@ -65,13 +65,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule ClassifierDeclaration
-        /// <para>ClassifierDeclaration:Classifier=(isSufficient?='all')?Identification(ownedRelationship+=OwnedMultiplicity)?(SuperclassingPart|ConjugationPart)?TypeRelationshipPart*</para>
+        /// Builds the Textual Notation string for the rule ClassifierDeclaration in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Classifiers.IClassifier" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildClassifierDeclaration(SysML2.NET.Core.POCO.Core.Classifiers.IClassifier poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLClassifierDeclaration(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLClassifierDeclaration(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule ClassifierDeclaration when SysML is written
+        /// <para>ClassifierDeclaration:Classifier=(isSufficient?='all')?Identification(ownedRelationship+=OwnedMultiplicity)?(SuperclassingPart|ConjugationPart)?TypeRelationshipPart*</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Classifiers.IClassifier" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLClassifierDeclaration(SysML2.NET.Core.POCO.Core.Classifiers.IClassifier poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
@@ -83,12 +101,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
 
-            if (ownedRelationshipCursor.Contains<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange>().Any()))
+            if (ownedRelationshipCursor.Contains<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.IsOwnedMultiplicity(writerContext)))
             {
 
-                if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange>().Any(), out var elementAsOwningMembership0))
+                if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.IsOwnedMultiplicity(writerContext), out var elementAsOwningMembership0))
                 {
-                    OwningMembershipTextualNotationBuilder.BuildOwnedMultiplicity(elementAsOwningMembership0, writerContext, stringBuilder);
+                    OwningMembershipTextualNotationBuilder.BuildSysMLOwnedMultiplicity(elementAsOwningMembership0, writerContext, stringBuilder);
                 }
                 stringBuilder.Append(' ');
             }
@@ -97,7 +115,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             while (ownedRelationshipCursor.Current is (SysML2.NET.Core.POCO.Core.Types.IDisjoining or SysML2.NET.Core.POCO.Core.Types.IUnioning or SysML2.NET.Core.POCO.Core.Types.IIntersecting or SysML2.NET.Core.POCO.Core.Types.IDifferencing))
             {
                 var positionBeforeItem0 = ownedRelationshipCursor.Position;
-                TypeTextualNotationBuilder.BuildTypeRelationshipPart(poco, writerContext, stringBuilder);
+                TypeTextualNotationBuilder.BuildSysMLTypeRelationshipPart(poco, writerContext, stringBuilder);
                 ownedRelationshipCursor.AssertAdvancedSince(positionBeforeItem0, "TypeRelationshipPart");
             }
 
@@ -105,13 +123,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule SuperclassingPart
-        /// <para>SuperclassingPart:Classifier=SPECIALIZESownedRelationship+=OwnedSubclassification(','ownedRelationship+=OwnedSubclassification)*</para>
+        /// Builds the Textual Notation string for the rule SuperclassingPart in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Classifiers.IClassifier" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildSuperclassingPart(SysML2.NET.Core.POCO.Core.Classifiers.IClassifier poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLSuperclassingPart(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLSuperclassingPart(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule SuperclassingPart when SysML is written
+        /// <para>SuperclassingPart:Classifier=SPECIALIZESownedRelationship+=OwnedSubclassification(','ownedRelationship+=OwnedSubclassification)*</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Classifiers.IClassifier" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLSuperclassingPart(SysML2.NET.Core.POCO.Core.Classifiers.IClassifier poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
             stringBuilder.Append(" :> ");
@@ -121,7 +157,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Classifiers.ISubclassification elementAsSubclassification)
                 {
-                    SubclassificationTextualNotationBuilder.BuildOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
+                    SubclassificationTextualNotationBuilder.BuildSysMLOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }
@@ -136,7 +172,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                     if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Classifiers.ISubclassification elementAsSubclassification)
                     {
-                        SubclassificationTextualNotationBuilder.BuildOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
+                        SubclassificationTextualNotationBuilder.BuildSysMLOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
                     }
                 }
                 ownedRelationshipCursor.Move();
@@ -146,18 +182,133 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule Classifier
-        /// <para>Classifier=TypePrefix'classifier'ClassifierDeclarationTypeBody</para>
+        /// Builds the Textual Notation string for the rule ClassifierDeclaration when KerML is written
+        /// <para>ClassifierDeclaration:Classifier=(isSufficient?='all')?Identification(ownedRelationship+=OwnedMultiplicity)?(SuperclassingPart|ConjugationPart)?TypeRelationshipPart*</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Classifiers.IClassifier" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLClassifierDeclaration(SysML2.NET.Core.POCO.Core.Classifiers.IClassifier poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
+
+            if (poco.IsSufficient && poco is not (SysML2.NET.Core.POCO.Systems.Connections.IConnectionDefinition))
+            {
+                stringBuilder.Append(" all ");
+                stringBuilder.Append(' ');
+            }
+
+            ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
+
+            if (ownedRelationshipCursor.Contains<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.IsOwnedMultiplicity(writerContext)))
+            {
+
+                if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.IsOwnedMultiplicity(writerContext), out var elementAsOwningMembership0))
+                {
+                    OwningMembershipTextualNotationBuilder.BuildKerMLOwnedMultiplicity(elementAsOwningMembership0, writerContext, stringBuilder);
+                }
+                stringBuilder.Append(' ');
+            }
+
+            BuildClassifierDeclarationHandCoded(poco, writerContext, stringBuilder);
+            while (ownedRelationshipCursor.Current is (SysML2.NET.Core.POCO.Core.Types.IDisjoining or SysML2.NET.Core.POCO.Core.Types.IUnioning or SysML2.NET.Core.POCO.Core.Types.IIntersecting or SysML2.NET.Core.POCO.Core.Types.IDifferencing))
+            {
+                var positionBeforeItem0 = ownedRelationshipCursor.Position;
+                TypeTextualNotationBuilder.BuildKerMLTypeRelationshipPart(poco, writerContext, stringBuilder);
+                ownedRelationshipCursor.AssertAdvancedSince(positionBeforeItem0, "KerMLTypeRelationshipPart");
+            }
+
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule SuperclassingPart when KerML is written
+        /// <para>SuperclassingPart:Classifier=SPECIALIZESownedRelationship+=OwnedSubclassification(','ownedRelationship+=OwnedSubclassification)*</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Classifiers.IClassifier" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLSuperclassingPart(SysML2.NET.Core.POCO.Core.Classifiers.IClassifier poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
+            stringBuilder.Append(" :> ");
+
+            if (ownedRelationshipCursor.Current != null)
+            {
+
+                if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Classifiers.ISubclassification elementAsSubclassification)
+                {
+                    SubclassificationTextualNotationBuilder.BuildKerMLOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
+                    ownedRelationshipCursor.Move();
+
+                }
+            }
+
+            while (ownedRelationshipCursor.Current != null && ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Classifiers.ISubclassification)
+            {
+                stringBuilder.Append(", ");
+
+                if (ownedRelationshipCursor.Current != null)
+                {
+
+                    if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Classifiers.ISubclassification elementAsSubclassification)
+                    {
+                        SubclassificationTextualNotationBuilder.BuildKerMLOwnedSubclassification(elementAsSubclassification, writerContext, stringBuilder);
+                    }
+                }
+                ownedRelationshipCursor.Move();
+
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Classifier in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Classifiers.IClassifier" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildClassifier(SysML2.NET.Core.POCO.Core.Classifiers.IClassifier poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            TypeTextualNotationBuilder.BuildTypePrefix(poco, writerContext, stringBuilder);
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLClassifier(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLClassifier(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Classifier when SysML is written
+        /// <para>Classifier=TypePrefix'classifier'ClassifierDeclarationTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Classifiers.IClassifier" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLClassifier(SysML2.NET.Core.POCO.Core.Classifiers.IClassifier poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            TypeTextualNotationBuilder.BuildSysMLTypePrefix(poco, writerContext, stringBuilder);
             stringBuilder.Append("classifier ");
-            BuildClassifierDeclaration(poco, writerContext, stringBuilder);
-            TypeTextualNotationBuilder.BuildTypeBody(poco, writerContext, stringBuilder);
+            BuildSysMLClassifierDeclaration(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildSysMLTypeBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Classifier when KerML is written
+        /// <para>Classifier=TypePrefix'classifier'ClassifierDeclarationTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Classifiers.IClassifier" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLClassifier(SysML2.NET.Core.POCO.Core.Classifiers.IClassifier poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            TypeTextualNotationBuilder.BuildKerMLTypePrefix(poco, writerContext, stringBuilder);
+            stringBuilder.Append("classifier ");
+            BuildKerMLClassifierDeclaration(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildKerMLTypeBody(poco, writerContext, stringBuilder);
 
         }
     }

@@ -24,13 +24,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class ReferenceUsageTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule OwnedCrossFeature
+        /// Builds the Textual Notation string for the rule OwnedCrossFeature when SysML is written
         /// <para>OwnedCrossFeature:ReferenceUsage=BasicUsagePrefixUsageDeclaration</para>
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
-        public static void BuildOwnedCrossFeature(SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        public static void BuildSysMLOwnedCrossFeature(SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             UsageTextualNotationBuilder.BuildBasicUsagePrefix(poco, writerContext, stringBuilder);
             UsageTextualNotationBuilder.BuildUsageDeclaration(poco, writerContext, stringBuilder);
@@ -67,7 +67,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting elementAsReferenceSubsetting)
                 {
-                    ReferenceSubsettingTextualNotationBuilder.BuildOwnedReferenceSubsetting(elementAsReferenceSubsetting, writerContext, stringBuilder);
+                    ReferenceSubsettingTextualNotationBuilder.BuildSysMLOwnedReferenceSubsetting(elementAsReferenceSubsetting, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }
@@ -75,7 +75,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             while (ownedRelationshipCursor.Current is (SysML2.NET.Core.POCO.Core.Features.IFeatureTyping or SysML2.NET.Core.POCO.Core.Features.ISubsetting or SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting or SysML2.NET.Core.POCO.Core.Features.ICrossSubsetting or SysML2.NET.Core.POCO.Core.Features.IRedefinition))
             {
                 var positionBeforeItem0 = ownedRelationshipCursor.Position;
-                FeatureTextualNotationBuilder.BuildFeatureSpecialization(poco, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLFeatureSpecialization(poco, writerContext, stringBuilder);
                 ownedRelationshipCursor.AssertAdvancedSince(positionBeforeItem0, "FeatureSpecialization");
             }
 
@@ -94,12 +94,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
-            if (ownedRelationshipCursor.Contains<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange>().Any()))
+            if (ownedRelationshipCursor.Contains<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.IsOwnedMultiplicity(writerContext)))
             {
 
-                if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange>().Any(), out var elementAsOwningMembership0))
+                if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.IsOwnedMultiplicity(writerContext), out var elementAsOwningMembership0))
                 {
-                    OwningMembershipTextualNotationBuilder.BuildOwnedMultiplicity(elementAsOwningMembership0, writerContext, stringBuilder);
+                    OwningMembershipTextualNotationBuilder.BuildSysMLOwnedMultiplicity(elementAsOwningMembership0, writerContext, stringBuilder);
                 }
             }
 
@@ -107,13 +107,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule ConnectorEnd
+        /// Builds the Textual Notation string for the rule ConnectorEnd when SysML is written
         /// <para>ConnectorEnd:ReferenceUsage=(ownedRelationship+=OwnedCrossMultiplicityMember)?(declaredName=NAMEREFERENCES)?ownedRelationship+=OwnedReferenceSubsetting</para>
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
-        public static void BuildConnectorEnd(SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        public static void BuildSysMLConnectorEnd(SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
@@ -122,7 +122,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Core.Features.IFeature>().Any(), out var elementAsOwningMembership0))
                 {
-                    OwningMembershipTextualNotationBuilder.BuildOwnedCrossMultiplicityMember(elementAsOwningMembership0, writerContext, stringBuilder);
+                    OwningMembershipTextualNotationBuilder.BuildSysMLOwnedCrossMultiplicityMember(elementAsOwningMembership0, writerContext, stringBuilder);
                 }
                 stringBuilder.Append(' ');
             }
@@ -130,7 +130,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             if (!string.IsNullOrWhiteSpace(poco.DeclaredName))
             {
-                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName);
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName, writerContext);
                 stringBuilder.Append(" ::> ");
                 stringBuilder.Append(' ');
             }
@@ -141,7 +141,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting elementAsReferenceSubsetting)
                 {
-                    ReferenceSubsettingTextualNotationBuilder.BuildOwnedReferenceSubsetting(elementAsReferenceSubsetting, writerContext, stringBuilder);
+                    ReferenceSubsettingTextualNotationBuilder.BuildSysMLOwnedReferenceSubsetting(elementAsReferenceSubsetting, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }
@@ -150,13 +150,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule FlowFeature
+        /// Builds the Textual Notation string for the rule FlowFeature when SysML is written
         /// <para>FlowFeature:ReferenceUsage=ownedRelationship+=FlowFeatureRedefinition</para>
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
-        public static void BuildFlowFeature(SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        public static void BuildSysMLFlowFeature(SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
@@ -254,13 +254,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule EmptyFeature
+        /// Builds the Textual Notation string for the rule EmptyFeature when SysML is written
         /// <para>EmptyFeature:ReferenceUsage={}</para>
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
-        public static void BuildEmptyFeature(SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        public static void BuildSysMLEmptyFeature(SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
 
         }
@@ -323,22 +323,22 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IRedefinition elementAsRedefinition)
                 {
-                    RedefinitionTextualNotationBuilder.BuildOwnedRedefinition(elementAsRedefinition, writerContext, stringBuilder);
+                    RedefinitionTextualNotationBuilder.BuildSysMLOwnedRedefinition(elementAsRedefinition, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }
             }
 
-            if ((ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IFeatureTyping || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ISubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ICrossSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IRedefinition || (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership owningMembership0 && owningMembership0.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange>().Any())) || poco.IsOrdered)
+            if ((ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IFeatureTyping || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ISubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ICrossSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IRedefinition || ownedRelationshipCursor.Current.IsOwnedMultiplicity(writerContext)) || poco.IsOrdered || !poco.IsUnique)
             {
-                FeatureTextualNotationBuilder.BuildFeatureSpecializationPart(poco, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLFeatureSpecializationPart(poco, writerContext, stringBuilder);
             }
 
             if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Kernel.FeatureValues.IFeatureValue || !string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName) || poco.Direction.HasValue || poco.IsDerived || poco.IsAbstract || poco.IsConstant || poco.IsOrdered || poco.IsEnd || poco.IsComposite || poco.IsPortion || poco.IsVariable || poco.IsSufficient)
             {
-                FeatureTextualNotationBuilder.BuildValuePart(poco, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLValuePart(poco, writerContext, stringBuilder);
             }
-            TypeTextualNotationBuilder.BuildMetadataBody(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildSysMLMetadataBody(poco, writerContext, stringBuilder);
 
         }
 

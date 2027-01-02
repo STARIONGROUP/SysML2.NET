@@ -95,6 +95,27 @@ namespace SysML2.NET.CodeGenerator.Extensions
                 "constant the source never wrote. 'UnextendedUsagePrefix = EndUsagePrefix | BasicUsagePrefix' " +
                 "is declared in the same file and dispatches on isEnd, so a non-end usage keeps the exact " +
                 "BasicUsagePrefix behaviour and only an end usage changes."),
+            new("MetadataBodyElement",
+                "MetadataBodyElement : Membership =",
+                "MetadataBodyElement : Relationship =",
+                "KerML 8.2.5.12 gives MetadataBodyElement the target Membership and the alternative Import. " +
+                "An Import is a Relationship that is no Membership (KerML 8.3.2.4.2), so a builder typed on " +
+                "Membership cannot be given the Import the production derives, and the import of a metadata " +
+                "body is left out. Relationship is the nearest metaclass the four alternatives share."),
+            new("TypeFeaturingPart",
+                "( ',' ownedTypeFeaturing += OwnedTypeFeaturing )*",
+                "( ',' ownedRelationship += OwnedTypeFeaturing )*",
+                "KerML 8.2.4.3.1 gives the first featuring type of TypeFeaturingPart to ownedRelationship and " +
+                "each later one to ownedTypeFeaturing. Feature::ownedTypeFeaturing is derived and subsets " +
+                "ownedRelationship (KerML 8.3.3.3.4), so it cannot be given an element: the later type " +
+                "featurings get no owner, and a writer that walks the derived property writes the first one again."),
+            new("FeatureInverting",
+                "    | ownedRelatedElement += OwnedFeatureChain\n      { ownedRelatedElement += invertingFeature }",
+                "    | invertingFeature = OwnedFeatureChain\n      { ownedRelatedElement += invertingFeature }",
+                "KerML 8.2.4.3.6 gives the feature chain after 'of' to ownedRelatedElement and then adds " +
+                "invertingFeature, which the alternative has not given a value, to ownedRelatedElement. " +
+                "FeatureInverting::invertingFeature is [1..1] (KerML 8.3.3.3.6); the alternative for " +
+                "featureInverted in the same production and OwnedFeatureInverting both assign the chain to the property first."),
             new("DefinitionElement",
                 "    | InterfaceDefinition\n    | PortDefinition",
                 "    | InterfaceDefinition\n    | AllocationDefinition\n    | PortDefinition",
@@ -119,9 +140,136 @@ namespace SysML2.NET.CodeGenerator.Extensions
         ];
 
         /// <summary>
+        /// The production-text corrections applied only when the grammar is loaded to generate a reader.
+        /// </summary>
+        /// <remarks>
+        /// An entry belongs here when the grammar cannot derive notation that the specification states or
+        /// that its normative model libraries write: a writer is free to avoid such notation, a reader has to accept it.
+        /// An entry may also restate a production that derives one text in many ways as one that derives
+        /// the same texts in one way, which its justification then says.
+        /// </remarks>
+        private static readonly GrammarProductionErratum[] ReaderProductionEntries =
+        [
+            new("Invariant",
+                "    'inv' ( 'true' | isNegated ?= 'false' )?\n    FeatureDeclaration ValuePart?",
+                "    'inv' ( 'true' | isNegated ?= 'false' )?\n    FeatureDeclaration? ValuePart?",
+                "KerML 8.2.5.7.4 makes the FeatureDeclaration of an Invariant mandatory, so an invariant without a " +
+                "name or specialization cannot be derived. The normative Kernel Semantic Library (KerML Clause 9) " +
+                "declares its invariants that way throughout, as in 'inv { flattenedSize == size(elements) }' of " +
+                "Collections. The sibling production Feature (KerML 8.2.4.3.1) writes 'FeatureDeclaration?' after its keyword."),
+            new("ExpressionBody",
+                "CalculationBody : Type =\n      ';' | '{' CalculationBodyPart '}'",
+                "CalculationBody : Type =\n      ';' | '{' CalculationBodyPart '}'\n\nExpressionBody : Expression =\n      '{' CalculationBodyPart '}'",
+                "The SysML grammar states no ExpressionBody and so falls back on KerML 8.2.5.8.3, whose body " +
+                "holds KerML feature declarations that SysML does not have. The normative Systems Model Library " +
+                "(SysML Clause 9) writes SysML usages in the body of a body expression, as in " +
+                "'studyAlternatives->selectOne {in ref a { ... } ... }' of TradeStudies. The body of a SysML " +
+                "calculation (SysML 8.2.2.19) is the production with the same structure; the specification names " +
+                "no production for this body, so the clause admits more than one reading."),
+            new("SatisfyRequirementUsage",
+                "OccurrenceUsagePrefix 'assert' ( isNegated ?= 'not' ) 'satisfy'",
+                "OccurrenceUsagePrefix 'assert'? ( isNegated ?= 'not' )? 'satisfy'",
+                "SysML 8.2.2.21.2 requires both 'assert' and 'not' before 'satisfy'. SysML 7.21.4 declares a " +
+                "satisfy requirement usage with 'satisfy requirement braking : BrakingRequirement by vehicle1', " +
+                "'satisfy vehicleMaximumMass by vehicle1;' and, negated, 'not satisfy vehicleMaximumMass by vehicle2;'. " +
+                "Systems-Modeling/SysML-v2-Release issue 124 item 9."),
+            new("DefaultReferenceUsage",
+                "DefaultReferenceUsage : ReferenceUsage =\n    RefPrefix Usage",
+                "DefaultReferenceUsage : ReferenceUsage =\n    ( isEnd ?= 'end' | RefPrefix ) Usage",
+                "SysML 8.2.2.6.3 gives DefaultReferenceUsage no 'end' prefix, so an end feature needs a kind keyword. " +
+                "SysML 7.13.2 states that 'the kind keyword may be omitted from an end declaration unless it has an " +
+                "owned cross feature', the end feature then being a reference usage, and the Systems Model Library " +
+                "writes 'end source: Anything :>> BinaryLinkObject::source;' in Connections. " +
+                "Systems-Modeling/SysML-v2-Release issue 124 item 7."),
+            new("FlowEndSubsetting",
+                "      referencedFeature = [QualifiedName]\n    | referencedFeature = FeatureChainPrefix",
+                "      referencedFeature = [QualifiedName] '.'\n    | referencedFeature = FeatureChainPrefix",
+                "SysML 8.2.2.16 writes no '.' between the feature a flow end references and the flow feature " +
+                "that follows it, so 'fuelTank.fuelOut' cannot be derived as a FlowEnd. SysML 7.16.2 declares " +
+                "'flow fuelFlow : FuelFlow of flowingFuel : Fuel from fuelTank.fuelOut to engine.fuelIn;', and " +
+                "the KerML production FlowEnd (KerML 8.2.5.9.2) writes the '.' after the reference subsetting."),
+            new("ForVariableDeclarationMember",
+                "ForVariableDeclarationMember : FeatureMembership =\n    ownedRelatedElement += UsageDeclaration",
+                "ForVariableDeclarationMember : FeatureMembership =\n    ownedRelatedElement += ForVariableDeclaration",
+                "SysML 8.2.2.17.7 lets ForVariableDeclarationMember own a UsageDeclaration, a production of the " +
+                "metaclass Usage, and leaves the production ForVariableDeclaration : ReferenceUsage, declared " +
+                "directly below it, unused. ForLoopActionUsage::loopVariable is a ReferenceUsage in the abstract syntax (SysML 8.3.17, ForLoopActionUsage)."),
+            new("EntryTransitionMember",
+                "    | 'then' ownedRelatedElement += TargetSuccession\n    ) ';'",
+                "    | ownedRelatedElement += TargetSuccession\n    ) ';'",
+                "SysML 8.2.2.18.1 writes 'then' before TargetSuccession, which SysML 8.2.2.17.8 starts with a " +
+                "source end that takes no input followed by its own 'then', so only 'then then S1;' is derived. " +
+                "Systems-Modeling/SysML-v2-Release issue 124 item 8."),
+            new("LibraryPackage",
+                "    ( isStandard ?= 'standard' ) 'library'",
+                "    ( isStandard ?= 'standard' )? 'library'",
+                "KerML 8.2.5.13 and SysML 8.2.2.5.1 require 'standard' before 'library', so a LibraryPackage whose " +
+                "isStandard is false cannot be derived. KerML 8.3.4.13.3 reserves isStandard = true for the " +
+                "standard model libraries, which leaves 'library package' as the notation of every other one."),
+            new("SendNode",
+                "    OccurrenceUsagePrefix ActionUsageDeclaration? 'send'",
+                "    OccurrenceUsagePrefix ( ActionNodeUsageDeclaration | ActionUsageDeclaration )? 'send'",
+                "SysML 8.2.2.17.4 declares a SendNode with ActionUsageDeclaration, which has no 'action' keyword, " +
+                "so 'action sendReading send getReading.reading via monitor to destination;' of SysML 7.17.7 cannot " +
+                "be derived. The sibling production SendNodeDeclaration writes ActionNodeUsageDeclaration, which is " +
+                "added here beside the declaration the production states."),
+            new("EnumeratedValue",
+                "EnumeratedValue : EnumerationUsage =\n    'enum'? Usage",
+                "EnumeratedValue : EnumerationUsage =\n    UsageExtensionKeyword* 'enum'? Usage",
+                "SysML 8.2.2.8 gives EnumeratedValue no place for prefix metadata. SysML 7.27.4 states that a " +
+                "user-defined keyword 'can be used in package, dependency, definition and usage declarations', " +
+                "placed immediately before the language-defined keyword. " +
+                "Systems-Modeling/SysML-v2-Release issue 124 item 11."),
+            new("TypeResultMember",
+                "TypeResultMember : ResultParameterMembership =",
+                "TypeResultMember : ReturnParameterMembership =",
+                "KerML 8.2.5.8.1 targets TypeResultMember at 'ResultParameterMembership', which the abstract syntax " +
+                "does not define. KerML 8.3.4.7.3 relates an Expression to its result parameter by a ReturnParameterMembership."),
+            new("FeatureSpecializationPart",
+                "      FeatureSpecialization+ MultiplicityPart? FeatureSpecialization*\n    | MultiplicityPart FeatureSpecialization*",
+                "      FeatureSpecialization+ ( MultiplicityPart FeatureSpecialization* )?\n    | MultiplicityPart FeatureSpecialization*",
+                "Not a defect: KerML 8.2.4.3.1 and SysML 8.2.2.6.5 derive n specializations without a multiplicity " +
+                "in n ways, by dividing them over the two repetitions, all with the same result. The restated " +
+                "production derives the same texts in one way, so that a reader does not try every division."),
+            new("OwnedSubclassification",
+                "superClassifier = [QualifiedName]",
+                "superclassifier = [QualifiedName]",
+                "SysML 8.2.2.6.5 assigns 'superClassifier', a property the abstract syntax does not define. " +
+                "KerML 8.3.3.2.3 names the property of a Subclassification 'superclassifier'."),
+            new("OwnedReferenceSubsetting",
+                "{ ownedRelatedElement += referenceFeature }",
+                "{ ownedRelatedElement += referencedFeature }",
+                "SysML 8.2.2.6.5 refers to 'referenceFeature', a property the abstract syntax does not define. " +
+                "The production assigns 'referencedFeature', which KerML 8.3.3.3.9 defines for a ReferenceSubsetting."),
+            new("OwnedExpressionMember",
+                "ownedFeatureMember = OwnedExpression",
+                "ownedMemberFeature = OwnedExpression",
+                "KerML 8.2.5.8.1 assigns 'ownedFeatureMember', a property the abstract syntax does not define. " +
+                "KerML 8.3.3.1.6 names the property of a FeatureMembership 'ownedMemberFeature'."),
+            new("InitialNodeMember",
+                "InitialNodeMember : FeatureMembership =\n    MemberPrefix 'first' memberFeature = [QualifiedName]",
+                "InitialNodeMember : Membership =\n    MemberPrefix 'first' memberElement = [QualifiedName]",
+                "SysML 8.2.2.17.1 gives a FeatureMembership the property 'memberFeature', which the abstract syntax does " +
+                "not define, for a feature that the membership does not own. KerML 8.3.3.1.6 derives the member of a " +
+                "FeatureMembership from the feature it owns, so only a Membership (KerML 8.3.2.4.3) can refer to the " +
+                "feature. The clause admits more than one reading."),
+            new("AnnotatingElement",
+                "    | MetadataFeature\n\n// Clause 8.2.2.4.2 Comments and Documentation",
+                "    | MetadataUsage\n\n// Clause 8.2.2.4.2 Comments and Documentation",
+                "SysML 8.2.2.4.1 lists 'MetadataFeature', which the SysML grammar does not define, so that the " +
+                "production MetadataUsage of 8.2.2.27 is unreachable. SysML 7.27.2 declares a metadata usage " +
+                "with the keyword 'metadata' or the symbol '@'.")
+        ];
+
+        /// <summary>
         /// The corrections that have matched at least one rule during this generator run.
         /// </summary>
         private static readonly HashSet<string> AppliedRuleNames = [];
+
+        /// <summary>
+        /// The reader corrections that have matched at least one rule during this generator run.
+        /// </summary>
+        private static readonly HashSet<string> AppliedReaderRuleNames = [];
 
         /// <summary>
         /// Supplies the target metaclass for a rule when the grammar omits one and an erratum covers it.
@@ -184,13 +332,55 @@ namespace SysML2.NET.CodeGenerator.Extensions
                 return kebnfSource;
             }
 
-            var normalisedSource = NormaliseLineEndings(kebnfSource);
+            return Apply(ProductionEntries, AppliedRuleNames, NormaliseLineEndings(kebnfSource));
+        }
 
-            return ProductionEntries
+        /// <summary>
+        /// Applies every known production correction, and the corrections a reader needs on top of
+        /// them, to the raw text of a KEBNF file.
+        /// </summary>
+        /// <param name="kebnfSource">The grammar text as read from disk.</param>
+        /// <returns>
+        /// The corrected grammar text, or <paramref name="kebnfSource" /> unchanged when nothing applies.
+        /// </returns>
+        public static string ApplyReaderProductions(string kebnfSource)
+        {
+            if (string.IsNullOrWhiteSpace(kebnfSource))
+            {
+                return kebnfSource;
+            }
+
+            return Apply(ReaderProductionEntries, AppliedReaderRuleNames, ApplyProductions(kebnfSource));
+        }
+
+        /// <summary>
+        /// Returns the reader corrections that matched nothing during this generator run.
+        /// </summary>
+        /// <returns>The stale entries, which should be pruned.</returns>
+        public static IReadOnlyList<(string RuleName, string Justification)> QueryUnappliedReaderErrata()
+        {
+            return
+            [
+                ..ReaderProductionEntries
+                    .Where(erratum => !AppliedReaderRuleNames.Contains(erratum.RuleName))
+                    .Select(erratum => (erratum.RuleName, erratum.Justification))
+            ];
+        }
+
+        /// <summary>
+        /// Applies production corrections to grammar text whose line endings are <c>\n</c>.
+        /// </summary>
+        /// <param name="entries">The corrections.</param>
+        /// <param name="appliedRuleNames">The set that records which corrections matched.</param>
+        /// <param name="normalisedSource">The grammar text.</param>
+        /// <returns>The corrected grammar text.</returns>
+        private static string Apply(GrammarProductionErratum[] entries, HashSet<string> appliedRuleNames, string normalisedSource)
+        {
+            return entries
                 .Where(erratum => normalisedSource.Contains(erratum.Original, StringComparison.Ordinal))
                 .Aggregate(normalisedSource, (corrected, erratum) =>
                 {
-                    AppliedRuleNames.Add(erratum.RuleName);
+                    appliedRuleNames.Add(erratum.RuleName);
 
                     return corrected.Replace(erratum.Original, erratum.Replacement);
                 });

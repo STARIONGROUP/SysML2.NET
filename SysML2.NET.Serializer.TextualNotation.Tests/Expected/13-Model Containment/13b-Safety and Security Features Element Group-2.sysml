@@ -45,18 +45,18 @@ package '13b-Safety and Security Features Element Group-2' {
     }
     package 'Safety Features' {
         /* Parts that contribute to safety. */
-        public import vehicle::**[@ '13b-Safety and Security Features Element Group-2'::AnnotationDefinitions::Safety];
+        public import vehicle::**[@ Safety];
     }
     package 'Security Features' {
         /* Parts that contribute to security. */
-        public import vehicle::**[@ '13b-Safety and Security Features Element Group-2'::AnnotationDefinitions::Security];
+        public import vehicle::**[@ Security];
     }
     package 'Safety & Security Features' {
         /* Parts that contribute to safety OR security. */
-        public import vehicle::**[@ '13b-Safety and Security Features Element Group-2'::AnnotationDefinitions::Safety or @ '13b-Safety and Security Features Element Group-2'::AnnotationDefinitions::Security];
+        public import vehicle::**[@ Safety or @ Security];
     }
     package 'Mandatory Saftey Features' {
         /* Parts that contribute to safety AND are mandatory. */
-        public import vehicle::**[@ '13b-Safety and Security Features Element Group-2'::AnnotationDefinitions::Safety and (as '13b-Safety and Security Features Element Group-2'::AnnotationDefinitions::Safety).isMandatory];
+        public import vehicle::**[@ Safety and (as Safety).isMandatory];
     }
 }

@@ -73,7 +73,9 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 ? null
                 : ownedRelationshipCursor.Current as IParameterMembership;
 
-            if (argumentMember is not null && QueryArgumentValue(argumentMember) is IFeatureReferenceExpression argumentValue)
+            var isSoleArgument = ownedRelationshipCursor.GetNext(1) is null or IReturnParameterMembership;
+
+            if (isSoleArgument && argumentMember is not null && QueryArgumentValue(argumentMember) is IFeatureReferenceExpression argumentValue && !argumentValue.IsValidForFeatureReferenceExpression(writerContext))
             {
                 if (IsFunctionReference(argumentValue))
                 {

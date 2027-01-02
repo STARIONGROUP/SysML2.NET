@@ -13,6 +13,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
 
     using NUnit.Framework;
 
+    using SysML2.NET.Serializer.TextualNotation.Readers;
     using SysML2.NET.Serializer.TextualNotation.Writers;
 
     /// <summary>
@@ -226,6 +227,21 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
             {
                 Assert.That(chainResult, Is.SameAs(chainBuilder));
                 Assert.That(chainBuilder.ToString(), Is.EqualTo($"a b{Environment.NewLine}c{Environment.NewLine}"));
+            }
+        }
+
+        [Test]
+        public void Append_OnOpeningParenthesisAfterAWord_KeepsTheSpaceAfterAKeywordOfTheLanguageWritten()
+        {
+            static string Write(string word, IndentedStringBuilder stringBuilder) => stringBuilder.Append(word + " ").Append("(").ToString();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Write("connect", new IndentedStringBuilder()), Is.EqualTo("connect ("));
+                Assert.That(Write("member", new IndentedStringBuilder()), Is.EqualTo("member("));
+                Assert.That(Write("connect", new IndentedStringBuilder(TextualNotationLanguage.SysML)), Is.EqualTo("connect ("));
+                Assert.That(Write("member", new IndentedStringBuilder(TextualNotationLanguage.KerML)), Is.EqualTo("member ("));
+                Assert.That(Write("connect", new IndentedStringBuilder(TextualNotationLanguage.KerML)), Is.EqualTo("connect("));
             }
         }
     }

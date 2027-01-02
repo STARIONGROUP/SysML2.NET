@@ -13,8 +13,6 @@ namespace SysML2.NET.Semantics.Implied.Rules
     using System.Collections.Generic;
     using System.Linq;
 
-    using SysML2.NET.Core.POCO.Core.Features;
-    using SysML2.NET.Core.POCO.Core.Types;
     using SysML2.NET.Core.POCO.Root.Elements;
     using SysML2.NET.Core.POCO.Systems.Cases;
     using SysML2.NET.Core.POCO.Systems.Requirements;
@@ -41,13 +39,20 @@ namespace SysML2.NET.Semantics.Implied.Rules
         private readonly IImpliedRelationshipFactory factory;
 
         /// <summary>
+        /// Answers the questions about the general Types.
+        /// </summary>
+        private readonly ITypeQueries typeQueries;
+
+        /// <summary>
         /// Initializes a new instance of the <see cref="RequirementUsageObjectiveRedefinitionRule" /> class.
         /// </summary>
         /// <param name="factory">The factory creating the detached Redefinitions.</param>
+        /// <param name="typeQueries">Answers the questions about the general Types, or <c>null</c> to answer them from the model each time.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="factory" /> is null.</exception>
-        public RequirementUsageObjectiveRedefinitionRule(IImpliedRelationshipFactory factory)
+        public RequirementUsageObjectiveRedefinitionRule(IImpliedRelationshipFactory factory, ITypeQueries typeQueries = null)
         {
             this.factory = factory ?? throw new ArgumentNullException(nameof(factory));
+            this.typeQueries = typeQueries ?? new TypeQueries();
         }
 
         /// <summary>
@@ -77,26 +82,12 @@ namespace SysML2.NET.Semantics.Implied.Rules
             return
             [
                 ..objective.owningType.ownedSpecialization
-                    .Select(specialization => QueryObjectiveRequirement(specialization.General))
+                    .Select(specialization => specialization.General)
+                    .Where(supertype => supertype != null)
+                    .Select(this.typeQueries.QueryObjectiveRequirement)
                     .Where(supertypeObjective => supertypeObjective != null)
                     .Select(supertypeObjective => this.factory.CreateImpliedRedefinition(objective, supertypeObjective))
             ];
-        }
-
-        /// <summary>
-        /// Returns the objective requirement of a supertype, resolving a Feature supertype through its
-        /// feature target first.
-        /// </summary>
-        /// <param name="supertype">The supertype to inspect, which may be null.</param>
-        /// <returns>The objective requirement, or <c>null</c> when the supertype is not a case.</returns>
-        private static IRequirementUsage QueryObjectiveRequirement(IType supertype)
-        {
-            return supertype switch
-            {
-                ICaseDefinition caseDefinition => caseDefinition.objectiveRequirement,
-                IFeature { featureTarget: ICaseUsage caseUsage } => caseUsage.objectiveRequirement,
-                _ => null
-            };
         }
     }
 }

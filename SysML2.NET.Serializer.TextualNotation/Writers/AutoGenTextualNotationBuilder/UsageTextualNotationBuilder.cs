@@ -123,12 +123,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 stringBuilder.Append(" end ");
             }
 
-            if (ownedRelationshipCursor.Contains<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage>().Any()))
+            if (ownedRelationshipCursor.Contains<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.IsOwnedCrossFeatureMember()))
             {
 
-                if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Systems.DefinitionAndUsage.IReferenceUsage>().Any(), out var elementAsOwningMembership0))
+                if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.IsOwnedCrossFeatureMember(), out var elementAsOwningMembership0))
                 {
-                    OwningMembershipTextualNotationBuilder.BuildOwnedCrossFeatureMember(elementAsOwningMembership0, writerContext, stringBuilder);
+                    OwningMembershipTextualNotationBuilder.BuildSysMLOwnedCrossFeatureMember(elementAsOwningMembership0, writerContext, stringBuilder);
                 }
             }
 
@@ -151,7 +151,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership elementAsOwningMembership)
                 {
-                    OwningMembershipTextualNotationBuilder.BuildPrefixMetadataMember(elementAsOwningMembership, writerContext, stringBuilder);
+                    OwningMembershipTextualNotationBuilder.BuildSysMLPrefixMetadataMember(elementAsOwningMembership, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }
@@ -213,9 +213,9 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
             var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
 
-            if ((ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IFeatureTyping || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ISubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ICrossSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IRedefinition || (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership owningMembership0 && owningMembership0.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange>().Any())) || poco.IsOrdered)
+            if ((ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IFeatureTyping || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ISubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.ICrossSubsetting || ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IRedefinition || ownedRelationshipCursor.Current.IsOwnedMultiplicity(writerContext)) || poco.IsOrdered || !poco.IsUnique)
             {
-                FeatureTextualNotationBuilder.BuildFeatureSpecializationPart(poco, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLFeatureSpecializationPart(poco, writerContext, stringBuilder);
             }
 
         }
@@ -233,7 +233,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Kernel.FeatureValues.IFeatureValue || !string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName) || poco.Direction.HasValue || poco.IsDerived || poco.IsAbstract || poco.IsConstant || poco.IsOrdered || poco.IsEnd || poco.IsComposite || poco.IsPortion || poco.IsVariable || poco.IsSufficient)
             {
-                FeatureTextualNotationBuilder.BuildValuePart(poco, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLValuePart(poco, writerContext, stringBuilder);
             }
             BuildUsageBody(poco, writerContext, stringBuilder);
 

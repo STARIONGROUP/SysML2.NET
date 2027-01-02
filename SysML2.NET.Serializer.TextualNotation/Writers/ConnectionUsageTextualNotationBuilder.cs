@@ -38,12 +38,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// </remarks>
         private static void BuildConnectionUsageHandCoded(IConnectionUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
-
-            var hasDeclaration = !string.IsNullOrWhiteSpace(poco.DeclaredShortName)
-                                 || !string.IsNullOrWhiteSpace(poco.DeclaredName)
-                                 || ownedRelationshipCursor.Current is ISpecialization
-                                 || ownedRelationshipCursor.Current is IConjugation;
+            var hasDeclaration = poco.HasFeatureDeclaration(writerContext);
 
             var hasConnectorPart = poco.OwnedRelationship.OfType<IEndFeatureMembership>().Count() >= 2;
 

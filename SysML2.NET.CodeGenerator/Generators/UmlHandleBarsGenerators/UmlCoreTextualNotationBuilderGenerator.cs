@@ -16,6 +16,7 @@ namespace SysML2.NET.CodeGenerator.Generators.UmlHandleBarsGenerators
     using System.Threading.Tasks;
 
     using SysML2.NET.CodeGenerator.Extensions;
+    using SysML2.NET.CodeGenerator.Grammar;
     using SysML2.NET.CodeGenerator.Grammar.Model;
     using SysML2.NET.CodeGenerator.HandleBarHelpers;
 
@@ -168,9 +169,7 @@ namespace SysML2.NET.CodeGenerator.Generators.UmlHandleBarsGenerators
         {
             var template = this.Templates[BuilderTemplateName];
 
-            var unreachableRuleNames = textualNotationSpecification.ComputeUnreachableRuleNames(RootRuleName)
-                .Except(RulesHelper.HandCodedReachableRuleNames)
-                .ToHashSet();
+            var unreachableRuleNames = QueryUnreachableRuleNames(textualNotationSpecification);
 
             var namedElements = xmiReaderResult.QueryContainedAndImported("SysML")
                 .SelectMany(x => x.PackagedElement.OfType<INamedElement>())
@@ -182,7 +181,7 @@ namespace SysML2.NET.CodeGenerator.Generators.UmlHandleBarsGenerators
 
             foreach (var nonTargetingRule in textualNotationSpecification.Rules.Where(x => string.IsNullOrWhiteSpace(x.TargetElementName)))
             {
-                var matchingClass = namedElements.SingleOrDefault(x => x.Name == nonTargetingRule.RuleName);
+                var matchingClass = namedElements.SingleOrDefault(x => x.Name == GrammarCombiner.QuerySourceRuleName(nonTargetingRule.RuleName));
 
                 if (matchingClass != null)
                 {
@@ -208,6 +207,26 @@ namespace SysML2.NET.CodeGenerator.Generators.UmlHandleBarsGenerators
 
                 await WriteAsync(generatedBuilder, outputDirectory, fileName);
             }
+        }
+
+        /// <summary>
+        /// Queries the names of the rules that neither the SysML root rule nor its KerML variant leads to.
+        /// </summary>
+        /// <param name="textualNotationSpecification">The combined specification.</param>
+        /// <returns>The names of the unreachable rules.</returns>
+        private static HashSet<string> QueryUnreachableRuleNames(TextualNotationSpecification textualNotationSpecification)
+        {
+            var unreachableRuleNames = textualNotationSpecification.ComputeUnreachableRuleNames(RootRuleName).ToHashSet();
+            var kermlRootRuleName = GrammarCombiner.KerMLVariantPrefix + RootRuleName;
+
+            if (textualNotationSpecification.Rules.Any(rule => rule.RuleName == kermlRootRuleName))
+            {
+                unreachableRuleNames.IntersectWith(textualNotationSpecification.ComputeUnreachableRuleNames(kermlRootRuleName));
+            }
+
+            unreachableRuleNames.ExceptWith(RulesHelper.HandCodedReachableRuleNames);
+
+            return unreachableRuleNames;
         }
 
         /// <summary>
@@ -281,11 +300,9 @@ namespace SysML2.NET.CodeGenerator.Generators.UmlHandleBarsGenerators
                 return;
             }
 
-            var unreachableRuleNames = textualNotationSpecification.ComputeUnreachableRuleNames(RootRuleName)
-                .Except(RulesHelper.HandCodedReachableRuleNames)
-                .ToHashSet();
+            var unreachableRuleNames = QueryUnreachableRuleNames(textualNotationSpecification);
 
-            var generatedBuilder = template(new { Entries = entries, AllRules = textualNotationSpecification.Rules, UnreachableRuleNames = unreachableRuleNames });
+            var generatedBuilder = template(new { Entries = entries, Rules = sharedRules, AllRules = textualNotationSpecification.Rules, UnreachableRuleNames = unreachableRuleNames });
             generatedBuilder = this.CodeCleanup(generatedBuilder);
 
             await WriteAsync(generatedBuilder, outputDirectory, $"{RulesHelper.SharedBuilderClassName}.cs");

@@ -36,37 +36,110 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule MultiplicitySubset
-        /// <para>MultiplicitySubset:Multiplicity='multiplicity'IdentificationSubsetsTypeBody</para>
+        /// Builds the Textual Notation string for the rule MultiplicitySubset in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IMultiplicity" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildMultiplicitySubset(SysML2.NET.Core.POCO.Core.Types.IMultiplicity poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLMultiplicitySubset(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLMultiplicitySubset(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule MultiplicitySubset when SysML is written
+        /// <para>MultiplicitySubset:Multiplicity='multiplicity'IdentificationSubsetsTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IMultiplicity" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLMultiplicitySubset(SysML2.NET.Core.POCO.Core.Types.IMultiplicity poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             stringBuilder.Append("multiplicity ");
             ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
-            FeatureTextualNotationBuilder.BuildSubsets(poco, writerContext, stringBuilder);
-            TypeTextualNotationBuilder.BuildTypeBody(poco, writerContext, stringBuilder);
+            FeatureTextualNotationBuilder.BuildSysMLSubsets(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildSysMLTypeBody(poco, writerContext, stringBuilder);
 
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule Multiplicity
-        /// <para>Multiplicity=MultiplicitySubset|MultiplicityRange</para>
+        /// Builds the Textual Notation string for the rule MultiplicitySubset when KerML is written
+        /// <para>MultiplicitySubset:Multiplicity='multiplicity'IdentificationSubsetsTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IMultiplicity" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLMultiplicitySubset(SysML2.NET.Core.POCO.Core.Types.IMultiplicity poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            stringBuilder.Append("multiplicity ");
+            ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
+            FeatureTextualNotationBuilder.BuildKerMLSubsets(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildKerMLTypeBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Multiplicity in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IMultiplicity" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildMultiplicity(SysML2.NET.Core.POCO.Core.Types.IMultiplicity poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLMultiplicity(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLMultiplicity(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Multiplicity when SysML is written
+        /// <para>Multiplicity=MultiplicitySubset|MultiplicityRange</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IMultiplicity" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLMultiplicity(SysML2.NET.Core.POCO.Core.Types.IMultiplicity poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             switch (poco)
             {
                 case SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange pocoMultiplicityRangeMultiplicityRange when writerContext.CursorCache.GetOrCreateCursor(pocoMultiplicityRangeMultiplicityRange.Id, "ownedRelationship", pocoMultiplicityRangeMultiplicityRange.OwnedRelationship).Current is SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership:
-                    MultiplicityRangeTextualNotationBuilder.BuildMultiplicityRange(pocoMultiplicityRangeMultiplicityRange, writerContext, stringBuilder);
+                    MultiplicityRangeTextualNotationBuilder.BuildSysMLMultiplicityRange(pocoMultiplicityRangeMultiplicityRange, writerContext, stringBuilder);
                     break;
                 default:
-                    BuildMultiplicitySubset(poco, writerContext, stringBuilder);
+                    BuildSysMLMultiplicitySubset(poco, writerContext, stringBuilder);
+                    break;
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Multiplicity when KerML is written
+        /// <para>Multiplicity=MultiplicitySubset|MultiplicityRange</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Types.IMultiplicity" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLMultiplicity(SysML2.NET.Core.POCO.Core.Types.IMultiplicity poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            switch (poco)
+            {
+                case SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange pocoMultiplicityRange:
+                    MultiplicityRangeTextualNotationBuilder.BuildKerMLMultiplicityRange(pocoMultiplicityRange, writerContext, stringBuilder);
+                    break;
+                default:
+                    BuildKerMLMultiplicitySubset(poco, writerContext, stringBuilder);
                     break;
             }
 

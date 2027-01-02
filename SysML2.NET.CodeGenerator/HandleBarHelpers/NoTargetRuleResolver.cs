@@ -14,6 +14,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
     using System.Linq;
 
     using SysML2.NET.CodeGenerator.Extensions;
+    using SysML2.NET.CodeGenerator.Grammar;
     using SysML2.NET.CodeGenerator.Grammar.Model;
 
     using uml4net.CommonStructure;
@@ -89,7 +90,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                 return false;
             }
 
-            if (cacheSource.Cache.Values.OfType<INamedElement>().Any(x => x.Name == rule.RuleName))
+            if (cacheSource.Cache.Values.OfType<INamedElement>().Any(x => x.Name == GrammarCombiner.QuerySourceRuleName(rule.RuleName)))
             {
                 return false;
             }

@@ -24,18 +24,52 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class AssociationTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule Association
-        /// <para>Association=TypePrefix'assoc'ClassifierDeclarationTypeBody</para>
+        /// Builds the Textual Notation string for the rule Association in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Associations.IAssociation" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildAssociation(SysML2.NET.Core.POCO.Kernel.Associations.IAssociation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            TypeTextualNotationBuilder.BuildTypePrefix(poco, writerContext, stringBuilder);
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLAssociation(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLAssociation(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Association when SysML is written
+        /// <para>Association=TypePrefix'assoc'ClassifierDeclarationTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Associations.IAssociation" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLAssociation(SysML2.NET.Core.POCO.Kernel.Associations.IAssociation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            TypeTextualNotationBuilder.BuildSysMLTypePrefix(poco, writerContext, stringBuilder);
             stringBuilder.Append("assoc ");
-            ClassifierTextualNotationBuilder.BuildClassifierDeclaration(poco, writerContext, stringBuilder);
-            TypeTextualNotationBuilder.BuildTypeBody(poco, writerContext, stringBuilder);
+            ClassifierTextualNotationBuilder.BuildSysMLClassifierDeclaration(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildSysMLTypeBody(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule Association when KerML is written
+        /// <para>Association=TypePrefix'assoc'ClassifierDeclarationTypeBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Associations.IAssociation" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLAssociation(SysML2.NET.Core.POCO.Kernel.Associations.IAssociation poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            TypeTextualNotationBuilder.BuildKerMLTypePrefix(poco, writerContext, stringBuilder);
+            stringBuilder.Append("assoc ");
+            ClassifierTextualNotationBuilder.BuildKerMLClassifierDeclaration(poco, writerContext, stringBuilder);
+            TypeTextualNotationBuilder.BuildKerMLTypeBody(poco, writerContext, stringBuilder);
 
         }
     }

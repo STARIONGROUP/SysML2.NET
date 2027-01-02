@@ -56,7 +56,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.TryTake<SysML2.NET.Core.POCO.Root.Namespaces.IOwningMembership>(candidate => candidate.OwnedRelatedElement.OfType<SysML2.NET.Core.POCO.Core.Features.IFeature>().Any(), out var elementAsOwningMembership0))
                 {
-                    OwningMembershipTextualNotationBuilder.BuildOwnedCrossMultiplicityMember(elementAsOwningMembership0, writerContext, stringBuilder);
+                    OwningMembershipTextualNotationBuilder.BuildSysMLOwnedCrossMultiplicityMember(elementAsOwningMembership0, writerContext, stringBuilder);
                 }
                 stringBuilder.Append(' ');
             }
@@ -64,7 +64,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             if (!string.IsNullOrWhiteSpace(poco.DeclaredName))
             {
-                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName);
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName, writerContext);
                 stringBuilder.Append(" ::> ");
                 stringBuilder.Append(' ');
             }
@@ -75,7 +75,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                 if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Core.Features.IReferenceSubsetting elementAsReferenceSubsetting)
                 {
-                    ReferenceSubsettingTextualNotationBuilder.BuildOwnedReferenceSubsetting(elementAsReferenceSubsetting, writerContext, stringBuilder);
+                    ReferenceSubsettingTextualNotationBuilder.BuildSysMLOwnedReferenceSubsetting(elementAsReferenceSubsetting, writerContext, stringBuilder);
                     ownedRelationshipCursor.Move();
 
                 }

@@ -35,6 +35,8 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     using SysML2.NET.Core.POCO.Systems.Flows;
     using SysML2.NET.Core.POCO.Systems.Interfaces;
     using SysML2.NET.Core.POCO.Systems.Items;
+    using SysML2.NET.Core.POCO.Kernel.Metadata;
+    using SysML2.NET.Core.POCO.Kernel.Multiplicities;
     using SysML2.NET.Core.POCO.Systems.Metadata;
     using SysML2.NET.Core.POCO.Systems.Occurrences;
     using SysML2.NET.Core.POCO.Systems.Parts;
@@ -42,7 +44,9 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     using SysML2.NET.Core.POCO.Systems.Requirements;
     using SysML2.NET.Core.POCO.Systems.States;
     using SysML2.NET.Core.POCO.Systems.Views;
+    using SysML2.NET.Core.Root.Namespaces;
     using SysML2.NET.Extensions;
+    using SysML2.NET.Serializer.TextualNotation.Readers;
 
     /// <summary>
     /// Extension methods providing IsValidFor guards used in textual notation switch dispatchers.
@@ -223,7 +227,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// <see cref="IAssignmentActionUsage"/>, <see cref="ITerminateActionUsage"/>,
         /// <see cref="IIfActionUsage"/>, <see cref="ILoopActionUsage"/>) or to the
         /// <c>TransitionUsage</c> / <c>TargetTransitionUsage</c> rules
-        /// (<see cref="ITransitionUsage"/>). Without the explicit exclusions below, a membership
+        /// (<see cref="ITransitionUsage"/>), or to <c>StructureUsageElement</c> (<see cref="IFlowUsage"/>). Without the explicit exclusions below, a membership
         /// owning e.g. a <see cref="IControlNode"/> would be silently mis-routed to
         /// <c>BuildBehaviorUsageMember</c> by the dispatchers at
         /// <c>FeatureMembershipTextualNotationBuilder.cs:271</c> and
@@ -239,7 +243,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         {
             return featureMembership?.OwnedRelatedElement.Any(element =>
                 (element is (IActionUsage or IStateUsage or IConstraintUsage
-                    or IRequirementUsage or ICaseUsage) and not IControlNode and not ISendActionUsage and not IAcceptActionUsage and not IAssignmentActionUsage and not ITerminateActionUsage and not IIfActionUsage and not ILoopActionUsage and not ITransitionUsage)) == true;
+                    or IRequirementUsage or ICaseUsage) and not IControlNode and not ISendActionUsage and not IAcceptActionUsage and not IAssignmentActionUsage and not ITerminateActionUsage and not IIfActionUsage and not ILoopActionUsage and not ITransitionUsage and not IFlowUsage)) == true;
         }
 
         /// <summary>
@@ -345,7 +349,10 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// whether or not the keyword <c>ref</c> is also given explicitly in its declaration". No such
         /// statement covers the other <c>RefPrefix</c> flags, and the pilot sources bear that out —
         /// <c>in fuelCmd : FuelCmd;</c> drops the keyword while <c>abstract ref :&gt;&gt; trailerHitch[1];</c>
-        /// keeps it — so <c>direction</c> is the sole discriminator.</description></item>
+        /// keeps it — so of the prefixes only <c>direction</c> leaves it out;</description></item>
+        /// <item><description>without a direction it is chosen for a usage without a name and a prefix that specializes a
+        /// feature, such as <c>:&gt;&gt; mass = m;</c>. A usage without any of these is written with <c>ref</c>, because
+        /// nothing but <c>;</c> would be left of an empty one.</description></item>
         /// </list>
         /// </summary>
         /// <param name="referenceUsage">The <see cref="IReferenceUsage"/></param>
@@ -364,11 +371,8 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 return true;
             }
 
-            // Otherwise the keyword adds nothing only when there is no declaration for it to qualify: no
-            // name and an empty RefPrefix, i.e. the whole usage is a bare redefinition such as
-            // `:>> mass = m`. The pilot bears this out — it writes `ref vehicle: VehicleA` (named) and
-            // `abstract ref :>> trailerHitch[1]` (RefPrefix carries `abstract`) but plain `:>> mass = m`.
-            return string.IsNullOrWhiteSpace(referenceUsage.DeclaredName)
+            return referenceUsage.OwnedRelationship.OfType<ISpecialization>().Any()
+                   && string.IsNullOrWhiteSpace(referenceUsage.DeclaredName)
                    && string.IsNullOrWhiteSpace(referenceUsage.DeclaredShortName)
                    && !referenceUsage.IsDerived
                    && !referenceUsage.IsAbstract
@@ -424,16 +428,17 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// <para><c>VariantReference : ReferenceUsage = ownedRelationship += OwnedReferenceSubsetting
         /// FeatureSpecialization* UsageBody</c> — a reference-usage form that carries an owned
         /// <see cref="IReferenceSubsetting"/> in its relationships.</para>
-        /// <para>The sibling alternative <c>ReferenceUsage = ( EndUsagePrefix | RefPrefix ) 'ref' Usage</c>
-        /// does not produce an <see cref="IReferenceSubsetting"/> at the reference-usage's own
-        /// relationship level, so the presence of one discriminates the variant form.</para>
+        /// <para>The sibling alternative <c>ReferenceUsage = ( EndUsagePrefix | RefPrefix ) 'ref' Usage</c> also takes a
+        /// <c>References</c>, and it alone has a prefix, an <c>Identification</c>, a <c>MultiplicityPart</c> and a
+        /// <c>ValuePart</c>, so the variant form is for a usage without any of these.</para>
         /// </summary>
         /// <param name="referenceUsage">The <see cref="IReferenceUsage"/></param>
-        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext"/> (unused for this guard)</param>
-        /// <returns>True if the reference usage has an owned <see cref="IReferenceSubsetting"/></returns>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext"/></param>
+        /// <returns><c>true</c> when the variant form writes the whole declaration</returns>
         internal static bool IsValidForVariantReference(this IReferenceUsage referenceUsage, TextualNotationWriterContext writerContext)
         {
-            return referenceUsage.OwnedRelationship.OfType<IReferenceSubsetting>().Any();
+            return referenceUsage.IsDeclaredByReferenceAndSpecializations(writerContext)
+                && referenceUsage is { Direction: null, IsDerived: false, IsAbstract: false, IsVariation: false, IsConstant: false, IsEnd: false };
         }
 
         /// <summary>
@@ -542,6 +547,20 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         internal static bool IsValidForMessage(this IFlowUsage flowUsage, TextualNotationWriterContext writerContext)
         {
             return flowUsage is { IsAbstract: true };
+        }
+
+        /// <summary>
+        /// Asserts that the <see cref="IOperatorExpression"/> leads with the optional <c>ArgumentMember</c> of the ClassificationExpression rule.
+        /// <para><c>ClassificationExpression : OperatorExpression = ( ownedRelationship += ArgumentMember )? ( operator = ClassificationTestOperator ownedRelationship += TypeReferenceMember | operator = CastOperator ownedRelationship += TypeResultMember ) ownedRelationship += EmptyResultMember</c></para>
+        /// </summary>
+        /// <param name="operatorExpression">The <see cref="IOperatorExpression"/></param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext"/> (unused for this guard)</param>
+        /// <returns>True if the second owned relationship is the type member, a parameter membership whose feature owns a <see cref="IFeatureTyping"/></returns>
+        internal static bool IsValidForClassificationExpressionArgumentMember(this IOperatorExpression operatorExpression, TextualNotationWriterContext writerContext)
+        {
+            return operatorExpression.OwnedRelationship.Count > 1
+                   && operatorExpression.OwnedRelationship[1] is IParameterMembership typeMember
+                   && typeMember.OwnedRelatedElement.OfType<IFeature>().Any(typeReference => typeReference.OwnedRelationship.OfType<IFeatureTyping>().Any());
         }
 
         /// <summary>
@@ -852,20 +871,37 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// </summary>
         /// <param name="relationship">The <see cref="IRelationship"/> at the cursor</param>
         /// <param name="writerContext">The active <see cref="TextualNotationWriterContext"/> (unused for this guard)</param>
-        /// <returns>True when the relationship is a prefix-expressible metadata membership</returns>
+        /// <returns>True when the relationship is a public metadata membership that the prefix form can express</returns>
         internal static bool IsValidForPrefixMetadataMember(this IRelationship relationship, TextualNotationWriterContext writerContext)
         {
-            if (relationship is not IOwningMembership owningMembership)
-            {
-                return false;
-            }
+            return relationship is IOwningMembership { Visibility: VisibilityKind.Public } owningMembership
+                && IsPrefixMetadata(owningMembership.OwnedRelatedElement.OfType<IMetadataFeature>().FirstOrDefault());
+        }
 
-            var metadataUsage = owningMembership.OwnedRelatedElement.OfType<IMetadataUsage>().FirstOrDefault();
+        /// <summary>
+        /// Asserts that the <see cref="IRelationship" /> is valid for the PrefixMetadataAnnotation rule.
+        /// <para><c>PrefixMetadataAnnotation : Annotation = '#' annotatingElement = PrefixMetadataUsage { ownedRelatedElement += annotatingElement }</c></para>
+        /// </summary>
+        /// <param name="relationship">The <see cref="IRelationship" /> at the cursor</param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext" /></param>
+        /// <returns><c>true</c> when the relationship is an annotation whose metadata has nothing but its typing</returns>
+        internal static bool IsValidForPrefixMetadataAnnotation(this IRelationship relationship, TextualNotationWriterContext writerContext)
+        {
+            return relationship is IAnnotation annotation
+                   && IsPrefixMetadata(annotation.OwnedRelatedElement.OfType<IMetadataFeature>().FirstOrDefault());
+        }
 
-            return metadataUsage != null
-                   && string.IsNullOrWhiteSpace(metadataUsage.DeclaredName)
-                   && string.IsNullOrWhiteSpace(metadataUsage.DeclaredShortName)
-                   && metadataUsage.OwnedRelationship.All(owned => owned is IFeatureTyping);
+        /// <summary>
+        /// Queries whether a metadata feature can be written as <c>#Type</c>: <c>PrefixMetadataUsage : MetadataUsage = ownedRelationship += OwnedFeatureTyping</c>.
+        /// </summary>
+        /// <param name="metadataFeature">The <see cref="IMetadataFeature" />, which may be <c>null</c></param>
+        /// <returns><c>true</c> when the metadata feature has no declared name and owns nothing but its typing</returns>
+        private static bool IsPrefixMetadata(IMetadataFeature metadataFeature)
+        {
+            return metadataFeature != null
+                   && string.IsNullOrWhiteSpace(metadataFeature.DeclaredName)
+                   && string.IsNullOrWhiteSpace(metadataFeature.DeclaredShortName)
+                   && metadataFeature.OwnedRelationship.All(owned => owned is IFeatureTyping);
         }
 
         /// <summary>
@@ -908,20 +944,18 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
         /// <summary>
         /// Asserts that the <see cref="IFeatureReferenceExpression"/> is valid for the FeatureReferenceExpression rule.
-        /// <para><c>FeatureReferenceExpression = ownedRelationship += FeatureChainMember</c></para>
+        /// <para><c>FeatureReferenceExpression = ownedRelationship += FeatureReferenceMember</c></para>
         /// <para><c>BodyExpression : FeatureReferenceExpression = ownedRelationship += ExpressionBodyMember</c></para>
-        /// <para>The grammar distinguishes <c>BodyExpression</c> from a plain <c>FeatureReferenceExpression</c>
-        /// by the kind of membership it owns, but there is no distinct <c>IBodyExpression</c> metaclass in
-        /// the current POCO surface. Without a structural predicate on the owned membership, this guard
-        /// returns <c>true</c> for any non-null <see cref="IFeatureReferenceExpression"/>. The switch
-        /// dispatcher should place any future BodyExpression case before this guard.</para>
+        /// <para>A BodyExpression owns its referent through a <see cref="IFeatureMembership"/>; a plain
+        /// reference names it through a <see cref="IMembership"/>.</para>
         /// </summary>
         /// <param name="featureReferenceExpression">The <see cref="IFeatureReferenceExpression"/></param>
         /// <param name="writerContext">The active <see cref="TextualNotationWriterContext"/> (unused for this guard)</param>
-        /// <returns>True for any non-null expression</returns>
+        /// <returns>True when the expression does not own its referent</returns>
         internal static bool IsValidForFeatureReferenceExpression(this IFeatureReferenceExpression featureReferenceExpression, TextualNotationWriterContext writerContext)
         {
-            return featureReferenceExpression is not null;
+            return featureReferenceExpression is not null
+                && !featureReferenceExpression.OwnedRelationship.OfType<IFeatureMembership>().Any(featureMembership => featureMembership is not IParameterMembership);
         }
 
         /// <summary>
@@ -1098,8 +1132,8 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// <para><c>TargetTransitionUsage : TransitionUsage = ownedRelationship += EmptyParameterMember …</c></para>
         /// <para><c>TargetTransitionUsage</c> shares the <see cref="ITransitionUsage"/> metaclass with plain
         /// <c>TransitionUsage</c>, so two SHAPE conditions separate them here. The transition must be
-        /// ANONYMOUS — <c>TargetTransitionUsage</c> has no <c>UsageDeclaration</c> slot, so a named
-        /// transition cannot round-trip through it — and it must carry an <c>EmptyParameterMember</c>.</para>
+        /// without a declaration — <c>TargetTransitionUsage</c> has no <c>UsageDeclaration</c> slot, so a named, ordered or
+        /// nonunique transition cannot round-trip through it — and it must carry an <c>EmptyParameterMember</c>.</para>
         /// <para>Note the emptiness test: an <c>EmptyParameterMember</c> owns an <c>EmptyUsage</c>
         /// (<c>EmptyUsage : ReferenceUsage = {}</c>), so it has ONE owned related element, not zero.</para>
         /// <para>The remaining condition — that the transition's source is the nearest preceding
@@ -1112,8 +1146,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         internal static bool IsValidForTargetTransitionUsageMember(this IFeatureMembership featureMembership, TextualNotationWriterContext writerContext)
         {
             return featureMembership?.OwnedRelatedElement.OfType<ITransitionUsage>().Any(transition =>
-                string.IsNullOrWhiteSpace(transition.DeclaredName)
-                && string.IsNullOrWhiteSpace(transition.DeclaredShortName)
+                !transition.IsDeclared()
                 && transition.OwnedRelationship.OfType<IParameterMembership>().FirstOrDefault() is { } parameterMembership
                 && parameterMembership.IsEmptyParameterMember()) == true;
         }
@@ -1167,7 +1200,153 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// <returns>True if no <see cref="IFeature"/> is contained in the <see cref="IRelationship.OwnedRelatedElement"/></returns>
         internal static bool IsValidForNonFeatureMember(this IOwningMembership owningMembership, TextualNotationWriterContext writerContext)
         {
-            return !owningMembership.OwnedRelatedElement.OfType<IFeature>().Any();
+            return !owningMembership.IsValidForFeatureMember(writerContext);
+        }
+
+        /// <summary>
+        /// Queries whether a transition has a name or a modifier that only a <c>UsageDeclaration</c> can write.
+        /// </summary>
+        /// <param name="transitionUsage">The <see cref="ITransitionUsage" /></param>
+        /// <returns><c>true</c> when the transition is named, ordered or nonunique</returns>
+        internal static bool IsDeclared(this ITransitionUsage transitionUsage)
+        {
+            return !string.IsNullOrWhiteSpace(transitionUsage.DeclaredName)
+                || !string.IsNullOrWhiteSpace(transitionUsage.DeclaredShortName)
+                || transitionUsage.IsOrdered
+                || !transitionUsage.IsUnique;
+        }
+
+        /// <summary>
+        /// Queries whether a usage is declared by the feature it references alone, the alternative that starts with
+        /// <c>OwnedReferenceSubsetting</c> and has no <c>Identification</c>.
+        /// </summary>
+        /// <param name="feature">The <see cref="IFeature" /></param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext" /></param>
+        /// <returns><c>true</c> when the feature has no declared name and a reference subsetting is at the cursor</returns>
+        internal static bool IsDeclaredByReference(this IFeature feature, TextualNotationWriterContext writerContext)
+        {
+            return string.IsNullOrWhiteSpace(feature.DeclaredShortName)
+                && string.IsNullOrWhiteSpace(feature.DeclaredName)
+                && writerContext.CursorCache.GetOrCreateCursor(feature.Id, "ownedRelationship", feature.OwnedRelationship).Current is IReferenceSubsetting;
+        }
+
+        /// <summary>
+        /// Queries whether a usage is declared by the feature it references alone and has no value, for the productions whose
+        /// reference alternative has no <c>ValuePart</c> (SysML §8.2.2.21, §8.2.2.24, §8.2.2.26).
+        /// </summary>
+        /// <param name="feature">The <see cref="IFeature" /></param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext" /></param>
+        /// <returns><c>true</c> when the reference alternative writes the whole declaration</returns>
+        internal static bool IsDeclaredByReferenceWithoutValue(this IFeature feature, TextualNotationWriterContext writerContext)
+        {
+            return feature.IsDeclaredByReference(writerContext) && !feature.OwnedRelationship.OfType<IFeatureValue>().Any();
+        }
+
+        /// <summary>
+        /// Queries whether a usage is declared by the feature it references and its specializations alone, for the productions
+        /// whose reference alternative has <c>FeatureSpecialization*</c>, and so no <c>MultiplicityPart</c> and no <c>ValuePart</c>.
+        /// </summary>
+        /// <param name="feature">The <see cref="IFeature" /></param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext" /></param>
+        /// <returns><c>true</c> when the reference alternative writes the whole declaration</returns>
+        internal static bool IsDeclaredByReferenceAndSpecializations(this IFeature feature, TextualNotationWriterContext writerContext)
+        {
+            return feature is { IsOrdered: false, IsUnique: true }
+                && feature.IsDeclaredByReferenceWithoutValue(writerContext)
+                && !feature.OwnedRelationship.Any(relationship => relationship.IsOwnedMultiplicity(writerContext));
+        }
+
+        /// <summary>
+        /// Queries whether a type owns a body item that <c>CalculationBody</c> has and <c>RequirementBody</c> has not: a result
+        /// expression, a <c>return</c>, an action node, a guarded succession, or a <c>first</c> or <c>then</c> that names an action
+        /// (SysML §8.2.2.17.1, §8.2.2.19, §8.2.2.21.1).
+        /// </summary>
+        /// <param name="type">The <see cref="IType" /></param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext" /></param>
+        /// <returns><c>true</c> when a <c>RequirementBody</c> cannot hold what the type owns</returns>
+        internal static bool HoldsCalculationBodyItem(this IType type, TextualNotationWriterContext writerContext)
+        {
+            return type.OwnedRelationship.Any(relationship => relationship switch
+            {
+                IResultExpressionMembership or IReturnParameterMembership => true,
+                IFeatureMembership featureMembership => featureMembership.IsValidForActionTargetSuccessionMember(writerContext)
+                    || (featureMembership.IsValidForActionBehaviorMember(writerContext) && !featureMembership.IsValidForBehaviorUsageMember(writerContext)),
+                IMembership membership => membership.IsValidForInitialNodeMember(writerContext),
+                _ => false
+            });
+        }
+
+        /// <summary>
+        /// Queries whether a <c>FeatureDeclaration</c> has anything to write for a feature: an identification, or a
+        /// specialization, conjugation or multiplicity part at the cursor.
+        /// </summary>
+        /// <param name="feature">The <see cref="IFeature" /></param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext" /></param>
+        /// <returns><c>true</c> when the declaration is not empty</returns>
+        internal static bool HasFeatureDeclaration(this IFeature feature, TextualNotationWriterContext writerContext)
+        {
+            var current = writerContext.CursorCache.GetOrCreateCursor(feature.Id, "ownedRelationship", feature.OwnedRelationship).Current;
+
+            return !string.IsNullOrWhiteSpace(feature.DeclaredShortName)
+                || !string.IsNullOrWhiteSpace(feature.DeclaredName)
+                || current is ISpecialization or IConjugation
+                || feature.StartsWithMultiplicityPart(writerContext);
+        }
+
+        /// <summary>
+        /// Queries whether the <c>FeatureSpecializationPart</c> of a feature starts with its <c>MultiplicityPart</c>.
+        /// </summary>
+        /// <param name="feature">The <see cref="IFeature" /></param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext" /></param>
+        /// <returns><c>true</c> when a multiplicity, <c>ordered</c> or <c>nonunique</c> comes before any specialization</returns>
+        internal static bool StartsWithMultiplicityPart(this IFeature feature, TextualNotationWriterContext writerContext)
+        {
+            var current = writerContext.CursorCache.GetOrCreateCursor(feature.Id, "ownedRelationship", feature.OwnedRelationship).Current;
+
+            return current is not (ISpecialization or IConjugation)
+                && (feature.IsOrdered || !feature.IsUnique || current.IsOwnedMultiplicity(writerContext));
+        }
+
+        /// <summary>
+        /// Queries whether an element is the <c>OwnedMultiplicity</c> of a declaration: an <see cref="IOwningMembership" />
+        /// that is no <see cref="IFeatureMembership" /> and owns a multiplicity range, in KerML one with bounds only: no declared
+        /// name and no body, which need a <c>multiplicity</c> declaration. SysML has no such declaration.
+        /// </summary>
+        /// <param name="element">The <see cref="IElement" /> at the cursor, which may be <c>null</c></param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext" /></param>
+        /// <returns><c>true</c> when the multiplicity is written by its bounds alone</returns>
+        internal static bool IsOwnedMultiplicity(this IElement element, TextualNotationWriterContext writerContext)
+        {
+            return element is IOwningMembership owningMembership and not IFeatureMembership
+                && owningMembership.OwnedRelatedElement
+                    .OfType<IMultiplicityRange>()
+                    .Any(range => writerContext.Language != TextualNotationLanguage.KerML
+                        || (string.IsNullOrWhiteSpace(range.DeclaredName)
+                            && string.IsNullOrWhiteSpace(range.DeclaredShortName)
+                            && range.OwnedRelationship.Where(owned => !owned.IsImplied).All(IsMultiplicityBound)));
+        }
+
+        /// <summary>
+        /// Queries whether an element that a multiplicity range owns holds one of its bounds (<c>MultiplicityExpressionMember</c>).
+        /// </summary>
+        /// <param name="element">The <see cref="IElement" />, which may be <c>null</c></param>
+        /// <returns><c>true</c> when the element is an <see cref="IOwningMembership" /> that is no <see cref="IFeatureMembership" /> and owns expressions only, none of them a declared one (<c>member expr e;</c>)</returns>
+        internal static bool IsMultiplicityBound(this IElement element)
+        {
+            return element is IOwningMembership owningMembership and not IFeatureMembership
+                && owningMembership.OwnedRelatedElement.All(related => related is ILiteralExpression or IFeatureReferenceExpression or IInstantiationExpression);
+        }
+
+        /// <summary>
+        /// Queries whether an <see cref="IOwningMembership" /> is the <c>OwnedCrossFeatureMember</c> of an end feature:
+        /// the membership that <c>Feature::ownedCrossFeature()</c> takes the cross feature from (KerML §8.3.3.3.4).
+        /// </summary>
+        /// <param name="owningMembership">The <see cref="IOwningMembership" /></param>
+        /// <returns><c>true</c> when the membership is written by <c>OwnedCrossFeatureMember</c></returns>
+        internal static bool IsOwnedCrossFeatureMember(this IOwningMembership owningMembership)
+        {
+            return owningMembership is not (IFeatureMembership or IFeatureValue or IVariantMembership or IElementFilterMembership)
+                && owningMembership.OwnedRelatedElement.OfType<IFeature>().Any(feature => feature is not IMultiplicity and not IMetadataFeature and not IBindingConnector);
         }
 
         /// <summary>
@@ -1180,7 +1359,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// <returns>True if at least one <see cref="IFeature"/> is contained in the <see cref="IRelationship.OwnedRelatedElement"/></returns>
         internal static bool IsValidForFeatureMember(this IOwningMembership owningMembership, TextualNotationWriterContext writerContext)
         {
-            return owningMembership.OwnedRelatedElement.OfType<IFeature>().Any();
+            return owningMembership.OwnedRelatedElement.OfType<IFeature>().Any(feature => feature is not IMultiplicity and not IMetadataFeature);
         }
 
         /// <summary>
@@ -1333,12 +1512,8 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                 // one must not open a block to render it as a spurious 'in;'.
                 IParameterMembership parameterMembership when parameterMembership.IsEmptyParameterMember() => false,
 
-                // The content-free anonymous ReferenceUsage the pilot's transform attaches to every
-                // TransitionUsage / action node has no notation ANYWHERE — same exclusion as
-                // IsValidForActionBodyItem, or a target succession's UsageBody opens a block just to
-                // render it as a bare ';'.
                 IFeatureMembership featureMembership =>
-                    !IsContentFreeAnonymousReferenceUsage(featureMembership)
+                    !IsClosingReferenceOfTransition(featureMembership)
                     && (featureMembership.IsValidForSourceSuccessionMember(writerContext)
                         || featureMembership.IsValidForOccurrenceUsageMember(writerContext)
                         || featureMembership.IsValidForNonOccurrenceUsageMember(writerContext)),
@@ -1373,16 +1548,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
         /// <summary>
         /// Asserts that the <see cref="IRelationship"/> currently positioned by the cursor is writable as an
-        /// <c>ActionBodyItem</c>. Everything is admitted except a content-free anonymous
-        /// <see cref="IReferenceUsage"/>: the pilot's model transform attaches one such feature to every
-        /// <c>TransitionUsage</c> / action node, and it has no notation — emitting it produces a bare
-        /// <c>ref;</c> that the grammar never writes.
+        /// <c>ActionBodyItem</c>. Everything is admitted except the empty reference that closes a transition.
         /// </summary>
         /// <param name="relationship">The <see cref="IRelationship"/> positioned by the cursor.</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext"/> for the current write.</param>
         /// <returns><see langword="true"/> when the relationship has notation as an action body item.</returns>
         internal static bool IsValidForActionBodyItem(this IRelationship relationship, TextualNotationWriterContext writerContext)
-            => relationship is not IFeatureMembership featureMembership || !IsContentFreeAnonymousReferenceUsage(featureMembership);
+            => relationship is not IFeatureMembership featureMembership || !IsClosingReferenceOfTransition(featureMembership);
 
         /// <summary>
         /// Asserts that the <see cref="IRelationship"/> currently positioned by the cursor is writable as a
@@ -1424,19 +1596,46 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                       && string.IsNullOrWhiteSpace(referenceUsage.DeclaredShortName));
 
         /// <summary>
-        /// Determines whether <paramref name="featureMembership"/> owns nothing but a completely
-        /// information-free anonymous <see cref="IReferenceUsage"/> — no name, no specialization,
-        /// no direction, no end flag.
+        /// Determines whether <paramref name="featureMembership"/> is the last member of a transition and owns an empty
+        /// reference: a model that does not come from text can close a transition with one, for which the transition rules
+        /// (SysML §8.2.2.18.3) have no notation. Everywhere else an empty reference is written as <c>ref;</c>.
         /// </summary>
         /// <param name="featureMembership">The candidate <see cref="IFeatureMembership"/>.</param>
-        /// <returns><see langword="true"/> when the membership carries no writable content.</returns>
-        private static bool IsContentFreeAnonymousReferenceUsage(IFeatureMembership featureMembership)
-            => featureMembership.OwnedRelatedElement.Count == 1
-               && featureMembership.OwnedRelatedElement.OfType<IReferenceUsage>().Any(referenceUsage =>
-                      string.IsNullOrWhiteSpace(referenceUsage.DeclaredName)
-                      && string.IsNullOrWhiteSpace(referenceUsage.DeclaredShortName)
-                      && referenceUsage.OwnedRelationship.Count == 0
-                      && !referenceUsage.Direction.HasValue
-                      && !referenceUsage.IsEnd);
+        /// <returns><see langword="true"/> when the membership is not written.</returns>
+        private static bool IsClosingReferenceOfTransition(IFeatureMembership featureMembership)
+        {
+            return featureMembership is { Visibility: VisibilityKind.Public, OwningRelatedElement: ITransitionUsage transitionUsage }
+                && ReferenceEquals(transitionUsage.OwnedRelationship.LastOrDefault(relationship => !relationship.IsImplied), featureMembership)
+                && featureMembership.OwnedRelatedElement.Count == 1
+                && featureMembership.OwnedRelatedElement[0] is IReferenceUsage { Direction: null, IsEnd: false, IsAbstract: false, IsVariation: false, IsDerived: false, IsConstant: false, IsOrdered: false, IsUnique: true } referenceUsage
+                && string.IsNullOrWhiteSpace(referenceUsage.DeclaredName)
+                && string.IsNullOrWhiteSpace(referenceUsage.DeclaredShortName)
+                && referenceUsage.OwnedRelationship.Count == 0;
+        }
+
+        /// <summary>
+        /// Queries whether an <see cref="ISubjectMembership" /> is written after <c>by</c>, as <c>SatisfactionSubjectMember</c>:
+        /// it comes right after the declaration, and its parameter has a reference as its value and nothing else. Any other
+        /// subject is a member of the body.
+        /// </summary>
+        /// <param name="subjectMembership">The <see cref="ISubjectMembership" /></param>
+        /// <param name="writerContext">The active <see cref="TextualNotationWriterContext" /></param>
+        /// <returns><c>true</c> when the membership is written by <c>SatisfactionSubjectMember</c></returns>
+        internal static bool IsSatisfactionSubjectMember(this ISubjectMembership subjectMembership, TextualNotationWriterContext writerContext)
+        {
+            return subjectMembership.Visibility == VisibilityKind.Public
+                && subjectMembership.OwnedRelatedElement.OfType<IReferenceUsage>().FirstOrDefault() is { IsOrdered: false, IsUnique: true } parameter
+                && string.IsNullOrWhiteSpace(parameter.DeclaredName)
+                && string.IsNullOrWhiteSpace(parameter.DeclaredShortName)
+                && parameter.OwnedRelationship.Count == 1
+                && parameter.OwnedRelationship[0] is IFeatureValue { IsDefault: false, IsInitial: false } featureValue
+                && featureValue.OwnedRelatedElement.OfType<IFeatureReferenceExpression>().FirstOrDefault()?.OwnedRelationship.FirstOrDefault() is IMembership and not IFeatureMembership
+                && subjectMembership.OwningRelatedElement.OwnedRelationship
+                    .TakeWhile(relationship => !ReferenceEquals(relationship, subjectMembership))
+                    .SkipWhile(relationship => relationship.IsImplied || relationship.IsValidForPrefixMetadataMember(writerContext))
+                    .All(relationship => relationship.IsImplied
+                        || relationship is ISpecialization or IFeatureValue
+                        || relationship.IsOwnedMultiplicity(writerContext));
+        }
     }
 }

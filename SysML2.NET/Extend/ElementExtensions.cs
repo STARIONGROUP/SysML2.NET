@@ -366,7 +366,7 @@ namespace SysML2.NET.Core.POCO.Root.Elements
                 return null;
             }
 
-            return targetName.QueryIsValidBasicName() ? targetName : targetName.ToUnrestrictedName();
+            return targetName.QueryHasBasicNameForm() ? targetName : targetName.ToUnrestrictedName();
         }
 
         /// <summary>

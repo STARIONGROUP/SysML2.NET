@@ -24,13 +24,31 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class FeatureChainExpressionTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule FeatureChainExpression
-        /// <para>FeatureChainExpression=ownedRelationship+=NonFeatureChainPrimaryArgumentMember'.'ownedRelationship+=FeatureChainMember</para>
+        /// Builds the Textual Notation string for the rule FeatureChainExpression in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureChainExpression" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildFeatureChainExpression(SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureChainExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLFeatureChainExpression(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLFeatureChainExpression(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureChainExpression when SysML is written
+        /// <para>FeatureChainExpression=ownedRelationship+=NonFeatureChainPrimaryArgumentMember'.'ownedRelationship+=FeatureChainMember</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureChainExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLFeatureChainExpression(SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureChainExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             writerContext.OperatorContextStack.Push(poco);
             try
@@ -42,7 +60,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                     if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership elementAsParameterMembership)
                     {
-                        ParameterMembershipTextualNotationBuilder.BuildNonFeatureChainPrimaryArgumentMember(elementAsParameterMembership, writerContext, stringBuilder);
+                        ParameterMembershipTextualNotationBuilder.BuildSysMLNonFeatureChainPrimaryArgumentMember(elementAsParameterMembership, writerContext, stringBuilder);
                         ownedRelationshipCursor.Move();
 
                     }
@@ -54,7 +72,51 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                     if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Namespaces.IMembership elementAsMembership)
                     {
-                        MembershipTextualNotationBuilder.BuildFeatureChainMember(elementAsMembership, writerContext, stringBuilder);
+                        MembershipTextualNotationBuilder.BuildSysMLFeatureChainMember(elementAsMembership, writerContext, stringBuilder);
+                        ownedRelationshipCursor.Move();
+
+                    }
+                }
+            }
+            finally
+            {
+                writerContext.OperatorContextStack.Pop();
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureChainExpression when KerML is written
+        /// <para>FeatureChainExpression=ownedRelationship+=NonFeatureChainPrimaryArgumentMember'.'ownedRelationship+=FeatureChainMember</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureChainExpression" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLFeatureChainExpression(SysML2.NET.Core.POCO.Kernel.Expressions.IFeatureChainExpression poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            writerContext.OperatorContextStack.Push(poco);
+            try
+            {
+                var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
+
+                if (ownedRelationshipCursor.Current != null)
+                {
+
+                    if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Kernel.Behaviors.IParameterMembership elementAsParameterMembership)
+                    {
+                        ParameterMembershipTextualNotationBuilder.BuildKerMLNonFeatureChainPrimaryArgumentMember(elementAsParameterMembership, writerContext, stringBuilder);
+                        ownedRelationshipCursor.Move();
+
+                    }
+                }
+                stringBuilder.Append(".");
+
+                if (ownedRelationshipCursor.Current != null)
+                {
+
+                    if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Root.Namespaces.IMembership elementAsMembership)
+                    {
+                        MembershipTextualNotationBuilder.BuildKerMLFeatureChainMember(elementAsMembership, writerContext, stringBuilder);
                         ownedRelationshipCursor.Move();
 
                     }

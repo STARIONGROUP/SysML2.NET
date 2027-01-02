@@ -24,17 +24,41 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class FeatureTypingTextualNotationBuilder
     {
         /// <summary>
-        /// Builds the Textual Notation string for the rule OwnedFeatureTyping
-        /// <para>OwnedFeatureTyping:FeatureTyping=type=[QualifiedName]|type=OwnedFeatureChain{ownedRelatedElement+=type}</para>
+        /// Builds the Textual Notation string for the rule OwnedFeatureTyping in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureTyping" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildOwnedFeatureTyping(SysML2.NET.Core.POCO.Core.Features.IFeatureTyping poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLOwnedFeatureTyping(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLOwnedFeatureTyping(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule OwnedFeatureTyping when SysML is written
+        /// <para>OwnedFeatureTyping:FeatureTyping=type=[QualifiedName]|type=OwnedFeatureChain{ownedRelatedElement+=type}</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureTyping" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLOwnedFeatureTyping(SysML2.NET.Core.POCO.Core.Features.IFeatureTyping poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             if (poco.OwnedRelatedElement.Contains(poco.Type) && poco.Type is SysML2.NET.Core.POCO.Core.Features.IFeature chainedTypeAsFeature)
             {
-                FeatureTextualNotationBuilder.BuildOwnedFeatureChain(chainedTypeAsFeature, writerContext, stringBuilder);
+                FeatureTextualNotationBuilder.BuildSysMLOwnedFeatureChain(chainedTypeAsFeature, writerContext, stringBuilder);
+                var chainedTypeAsFeatureCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(chainedTypeAsFeatureCursor.Current, chainedTypeAsFeature))
+                {
+                    chainedTypeAsFeatureCursor.Move();
+                }
             }
             else if (poco.Type != null)
             {
@@ -63,13 +87,44 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule FeatureTyping
-        /// <para>FeatureTyping=OwnedFeatureTyping|ConjugatedPortTyping</para>
+        /// Builds the Textual Notation string for the rule OwnedFeatureTyping when KerML is written
+        /// <para>OwnedFeatureTyping:FeatureTyping=GeneralType</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureTyping" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLOwnedFeatureTyping(SysML2.NET.Core.POCO.Core.Features.IFeatureTyping poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            SpecializationTextualNotationBuilder.BuildKerMLGeneralType(poco, writerContext, stringBuilder);
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureTyping in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureTyping" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildFeatureTyping(SysML2.NET.Core.POCO.Core.Features.IFeatureTyping poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLFeatureTyping(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLFeatureTyping(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureTyping when SysML is written
+        /// <para>FeatureTyping=OwnedFeatureTyping|ConjugatedPortTyping</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureTyping" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLFeatureTyping(SysML2.NET.Core.POCO.Core.Features.IFeatureTyping poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             switch (poco)
             {
@@ -77,9 +132,39 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                     ConjugatedPortTypingTextualNotationBuilder.BuildConjugatedPortTyping(pocoConjugatedPortTyping, writerContext, stringBuilder);
                     break;
                 default:
-                    BuildOwnedFeatureTyping(poco, writerContext, stringBuilder);
+                    BuildSysMLOwnedFeatureTyping(poco, writerContext, stringBuilder);
                     break;
             }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule FeatureTyping when KerML is written
+        /// <para>FeatureTyping=('specialization'Identification)?'typing'typedFeature=[QualifiedName]TYPED_BYGeneralTypeRelationshipBody</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Core.Features.IFeatureTyping" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLFeatureTyping(SysML2.NET.Core.POCO.Core.Features.IFeatureTyping poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+
+            if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName) || !string.IsNullOrWhiteSpace(poco.DeclaredName))
+            {
+                stringBuilder.Append("specialization ");
+                ElementTextualNotationBuilder.BuildIdentification(poco, writerContext, stringBuilder);
+                stringBuilder.Append(' ');
+            }
+
+            stringBuilder.Append("typing ");
+
+            if (poco.TypedFeature != null)
+            {
+                SharedTextualNotationBuilder.AppendQualifiedName(stringBuilder, poco.TypedFeature, writerContext, poco);
+                stringBuilder.Append(' ');
+            }
+            stringBuilder.Append(": ");
+            SpecializationTextualNotationBuilder.BuildKerMLGeneralType(poco, writerContext, stringBuilder);
+            RelationshipTextualNotationBuilder.BuildKerMLRelationshipBody(poco, writerContext, stringBuilder);
 
         }
     }

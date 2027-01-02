@@ -14,6 +14,7 @@ namespace SysML2.NET.Semantics.Extensions
     using System.Linq;
 
     using Microsoft.Extensions.DependencyInjection;
+    using Microsoft.Extensions.DependencyInjection.Extensions;
 
     using SysML2.NET.Semantics.Implied;
     using SysML2.NET.Semantics.Implied.Guards;
@@ -75,10 +76,13 @@ namespace SysML2.NET.Semantics.Extensions
 
             services.AddSingleton(options);
             services.AddScoped<IImpliedRelationshipFactory, ImpliedRelationshipFactory>();
+            services.AddScoped(CreateTypeQueries);
             services.AddScoped<IImpliedSpecializationReducer, ImpliedSpecializationReducer>();
             services.AddScoped<IImpliedRuleGuardRegistry>(serviceProvider => new ImpliedRuleGuardRegistry(serviceProvider.GetServices<IImpliedRuleGuard>()));
-            services.AddScoped<IImpliedRelationshipProvider, ImpliedRelationshipProvider>();
+            services.AddScoped<ImpliedRelationshipProvider>();
+            services.AddScoped(CreateProvider);
             services.AddScoped(serviceProvider => new Lazy<IImpliedRelationshipProvider>(serviceProvider.GetRequiredService<IImpliedRelationshipProvider>));
+            services.AddSingleton<IImpliedRelationshipProviderFactory, ImpliedRelationshipProviderFactory>();
 
             services.AddImpliedRelationshipRule<VariationUsageSpecializationRule>();
             services.AddImpliedRelationshipRule<VariationDefinitionSpecializationRule>();
@@ -143,6 +147,44 @@ namespace SysML2.NET.Semantics.Extensions
         }
 
         /// <summary>
+        /// Registers model libraries that do not change, with an <see cref="ILibraryTypeIndex" /> of their Types unless one is
+        /// registered already.
+        /// </summary>
+        /// <param name="services">The service collection to register with.</param>
+        /// <param name="fixedLibraries">The libraries.</param>
+        /// <returns>The same service collection, to allow chaining.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when either argument is null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when fixed libraries are registered already.</exception>
+        /// <remarks>
+        /// What is computed about the libraries is kept by the container and lives as long as it does. An application whose user
+        /// sessions share nothing therefore builds a container with its own copy of the libraries for each session.
+        /// </remarks>
+        public static IServiceCollection AddFixedLibraries(this IServiceCollection services, FixedLibraries fixedLibraries)
+        {
+            if (services == null)
+            {
+                throw new ArgumentNullException(nameof(services));
+            }
+
+            if (fixedLibraries == null)
+            {
+                throw new ArgumentNullException(nameof(fixedLibraries));
+            }
+
+            if (services.Any(descriptor => descriptor.ServiceType == typeof(FixedLibraries)))
+            {
+                throw new InvalidOperationException("The fixed libraries are registered once, all together.");
+            }
+
+            services.TryAddSingleton(fixedLibraries.TypeIndex);
+            services.AddSingleton(fixedLibraries);
+            services.AddSingleton(_ => new ImpliedSpecializationCache(fixedLibraries.Contains));
+            services.AddSingleton(_ => new TypeQueryCache(fixedLibraries.Contains));
+
+            return services;
+        }
+
+        /// <summary>
         /// Registers a hand-coded rule for a semantic constraint the generated table cannot express.
         /// </summary>
         /// <typeparam name="TRule">The rule to register.</typeparam>
@@ -184,6 +226,32 @@ namespace SysML2.NET.Semantics.Extensions
             var index = OwnershipTreeLibraryTypeIndex.Build(libraryNamespaces);
 
             return services.AddSingleton<ILibraryTypeIndex>(index);
+        }
+
+        /// <summary>
+        /// Creates the provider of the implied Relationships, which answers for the Types of registered fixed libraries from what
+        /// is known of them.
+        /// </summary>
+        /// <param name="serviceProvider">The services of the scope.</param>
+        /// <returns>The provider.</returns>
+        private static IImpliedRelationshipProvider CreateProvider(IServiceProvider serviceProvider)
+        {
+            var provider = serviceProvider.GetRequiredService<ImpliedRelationshipProvider>();
+
+            return serviceProvider.GetService<ImpliedSpecializationCache>()?.Over(provider) ?? provider;
+        }
+
+        /// <summary>
+        /// Creates the service that answers the questions about Types, for those of registered fixed libraries from what is known
+        /// of them.
+        /// </summary>
+        /// <param name="serviceProvider">The services of the scope.</param>
+        /// <returns>The service.</returns>
+        private static ITypeQueries CreateTypeQueries(IServiceProvider serviceProvider)
+        {
+            var typeQueries = new TypeQueries();
+
+            return serviceProvider.GetService<TypeQueryCache>()?.Over(typeQueries) ?? typeQueries;
         }
     }
 }

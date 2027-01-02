@@ -101,7 +101,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                     ownedRelationshipCursor.Move();
                 }
             }
-            // Otherwise: the entire middle section is optional — do nothing
+            else if (ownedRelationshipCursor.Current is ITransitionFeatureMembership { Kind: SysML2.NET.Core.Systems.States.TransitionFeatureKind.Effect } effectAlone)
+            {
+                stringBuilder.Append("transition ");
+                TransitionFeatureMembershipTextualNotationBuilder.BuildEffectBehaviorMember(effectAlone, writerContext, stringBuilder);
+                ownedRelationshipCursor.Move();
+            }
         }
     }
 }

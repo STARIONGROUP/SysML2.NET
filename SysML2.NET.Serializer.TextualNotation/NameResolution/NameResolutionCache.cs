@@ -1,4 +1,4 @@
-﻿// ------------------------------------------------------------------------------------------------
+// -------------------------------------------------------------------------------------------------
 // <copyright file="NameResolutionCache.cs" company="Starion Group S.A.">
 //
 //   Copyright (C) 2022-2026 Starion Group S.A.
@@ -19,731 +19,813 @@ namespace SysML2.NET.Serializer.TextualNotation.NameResolution
     using SysML2.NET.Core.POCO.Root.Namespaces;
     using SysML2.NET.Core.Root.Namespaces;
     using SysML2.NET.Semantics.Implied;
+    using SysML2.NET.Serializer.TextualNotation.Readers;
+    using SysML2.NET.Serializer.TextualNotation.Readers.Parsing;
+    using SysML2.NET.Serializer.TextualNotation.Readers.Resolution;
 
     /// <summary>
-    /// Resolves the shortest unambiguous textual name for a reference, mirroring KerML §8.2.3.5.
-    /// Holds an eager per-namespace simple-name index built on construction, plus lazy caches for
-    /// source scope chains and resolved emissions keyed by <c>(target, sourceLocalScope)</c>.
+    /// Chooses the name to write for each reference: of the names an element may be written by, shortest first, the first one
+    /// that <see cref="FinishedModel" /> resolves to that element at the place of the reference (KerML §8.2.3.5).
     /// </summary>
-    public sealed partial class NameResolutionCache
+    public sealed class NameResolutionCache
     {
         /// <summary>
-        /// Supplies the implied <c>Relationships</c> (KerML §8.4.2) that a model exported without them
-        /// omits, so a name reachable only through one can still be shortened.
+        /// The part of the length of an owner's name up to which the name of a namespace that imports the owner is preferred to it.
+        /// </summary>
+        private const double PreferredImporterLength = 0.7;
+
+        /// <summary>
+        /// The number of times other names are chosen for those that are not resolved to their elements together.
+        /// </summary>
+        private const int MaximumPasses = 8;
+
+        /// <summary>
+        /// The number of segments up to which a name in a value is preferred to a shorter one that only the feature with the
+        /// value gives.
+        /// </summary>
+        private const int MaximumStrictLength = 2;
+
+        /// <summary>
+        /// The root namespace of the model that is written.
+        /// </summary>
+        private readonly INamespace rootNamespace;
+
+        /// <summary>
+        /// The language by whose reserved keywords names are escaped.
+        /// </summary>
+        private readonly TextualNotationLanguage language;
+
+        /// <summary>
+        /// The other names and paths of the elements.
+        /// </summary>
+        private readonly ReferenceIndex index;
+
+        /// <summary>
+        /// The provider of the implied relationships that the model omits.
         /// </summary>
         private readonly IImpliedRelationshipProvider impliedRelationshipProvider;
 
         /// <summary>
-        /// The bindings every reachable Namespace offers, built once on construction.
+        /// The model in which the names are resolved.
         /// </summary>
-        private readonly NamespaceBindingIndex index;
+        private readonly FinishedModel finishedModel;
 
         /// <summary>
-        /// Lazy cache: <c>(target.Id, sourceLocalScope.Id, matchFloorScope.Id)</c> → emitted string.
+        /// The names chosen so far, by the relationship that holds the name and the element it refers to.
         /// </summary>
-        private readonly Dictionary<(Guid TargetId, Guid SourceScopeId, Guid MatchFloorId), string> resolvedReferences
-            = new();
+        private readonly Dictionary<(IElement Source, IElement Target), NameCandidate> chosenNames = [];
 
         /// <summary>
-        /// Lazy cache: source-POCO id → its upward containment chain of namespaces.
+        /// The names that are not resolved to their element when all names are resolved together, by the relationship that holds
+        /// the name and the element it refers to.
         /// </summary>
-        private readonly Dictionary<Guid, SourceScopeChain> sourceScopeChains
-            = new();
+        private readonly Dictionary<(IElement Source, IElement Target), List<NameCandidate>> misreadNames = [];
 
         /// <summary>
-        /// Initializes the cache and eagerly indexes every namespace reachable from
-        /// <paramref name="rootNamespace" />.
+        /// The references whose name is chosen while the choice of another name, which it can depend on, is under way.
         /// </summary>
-        /// <param name="rootNamespace">The root <see cref="INamespace" /> being serialized.</param>
+        private readonly List<(IElement Source, IElement Target)> provisionalReferences = [];
+
+        /// <summary>
+        /// Whether the names on which other names can depend are chosen.
+        /// </summary>
+        private bool areNamesChosen;
+
+        /// <summary>
+        /// The relationships whose names are being chosen, one for the other.
+        /// </summary>
+        private readonly HashSet<IElement> choosing = [];
+
+        /// <summary>
+        /// The names that features without any take by implication.
+        /// </summary>
+        private readonly Dictionary<IFeature, (string Name, string ShortName)> impliedNames = [];
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="NameResolutionCache" /> class.
+        /// </summary>
+        /// <param name="rootNamespace">The root namespace of the model that is written.</param>
         /// <param name="globalNamespaces">
-        /// The other loaded root namespaces (model libraries), forming the global namespace per
-        /// KerML §8.2.3.5.2. Optional — without them resolution falls back to longer, equally valid names.
+        /// The other available root namespaces, such as the model libraries, which form the global namespace (KerML §8.2.3.5.2).
+        /// Without them the elements they contain are written by their qualified names.
         /// </param>
         /// <param name="impliedRelationshipProvider">
-        /// The provider supplying the implied <c>Relationships</c> a model exported without them omits.
-        /// Optional — when absent, resolution sees only the declared <c>Specializations</c>, so a name
-        /// reachable ONLY through an implied one degrades to a longer, equally valid form.
+        /// The provider of the implied relationships that a model exported without them omits (KerML §8.4.2). Without it a
+        /// member inherited through one is written by a longer name.
         /// </param>
-        public NameResolutionCache(INamespace rootNamespace, IEnumerable<INamespace> globalNamespaces = null, IImpliedRelationshipProvider impliedRelationshipProvider = null)
+        /// <param name="language">The language by whose reserved keywords names are escaped.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="rootNamespace" /> is <c>null</c>.</exception>
+        public NameResolutionCache(INamespace rootNamespace, IEnumerable<INamespace> globalNamespaces = null, IImpliedRelationshipProvider impliedRelationshipProvider = null, TextualNotationLanguage language = TextualNotationLanguage.SysML)
+            : this(rootNamespace, globalNamespaces, impliedRelationshipProvider, language, null)
         {
-            if (rootNamespace == null)
-            {
-                throw new ArgumentNullException(nameof(rootNamespace));
-            }
+        }
 
-            var otherRootNamespaces = globalNamespaces?
+        /// <summary>
+        /// Initializes a new instance of the <see cref="NameResolutionCache" /> class.
+        /// </summary>
+        /// <param name="rootNamespace">The root namespace of the model that is written.</param>
+        /// <param name="globalNamespaces">The other available root namespaces.</param>
+        /// <param name="impliedRelationshipProvider">The provider of the implied relationships that the model omits, or <c>null</c>.</param>
+        /// <param name="language">The language by whose reserved keywords names are escaped.</param>
+        /// <param name="fixedReferences">The references in those of the available root namespaces that do not change, or <c>null</c>.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="rootNamespace" /> is <c>null</c>.</exception>
+        internal NameResolutionCache(INamespace rootNamespace, IEnumerable<INamespace> globalNamespaces, IImpliedRelationshipProvider impliedRelationshipProvider, TextualNotationLanguage language, RootNamespaceReferences fixedReferences)
+        {
+            this.rootNamespace = rootNamespace ?? throw new ArgumentNullException(nameof(rootNamespace));
+            this.language = language;
+            this.impliedRelationshipProvider = impliedRelationshipProvider ?? NullImpliedRelationshipProvider.Instance;
+
+            var otherRoots = globalNamespaces?
                 .Where(candidate => candidate != null && !ReferenceEquals(candidate, rootNamespace))
                 .Distinct()
                 .ToList() ?? [];
 
-            this.impliedRelationshipProvider = impliedRelationshipProvider ?? NullImpliedRelationshipProvider.Instance;
-
-            this.index = new NamespaceBindingIndexBuilder(rootNamespace, otherRootNamespaces, this.impliedRelationshipProvider).Build();
+            this.index = new ReferenceIndex(rootNamespace, otherRoots, fixedReferences);
+            this.finishedModel = new FinishedModel(rootNamespace, new RootNamespaceIndex(otherRoots, true), this.impliedRelationshipProvider, this.QueryWrittenName, this.index.FindType);
         }
 
         /// <summary>
-        /// Gets the root <see cref="INamespace" /> — the fallback local scope when a source POCO has no
-        /// resolvable enclosing namespace.
+        /// Chooses the name to write for a reference.
         /// </summary>
-        private INamespace RootNamespace => this.index.RootNamespace;
-
-        /// <summary>
-        /// Resolves the textual notation for a reference to <paramref name="target" /> at the site of
-        /// <paramref name="sourcePoco" />. Results are memoised per <c>(target, sourceLocalScope)</c>.
-        /// </summary>
-        /// <param name="target">The referenced <see cref="IElement" />; may be <see langword="null" />.</param>
-        /// <param name="sourcePoco">The POCO at whose syntactic position the reference appears.</param>
-        /// <returns>The string to emit; empty when <paramref name="target" /> is <see langword="null" />.</returns>
+        /// <param name="target">The element referred to, or <c>null</c>.</param>
+        /// <param name="sourcePoco">The relationship that holds the name.</param>
+        /// <returns>The name; empty when <paramref name="target" /> is <c>null</c>.</returns>
         public string Resolve(IElement target, IElement sourcePoco)
         {
-            switch (target)
+            if (target == null || target is IMembership { MemberElement: null })
             {
-                case null:
-                    return string.Empty;
-
-                case IMembership membership:
-                    if (membership.MemberElement == null)
-                    {
-                        return string.Empty;
-                    }
-
-                    if (sourcePoco is IMembershipImport)
-                    {
-                        // §8.2.3.5.1: a MembershipImport's qualified name identifies the MEMBERSHIP itself,
-                        // the one case where it is not the memberElement. The two coincide for an owning
-                        // Membership, but an alias binds the element under its own name in its own
-                        // Namespace, so naming the element would import a DIFFERENT Membership and bind a
-                        // different name into the importing Namespace.
-                        var aliasPath = this.ResolveAliasMembership(membership, sourcePoco);
-
-                        if (!string.IsNullOrWhiteSpace(aliasPath))
-                        {
-                            return aliasPath;
-                        }
-
-                        target = membership.MemberElement;
-                        break;
-                    }
-
-                    var membershipPath = ContainmentPaths.QueryShortQualifiedName(membership.MemberElement, sourcePoco);
-
-                    if (!string.IsNullOrWhiteSpace(membershipPath))
-                    {
-                        return membershipPath;
-                    }
-
-                    // An unnamed member element yields no path here; resolving it as an ordinary target
-                    // reaches its effective name, and a QualifiedName segment can never be empty.
-                    target = membership.MemberElement;
-                    break;
+                return string.Empty;
             }
 
-            // A NamespaceImport keeps a self-contained path unless the target is reachable by
-            // containment, so the name cannot depend on a sibling import. A MembershipImport names one
-            // element and is exempt.
-            if (sourcePoco is IImport { OwningRelatedElement: { } importOwner } and not IMembershipImport
-                && !ContainmentPaths.IsReachableByContainment(target, importOwner))
+            if (!this.areNamesChosen)
             {
-                return this.QueryImportPath(target);
+                this.areNamesChosen = true;
+                this.ChooseTogether();
             }
 
-            var escapedName = target.EscapedName();
-
-            if (string.IsNullOrWhiteSpace(escapedName))
-            {
-                var impliedName = this.QueryImpliedEffectiveName(target);
-
-                escapedName = string.IsNullOrWhiteSpace(impliedName) ? null : SegmentNaming.Escape(impliedName);
-            }
-
-            if (string.IsNullOrWhiteSpace(escapedName))
-            {
-                return target.qualifiedName ?? string.Empty;
-            }
-
-            if (LocalScopeResolver.IsChainAccessor(sourcePoco))
-            {
-                return this.ResolveChainAccessor(target, sourcePoco, escapedName);
-            }
-
-            var sourceLocalScope = LocalScopeResolver.GetSourceLocalScope(sourcePoco, this.RootNamespace);
-
-            // Inside a FeatureValue expression the innermost scopes are shadow-only, since the readings
-            // of §8.2.3.5.2 disagree about them. See LocalScopeResolver.QueryValueExpressionMatchFloor.
-            var matchFloorScope = LocalScopeResolver.QueryValueExpressionMatchFloor(sourcePoco) ?? sourceLocalScope;
-
-            // §8.2.3.5.1: a Redefinition's redefinedFeature resolves against the generals of the owning
-            // Type, not the local namespace. Skipped when the redefiner declares that same name, where the
-            // bare form would read as a self-reference.
-            if (sourcePoco is IRedefinition { RedefiningFeature: { } redefiningFeature } redefinitionContext
-                && ReferenceEquals(target, redefinitionContext.RedefinedFeature)
-                && !LocalScopeResolver.RedefinerDeclaredNameCollidesWith(redefiningFeature, target)
-                && !LocalScopeResolver.ReferencedFeatureSharesSimpleName(redefiningFeature, target)
-                && this.QueryRedefinedFeatureScope(redefinitionContext, target) is { } redefinitionScope)
-            {
-                sourceLocalScope = redefinitionScope;
-
-                matchFloorScope = redefinitionScope;
-            }
-
-            // A redefining or referencing feature takes its effective name from the target, so it is
-            // bound under the name being resolved and must not shadow it (§8.2.3.5).
-            var localReferencer = sourcePoco switch
-            {
-                IRedefinition redefinition when ReferenceEquals(target, redefinition.RedefinedFeature) => redefinition.RedefiningFeature,
-                IReferenceSubsetting referenceSubsetting when ReferenceEquals(target, referenceSubsetting.ReferencedFeature) => referenceSubsetting.referencingFeature,
-                _ => null
-            };
-
-            if (localReferencer != null && !LocalScopeResolver.RedefinerDeclaredNameCollidesWith(localReferencer, target))
-            {
-                return this.ResolveFresh(target, this.BuildReferenceSite(sourcePoco, sourceLocalScope, matchFloorScope, localReferencer), escapedName);
-            }
-
-            var referenceSite = this.BuildReferenceSite(sourcePoco, sourceLocalScope, matchFloorScope, null);
-
-            // The memo key does not capture the self binding, so a self-binding site must not share a
-            // memo entry with an ordinary one at the same scope.
-            if (referenceSite.SelfBinding != null)
-            {
-                return this.ResolveFresh(target, referenceSite, escapedName);
-            }
-
-            var cacheKey = (target.Id, sourceLocalScope?.Id ?? Guid.Empty, matchFloorScope?.Id ?? Guid.Empty);
-
-            if (this.resolvedReferences.TryGetValue(cacheKey, out var cached))
-            {
-                return cached;
-            }
-
-            var resolved = this.ResolveFresh(target, referenceSite, escapedName);
-            this.resolvedReferences[cacheKey] = resolved;
-            return resolved;
+            return this.Choose(target, sourcePoco)?.Write(this.language) ?? this.WriteUnverified(target, sourcePoco);
         }
 
         /// <summary>
-        /// Returns a SELF-CONTAINED path to <paramref name="target" />, anchored at the outermost named
-        /// ancestor that binds it directly, so the path never depends on names introduced by imports of the
-        /// importing namespace.
-        /// <para>
-        /// Intermediate owner segments the anchor re-exports through a public import are collapsed,
-        /// since the anchor's visible resolution already reaches the target (KerML §8.2.3.5.3).
-        /// </para>
+        /// Chooses the names on which other names can depend, and corrects them until each is resolved to its element when all of
+        /// them are resolved together, or no other name is left.
         /// </summary>
-        /// <param name="target">The imported <see cref="IElement" />; must be non-null.</param>
-        /// <returns>The import path, or the target's <c>qualifiedName</c> when no anchor collapses.</returns>
-        private string QueryImportPath(IElement target)
+        private void ChooseTogether()
         {
-            var namedAncestors = new List<IElement>();
+            var references = ReferenceIndex.QueryElements([this.rootNamespace])
+                .OfType<IRelationship>()
+                .SelectMany(owner => ReferencePlace.QueryNamedElements(owner).Select(target => (Owner: owner, Target: target)))
+                .Distinct()
+                .ToList();
 
-            for (var ancestor = target.owningNamespace; ancestor != null; ancestor = ancestor.owningNamespace)
+            foreach (var (owner, target) in references)
             {
-                if (string.IsNullOrWhiteSpace(SegmentNaming.QueryPreferredEscapedSegment(ancestor)))
+                this.Choose(target, owner);
+            }
+
+            this.finishedModel.ForgetDerivedResults();
+
+            foreach (var provisional in this.provisionalReferences.ToList())
+            {
+                this.chosenNames.Remove(provisional);
+                this.Choose(provisional.Target, provisional.Source);
+            }
+
+            var isChanged = true;
+
+            for (var pass = 0; isChanged && pass < MaximumPasses; pass++)
+            {
+                var named = references.Where(reference => this.Choose(reference.Target, reference.Owner) != null).ToList();
+                var resolved = this.finishedModel.ResolveTogether(named.Select(reference => ((IElement)reference.Owner, this.Choose(reference.Target, reference.Owner).QuerySyntax())));
+                var misread = named.Where((reference, position) => !IsSame(resolved[position], reference.Target)).Concat(references.Except(named)).ToList();
+
+                isChanged = false;
+
+                foreach (var (owner, target) in misread.Where(reference => !IsAfterMisread(reference.Owner, misread.Select(other => other.Owner))))
                 {
-                    break;
+                    isChanged |= this.TryCorrect(target, owner, pass >= MaximumPasses / 2);
                 }
 
-                namedAncestors.Add(ancestor);
+                if (isChanged)
+                {
+                    this.finishedModel.ForgetDerivedResults();
+                }
             }
+        }
 
-            var targetSegment = SegmentNaming.QueryPreferredEscapedSegment(target);
+        /// <summary>
+        /// Queries whether a relationship holds a name of a feature chain that comes after one that is not resolved to its element,
+        /// which decides what the names after it are resolved to.
+        /// </summary>
+        /// <param name="source">The relationship.</param>
+        /// <param name="misreadSources">The relationships whose names are not resolved to their elements.</param>
+        /// <returns><c>true</c> when it does.</returns>
+        private static bool IsAfterMisread(IElement source, IEnumerable<IElement> misreadSources)
+        {
+            return source is IFeatureChaining { OwningRelatedElement: { } chained }
+                && chained.OwnedRelationship.OfType<IFeatureChaining>().TakeWhile(chaining => !ReferenceEquals(chaining, source)).Any(misreadSources.Contains);
+        }
 
-            if (targetSegment == null)
+        /// <summary>
+        /// Corrects the name of a reference that is not resolved to its element beside the other names: by a path where the element
+        /// takes its own name from, so that this name does not depend on it, or else by another name for the reference.
+        /// </summary>
+        /// <param name="target">The element.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <param name="isGlobalPreferred">Whether the path from the global namespace is preferred.</param>
+        /// <returns><c>true</c> when a name is changed.</returns>
+        private bool TryCorrect(IElement target, IElement source, bool isGlobalPreferred)
+        {
+            var isCorrected = false;
+
+            foreach (var naming in this.QueryNamingReferences(target).ToList())
             {
-                return target.qualifiedName ?? string.Empty;
-            }
-
-            namedAncestors.Reverse();
-
-            for (var anchorIndex = 0; anchorIndex < namedAncestors.Count; anchorIndex++)
-            {
-                if (namedAncestors[anchorIndex] is not INamespace anchor
-                    || !this.BindsDirectly(anchor, target, targetSegment)
-                    || !this.IsSuffixVisible(namedAncestors.Take(anchorIndex + 1).Append(target)))
+                if (this.Choose(naming.Target, naming.Source) is not { } written || this.IsIndependent(written, naming.Target))
                 {
                     continue;
                 }
 
-                var segments = namedAncestors
-                    .Take(anchorIndex + 1)
-                    .Select(SegmentNaming.QueryPreferredEscapedSegment)
-                    .Append(targetSegment);
-
-                return string.Join("::", segments);
+                if (this.QueryReadableCandidates(naming.Target, naming.Source).Any(candidate => this.IsIndependent(candidate, naming.Target)))
+                {
+                    isCorrected |= this.TryChooseAnother(naming.Target, naming.Source, candidate => this.IsIndependent(candidate, naming.Target));
+                }
             }
 
-            return namedAncestors.Count == 0
-                ? targetSegment
-                : target.qualifiedName ?? string.Empty;
-        }
-
-        /// <summary>
-        /// Determines whether <paramref name="scope" />'s index binds <paramref name="segment" /> uniquely
-        /// to <paramref name="target" />, VISIBLY — i.e. the target is nameable from outside that scope,
-        /// which is what a qualified path through it requires (KerML §8.2.3.5.3).
-        /// </summary>
-        /// <param name="scope">The candidate anchor namespace.</param>
-        /// <param name="target">The element being named.</param>
-        /// <param name="segment">The target's escaped simple-name segment.</param>
-        /// <returns><see langword="true" /> when the scope binds the segment to exactly the target.</returns>
-        private bool BindsDirectly(INamespace scope, IElement target, string segment)
-        {
-            var rawName = SegmentNaming.QueryPreferredRawName(target);
-
-            return !string.IsNullOrWhiteSpace(rawName)
-                   && this.index.GetSimpleNameIndex(scope).TryGetValue(rawName, out var bucket)
-                   && bucket.Count == 1
-                   && bucket.Contains(target)
-                   && !string.IsNullOrWhiteSpace(segment)
-                   && this.BindsVisibly(scope, rawName, target);
-        }
-
-        /// <summary>
-        /// Assembles the <see cref="ReferenceSite" /> for one reference: its scope chain plus the
-        /// exclusions every probe of it must honour.
-        /// </summary>
-        /// <param name="sourcePoco">The POCO bearing the reference.</param>
-        /// <param name="sourceLocalScope">The pre-computed local scope (may be <see langword="null" />).</param>
-        /// <param name="matchFloorScope">The innermost scope a match may come from (may be <see langword="null" />).</param>
-        /// <param name="localRedefiner">Feature to exclude from every bucket, or <see langword="null" />.</param>
-        /// <returns>The reference site.</returns>
-        private ReferenceSite BuildReferenceSite(IElement sourcePoco, INamespace sourceLocalScope, INamespace matchFloorScope, IFeature localRedefiner)
-        {
-            return new ReferenceSite(
-                sourcePoco,
-                this.GetSourceScopeChain(sourcePoco, sourceLocalScope, matchFloorScope),
-                localRedefiner,
-                LocalScopeResolver.QuerySelfBinding(sourcePoco));
-        }
-
-        /// <summary>
-        /// First-time resolution, delegated to the layered engine: candidate spellings are generated
-        /// shortest-first and the first that re-resolves to the target (KerML §8.2.3.5.1) is emitted.
-        /// </summary>
-        /// <param name="target">The referenced element.</param>
-        /// <param name="site">The reference site: its scope chain and the exclusions that apply to every probe.</param>
-        /// <param name="escapedName">The target's escaped raw <c>name</c>.</param>
-        /// <returns>The resolved emission string.</returns>
-        private string ResolveFresh(IElement target, ReferenceSite site, string escapedName)
-        {
-            return this.ResolveViaLayeredScopes(target, site, escapedName);
-        }
-
-        /// <summary>
-        /// Determines whether every hop WITHIN <paramref name="pathDownToTarget" /> resolves visibly — the
-        /// hop from the anchor into the path is checked separately, against whatever the anchor segment
-        /// actually resolves to.
-        /// </summary>
-        /// <param name="pathDownToTarget">The suffix elements, outermost first.</param>
-        /// <returns><see langword="true" /> when the suffix re-resolves segment by segment.</returns>
-        private bool IsSuffixVisible(IEnumerable<IElement> pathDownToTarget)
-        {
-            IElement predecessor = null;
-
-            foreach (var segmentElement in pathDownToTarget)
+            if (this.Choose(target, source) == null)
             {
-                if (predecessor != null)
-                {
-                    var rawName = SegmentNaming.QueryPreferredRawName(segmentElement);
+                this.chosenNames.Remove((source, target));
 
-                    if (predecessor is not INamespace predecessorScope
-                        || string.IsNullOrWhiteSpace(rawName)
-                        || !this.BindsVisibly(predecessorScope, rawName, segmentElement))
-                    {
-                        return false;
-                    }
+                return isCorrected;
+            }
+
+            return isCorrected || this.TryChooseAnother(target, source, candidate => !isGlobalPreferred || candidate.IsGlobal);
+        }
+
+        /// <summary>
+        /// Queries whether a name is found without a member that takes its own names from it, as a path is that does not start
+        /// with one of them.
+        /// </summary>
+        /// <param name="candidate">The name.</param>
+        /// <param name="target">The element it is written for.</param>
+        /// <returns><c>true</c> when it is.</returns>
+        private bool IsIndependent(NameCandidate candidate, IElement target)
+        {
+            var (name, shortName) = this.QueryNames(target);
+
+            return candidate.IsPath && !candidate.StartsWithAnyOf(name, shortName);
+        }
+
+        /// <summary>
+        /// Queries the references from which an element and the namespaces that contain it take their names.
+        /// </summary>
+        /// <param name="element">The element, or a membership of it.</param>
+        /// <returns>The references, that of the element first.</returns>
+        private IEnumerable<(IElement Source, IElement Target)> QueryNamingReferences(IElement element)
+        {
+            for (var current = element is IMembership membership ? membership.MemberElement : element; current != null; current = current.owningNamespace)
+            {
+                if (current is not { DeclaredName: null, DeclaredShortName: null })
+                {
+                    continue;
                 }
 
-                predecessor = segmentElement;
+                foreach (var specialization in EffectiveNaming.QueryNamingSpecialization(current))
+                {
+                    var relationship = specialization.General is { } general && ReferenceEquals(general.OwningRelationship, specialization)
+                        ? general.OwnedRelationship.OfType<IFeatureChaining>().FirstOrDefault()
+                        : (IRelationship)specialization;
+
+                    foreach (var named in relationship == null ? [] : ReferencePlace.QueryNamedElements(relationship))
+                    {
+                        yield return (relationship, named);
+                    }
+                }
             }
+        }
+
+        /// <summary>
+        /// Chooses another name for a reference, whose name is not resolved to its element beside the other names or keeps
+        /// another name from being so.
+        /// </summary>
+        /// <param name="target">The element.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <param name="isPreferred">Whether a name is preferred to the ones before it.</param>
+        /// <returns><c>true</c> when there is another name.</returns>
+        private bool TryChooseAnother(IElement target, IElement source, Func<NameCandidate, bool> isPreferred)
+        {
+            var reference = (source, target);
+
+            if (!this.misreadNames.TryGetValue(reference, out var misread))
+            {
+                misread = [];
+                this.misreadNames[reference] = misread;
+            }
+
+            misread.Add(this.chosenNames[reference]);
+
+            var candidates = this.QueryReadableCandidates(target, source).ToList();
+
+            if ((this.ChooseStrict(candidates.Where(isPreferred), target, source) ?? this.ChooseStrict(candidates, target, source)) is not { } another)
+            {
+                return false;
+            }
+
+            this.chosenNames[reference] = another;
 
             return true;
         }
 
         /// <summary>
-        /// Returns the effective name of a Feature that carries none of its own, taken from the Feature it
-        /// redefines through an implied Redefinition (KerML §8.4.2).
+        /// Queries the names that are resolved to an element at the place of a reference, the preferred ones first, without those
+        /// that are not beside the other names.
         /// </summary>
-        /// <param name="element">The element to name.</param>
-        /// <returns>The implied effective name, or <see langword="null" /> when none applies.</returns>
-        private string QueryImpliedEffectiveName(IElement element)
+        /// <param name="target">The element.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <returns>The names.</returns>
+        private IEnumerable<NameCandidate> QueryReadableCandidates(IElement target, IElement source)
         {
-            if (element is not IFeature feature || !string.IsNullOrWhiteSpace(feature.name) || !string.IsNullOrWhiteSpace(feature.shortName))
+            var misread = this.misreadNames.GetValueOrDefault((source, target), []);
+
+            return this.QueryCandidates(target, source).Where(candidate => !misread.Any(candidate.IsSameAs) && this.IsResolvedTo(candidate, target, source));
+        }
+
+        /// <summary>
+        /// Queries the name written for a relationship that gives a member its name, choosing it when it is not chosen yet.
+        /// </summary>
+        /// <param name="owner">The relationship.</param>
+        /// <returns>The name, or <c>null</c> when there is none or its choice waits for the one under way.</returns>
+        private QualifiedNameSyntax QueryWrittenName(IElement owner)
+        {
+            return owner is IRelationship relationship && ReferencePlace.QueryNamedElements(relationship).LastOrDefault() is { } target ? this.Choose(target, owner)?.QuerySyntax() : null;
+        }
+
+        /// <summary>
+        /// Chooses the first name that is resolved to an element at the place of a reference.
+        /// </summary>
+        /// <param name="target">The element.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <returns>The name, or <c>null</c> when no name is resolved to the element or the choice is under way already.</returns>
+        private NameCandidate Choose(IElement target, IElement source)
+        {
+            if (this.chosenNames.TryGetValue((source, target), out var chosen))
+            {
+                return chosen;
+            }
+
+            if (!this.choosing.Add(source))
             {
                 return null;
             }
 
+            try
+            {
+                var candidates = this.QueryReadableCandidates(target, source);
+                chosen = ReferencePlace.IsPathPreferred(source, target) ? this.ChooseStrict(candidates.Where(candidate => candidate.IsPath), target, source) : null;
+                chosen ??= this.ChooseStrict(candidates, target, source);
+            }
+            finally
+            {
+                this.choosing.Remove(source);
+            }
+
+            this.chosenNames[(source, target)] = chosen;
+
+            if (this.choosing.Count != 0)
+            {
+                this.provisionalReferences.Add((source, target));
+            }
+
+            return chosen;
+        }
+
+        /// <summary>
+        /// Queries whether a name is resolved to an element at the place of a reference.
+        /// </summary>
+        /// <param name="candidate">The name.</param>
+        /// <param name="target">The element.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <returns><c>true</c> when it is.</returns>
+        private bool IsResolvedTo(NameCandidate candidate, IElement target, IElement source)
+        {
+            return IsSame(this.finishedModel.Resolve(source, candidate.QuerySyntax()), target);
+        }
+
+        /// <summary>
+        /// Queries whether a name is resolved to the element it is written for, in whichever copy of a library.
+        /// </summary>
+        /// <param name="resolved">The element the name is resolved to, or <c>null</c>.</param>
+        /// <param name="target">The element it is written for.</param>
+        /// <returns><c>true</c> when they are the same element.</returns>
+        private static bool IsSame(IElement resolved, IElement target)
+        {
+            return ReferenceEquals(resolved, target) || (resolved != null && resolved.Id != Guid.Empty && resolved.Id == target.Id);
+        }
+
+        /// <summary>
+        /// Chooses the first name that is resolved to the element when it is read strictly as well, or else the first one, so that
+        /// the text keeps its meaning where the specification admits more than one reading (KerML §8.3.2.4.5 leaves out a name that
+        /// two imports share, which its OCL gives to the first of them).
+        /// </summary>
+        /// <param name="candidates">The names that are resolved to the element.</param>
+        /// <param name="target">The element.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <returns>The name, or <c>null</c> when there is none.</returns>
+        private NameCandidate ChooseStrict(IEnumerable<NameCandidate> candidates, IElement target, IElement source)
+        {
+            var isInValue = ReferencePlace.IsInValue(source);
+            NameCandidate first = null;
+
+            foreach (var candidate in candidates)
+            {
+                if (source is IRedefinition && !candidate.IsPath)
+                {
+                    return candidate;
+                }
+
+                if (IsSame(this.finishedModel.Resolve(source, candidate.QuerySyntax(), true), target))
+                {
+                    return first == null || !isInValue || candidate.Length <= MaximumStrictLength ? candidate : first;
+                }
+
+                first ??= candidate;
+            }
+
+            return first;
+        }
+
+        /// <summary>
+        /// Queries the names that may be written for a reference, the preferred ones first.
+        /// </summary>
+        /// <param name="target">The element referred to.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <returns>The names.</returns>
+        private IEnumerable<NameCandidate> QueryCandidates(IElement target, IElement source)
+        {
+            if (target is IMembership membership)
+            {
+                return membership is not IOwningMembership && membership.OwningRelatedElement is { } aliasOwner && QueryNames(membership).FirstOrDefault() is { } aliasName
+                    ? this.QueryAliasCandidates(aliasOwner, aliasName, source)
+                    : this.QueryElementCandidates(membership.MemberElement, source);
+            }
+
+            return this.QueryElementCandidates(target, source);
+        }
+
+        /// <summary>
+        /// Queries the names of an alias itself: its simple name, then a path through its owner or from the global namespace.
+        /// </summary>
+        /// <param name="aliasOwner">The namespace that owns the alias.</param>
+        /// <param name="aliasName">The name of the alias.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <returns>The names.</returns>
+        private IEnumerable<NameCandidate> QueryAliasCandidates(IElement aliasOwner, string aliasName, IElement source)
+        {
+            var paths = aliasOwner.OwningRelationship == null
+                ? [new NameCandidate([aliasName], true)]
+                : this.QueryCandidates(aliasOwner, source).Select(candidate => candidate.Append([aliasName]));
+
+            return paths.Prepend(new NameCandidate([aliasName]));
+        }
+
+        /// <summary>
+        /// Queries the names of an element: its own names, its aliases, a path through its owner or a namespace that imports the
+        /// owner, longer paths, a path through a type that inherits it, and a path from the global namespace.
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <returns>The names.</returns>
+        private IEnumerable<NameCandidate> QueryElementCandidates(IElement element, IElement source)
+        {
+            var (name, shortName) = this.QueryNames(element);
+            var ownNames = ReferencePlace.IsAfterDot(source) ? new[] { name, shortName } : [shortName, name];
+
+            foreach (var ownName in ownNames.Where(ownName => !string.IsNullOrWhiteSpace(ownName)))
+            {
+                yield return new NameCandidate([ownName]);
+            }
+
+            foreach (var aliasName in this.index.QueryAliases(element).SelectMany(QueryNames).Distinct())
+            {
+                yield return new NameCandidate([aliasName]);
+            }
+
+            foreach (var path in this.QueryPaths(element))
+            {
+                yield return path;
+            }
+
+            foreach (var path in this.QueryInheritedPaths(element, source))
+            {
+                yield return path;
+            }
+
+            foreach (var path in this.QueryAliasPaths(element))
+            {
+                yield return path;
+            }
+
+            foreach (var path in this.QueryPaths(element, true))
+            {
+                yield return path;
+            }
+
+            foreach (var path in this.QueryIndirectPaths(element))
+            {
+                yield return path;
+            }
+        }
+
+        /// <summary>
+        /// Queries the paths to an element through an alias of a namespace that contains it, or through any namespace that brings
+        /// the element or a namespace that contains it in for those outside, for an element that no other path reaches.
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <returns>The paths.</returns>
+        private IEnumerable<NameCandidate> QueryIndirectPaths(IElement element)
+        {
+            var names = new List<string>();
+
+            for (var container = element; container.owningNamespace is { } owner && this.QueryPreferredName(container) is { } name; container = owner)
+            {
+                foreach (var path in this.QueryImportedPaths(container).Concat(this.QueryAliasPaths(container)))
+                {
+                    yield return path.Append(names);
+                }
+
+                names.Insert(0, name);
+            }
+        }
+
+        /// <summary>
+        /// Queries the paths to an element through each alias it has for those outside the namespace that owns the alias.
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <returns>The paths.</returns>
+        private IEnumerable<NameCandidate> QueryAliasPaths(IElement element)
+        {
+            return this.index.QueryAliases(element)
+                .Where(alias => alias.Visibility == VisibilityKind.Public && alias.OwningRelatedElement != null)
+                .SelectMany(alias => this.QueryPaths(alias.OwningRelatedElement).Select(path => path.Append([QueryNames(alias).First()])));
+        }
+
+        /// <summary>
+        /// Queries the paths to an element through any namespace that brings it in for those outside that namespace.
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <returns>The paths.</returns>
+        private IEnumerable<NameCandidate> QueryImportedPaths(IElement element)
+        {
+            return this.QueryPreferredName(element) is not { } name
+                ? []
+                : this.index.QueryAllImporters()
+                    .Where(importer => IsSame(this.finishedModel.FindMember(importer, name), element))
+                    .SelectMany(importer => this.QueryPreferredName(importer) is { } importerName ? this.QueryPaths(importer).Prepend(new NameCandidate([importerName])) : [])
+                    .Select(path => path.Append([name]));
+        }
+
+        /// <summary>
+        /// Queries the paths to an element: through its owner or a namespace that imports the owner, then through the namespaces
+        /// that contain the owner, then from the global namespace.
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <param name="isNamePreferred">Whether the names are preferred to the short names.</param>
+        /// <returns>The paths, none when the element or its owner has no name.</returns>
+        private IEnumerable<NameCandidate> QueryPaths(IElement element, bool isNamePreferred = false)
+        {
+            var names = this.QueryNamesFromOutermost(element, isNamePreferred);
+
+            if (names.Count == 0)
+            {
+                yield break;
+            }
+
+            if (names.Count > 1 && element.owningNamespace is { } owner)
+            {
+                var ownerName = names[^2];
+                var preferredLength = (int)(SegmentNaming.Escape(ownerName, this.language).Length * PreferredImporterLength);
+
+                var importerNames = this.index.QueryImporters(owner)
+                    .Select(importer => this.QueryPreferredName(importer))
+                    .Where(importerName => !string.IsNullOrWhiteSpace(importerName))
+                    .OrderBy(importerName => importerName.Length)
+                    .ThenBy(importerName => importerName, StringComparer.Ordinal)
+                    .ToLookup(importerName => SegmentNaming.Escape(importerName, this.language).Length <= preferredLength);
+
+                foreach (var qualifier in importerNames[true].Append(ownerName).Concat(importerNames[false]))
+                {
+                    yield return new NameCandidate([qualifier, names[^1]]);
+                }
+            }
+
+            for (var length = 3; length <= names.Count; length++)
+            {
+                yield return new NameCandidate(names.GetRange(names.Count - length, length));
+            }
+
+            if (IsNamedFromRoot(element))
+            {
+                yield return new NameCandidate(names, true);
+            }
+
+            bool IsNamedFromRoot(IElement member)
+            {
+                return member.owningNamespace is not { owningNamespace: not null } owningNamespace || (this.QueryPreferredName(owningNamespace) != null && IsNamedFromRoot(owningNamespace));
+            }
+        }
+
+        /// <summary>
+        /// Queries the paths to an element through a type that inherits it, or inherits a namespace that contains it, for an
+        /// element whose own type cannot be named at the place of a reference (KerML §8.2.3.5.3).
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <returns>
+        /// The paths: first through the types that enclose the reference, then through the specifics of the types that are not
+        /// visible, the outermost first.
+        /// </returns>
+        private IEnumerable<NameCandidate> QueryInheritedPaths(IElement element, IElement source)
+        {
+            var enclosingGenerals = ReferencePlace.QueryEnclosingTypes(source).SelectMany(this.finishedModel.QueryAllGeneralTypes).Distinct();
+            var inheriting = Enumerable.Empty<(IType Type, IElement Inherited)>();
+            var pathNames = new Dictionary<IElement, List<string>>();
+            var names = new List<string>();
+
+            for (var member = element; member.owningNamespace is { } owner && this.QueryPreferredName(member) is { } memberName; member = owner)
+            {
+                var inherited = member;
+                names = [memberName, ..names];
+                pathNames[member] = names;
+
+                if (owner is IType owningType && IsHidden(owningType))
+                {
+                    inheriting = this.index.QuerySpecifics(owningType).Select(specific => (Type: specific, Inherited: inherited)).Concat(inheriting);
+                }
+            }
+
+            return enclosingGenerals
+                .Select(general => (Type: general, Inherited: element))
+                .Concat(inheriting)
+                .Where(pair => pathNames.ContainsKey(pair.Inherited)
+                               && !ReferenceEquals(pair.Type, pair.Inherited.owningNamespace)
+                               && IsSame(this.finishedModel.FindMember(pair.Type, pathNames[pair.Inherited][0]), pair.Inherited))
+                .SelectMany(pair => QueryNamesOfType(pair.Type).Select(path => path.Append(pathNames[pair.Inherited])));
+
+            IEnumerable<NameCandidate> QueryNamesOfType(IType type)
+            {
+                return this.QueryPreferredName(type) is { } typeName ? this.QueryPaths(type).Prepend(new NameCandidate([typeName])) : [];
+            }
+        }
+
+        /// <summary>
+        /// Queries whether an element or a namespace that contains it is not visible outside its owner.
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <returns><c>true</c> when a path through the owners of the element is not resolved from outside them.</returns>
+        private static bool IsHidden(IElement element)
+        {
+            for (var current = element; current != null; current = current.owningNamespace)
+            {
+                if (current.OwningRelationship is IMembership { Visibility: not VisibilityKind.Public })
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Queries the names of the namespaces that contain an element and of the element itself.
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <param name="isNamePreferred">Whether the names are preferred to the short names.</param>
+        /// <returns>The names up to the first namespace without a name, the outermost first; none when the element has none.</returns>
+        private List<string> QueryNamesFromOutermost(IElement element, bool isNamePreferred = false)
+        {
+            var names = new List<string>();
+
+            for (var current = element; current is { owningNamespace: not null } || ReferenceEquals(current, element); current = current.owningNamespace)
+            {
+                if (this.QueryPreferredName(current, isNamePreferred) is not { } name)
+                {
+                    break;
+                }
+
+                names.Add(name);
+            }
+
+            names.Reverse();
+
+            return names;
+        }
+
+        /// <summary>
+        /// Queries the name an element is written by in a path.
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <param name="isNamePreferred">Whether the name is preferred to the short name.</param>
+        /// <returns>
+        /// The preferred one, or else the other one when the element has only that or only that finds it in its namespace, or
+        /// <c>null</c> when the element has none.
+        /// </returns>
+        private string QueryPreferredName(IElement element, bool isNamePreferred = false)
+        {
+            var (name, shortName) = this.QueryNames(element);
+            var (preferred, other) = isNamePreferred ? (name, shortName) : (shortName, name);
+
+            if (string.IsNullOrWhiteSpace(preferred) || string.IsNullOrWhiteSpace(other) || element.owningNamespace is not { } owner)
+            {
+                return SegmentNaming.FirstNonBlank(preferred, other);
+            }
+
+            return !IsSame(this.finishedModel.FindMember(owner, preferred), element) && IsSame(this.finishedModel.FindMember(owner, other), element) ? other : preferred;
+        }
+
+        /// <summary>
+        /// Queries the names of an element, or those it takes by implication when it has none.
+        /// </summary>
+        /// <param name="element">The element.</param>
+        /// <returns>The name and the short name, each of which may be <c>null</c>.</returns>
+        private (string Name, string ShortName) QueryNames(IElement element)
+        {
+            if (element is not IFeature feature || SegmentNaming.FirstNonBlank(element.name, element.shortName) != null)
+            {
+                return (element.name, element.shortName);
+            }
+
+            if (!this.impliedNames.TryGetValue(feature, out var names))
+            {
+                this.impliedNames[feature] = default;
+                names = this.finishedModel.QueryImpliedNames(feature);
+
+                if (names == default)
+                {
+                    names = this.QueryImpliedRedefinedFeatures(feature).Select(this.QueryNames).FirstOrDefault(redefinedNames => redefinedNames != default);
+                }
+
+                this.impliedNames[feature] = names;
+            }
+
+            return names;
+        }
+
+        /// <summary>
+        /// Queries the features that a feature redefines by an implied redefinition, such as a parameter by its position.
+        /// </summary>
+        /// <param name="feature">The feature.</param>
+        /// <returns>The redefined features.</returns>
+        private IEnumerable<IFeature> QueryImpliedRedefinedFeatures(IFeature feature)
+        {
             return this.impliedRelationshipProvider
                 .GetImpliedRedefinitions(feature)
-                .Select(redefinition => redefinition.RedefinedFeature)
-                .Where(redefined => redefined != null && !ReferenceEquals(redefined, feature))
-                .Select(SegmentNaming.QueryPreferredRawName)
-                .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name));
+                .Where(redefinition => ReferenceEquals(redefinition.RedefiningFeature, feature))
+                .Select(redefinition => this.index.FindType(redefinition.RedefinedFeature))
+                .OfType<IFeature>()
+                .Where(redefined => !ReferenceEquals(redefined, feature));
         }
 
         /// <summary>
-        /// Resolves a chain accessor's simple name: the target's <c>name</c> first, then <c>shortName</c>,
-        /// then <c>qualifiedName</c> as a last resort.
+        /// Queries the names that a membership states for its member.
         /// </summary>
-        /// <param name="target">The chain-accessor target element.</param>
-        /// <param name="sourcePoco">The source <see cref="IElement" /></param>
-        /// <param name="escapedName">The pre-computed escaped <c>name</c> form.</param>
-        /// <returns>The escaped simple name.</returns>
-        private string ResolveChainAccessor(IElement target, IElement sourcePoco, string escapedName)
+        /// <param name="membership">The membership.</param>
+        /// <returns>The name and the short name, without those that are missing.</returns>
+        private static IEnumerable<string> QueryNames(IMembership membership)
         {
-            var rawName = SegmentNaming.QueryPreferredRawName(target);
-
-            if (string.IsNullOrWhiteSpace(rawName))
-            {
-                rawName = this.QueryImpliedEffectiveName(target);
-            }
-
-            if (string.IsNullOrWhiteSpace(rawName))
-            {
-                return target.qualifiedName ?? string.Empty;
-            }
-
-            if (this.BindsRelativeNameElsewhere(sourcePoco, rawName, target))
-            {
-                // The bare name is proven to bind elsewhere, so it must not be emitted while any qualified
-                // form is available; a segment can never be empty, so the bare name remains the floor.
-                return SegmentNaming.FirstNonBlank(this.TryBuildGlobalQualifiedName(target), ContainmentPaths.QueryShortQualifiedName(target), target.qualifiedName)
-                       ?? SegmentNaming.Escape(rawName);
-            }
-
-            return string.IsNullOrWhiteSpace(target.name) ? SegmentNaming.Escape(rawName) : escapedName;
+            return new[] { membership.MemberName, membership.MemberShortName }.Where(name => !string.IsNullOrWhiteSpace(name));
         }
 
         /// <summary>
-        /// Determines whether the relative Namespace a chain accessor resolves against binds
-        /// <paramref name="rawName" /> to something other than <paramref name="target" />, which makes the
-        /// bare simple name unusable (KerML §8.2.3.5.2).
+        /// Writes a reference that no name is known to be resolved to, such as one to an element of a root namespace that is not
+        /// available: by its qualified name, or by its name alone after a dot when that name has no resolution or is resolved to the
+        /// feature that the element redefines by its position.
         /// </summary>
-        /// <param name="sourcePoco">The source POCO at the reference site.</param>
-        /// <param name="rawName">The simple name that would be emitted.</param>
-        /// <param name="target">The referenced element.</param>
-        /// <returns><see langword="true" /> only on a definitive mismatch.</returns>
-        /// <remarks>
-        /// A name the relative Namespace does not bind at all is not a mismatch: the index reaches only what
-        /// the model carries, so absence is inconclusive and the bare name stands.
-        /// </remarks>
-        private bool BindsRelativeNameElsewhere(IElement sourcePoco, string rawName, IElement target)
+        /// <param name="target">The element referred to.</param>
+        /// <param name="source">The relationship that holds the name.</param>
+        /// <returns>The name.</returns>
+        private string WriteUnverified(IElement target, IElement source)
         {
-            if (LocalScopeResolver.QueryRelativeNamespace(sourcePoco) is not { } relativeNamespace)
+            var element = target is IMembership membership ? membership.MemberElement : target;
+            var (name, shortName) = this.QueryNames(element);
+            var simpleName = SegmentNaming.FirstNonBlank(name, shortName);
+
+            if (simpleName != null && ReferencePlace.IsAfterDot(source))
             {
-                return false;
-            }
+                var resolved = this.finishedModel.Resolve(source, new NameCandidate([simpleName]).QuerySyntax());
 
-            var outcome = this.index.ResolveNameInScope(relativeNamespace, rawName, null, null, false);
-
-            return outcome.Kind switch
-            {
-                LayeredOutcomeKind.Bound => !ReferenceEquals(outcome.Element, target),
-                LayeredOutcomeKind.Ambiguous => true,
-                _ => false
-            };
-        }
-
-        /// <summary>
-        /// Returns the cached upward-walk chain for <paramref name="sourcePoco" />, building it on first
-        /// encounter from <paramref name="sourceLocalScope" />.
-        /// </summary>
-        /// <param name="sourcePoco">The source POCO bearing the reference; may be <see langword="null" />.</param>
-        /// <param name="sourceLocalScope">The pre-computed local scope (may be <see langword="null" />).</param>
-        /// <param name="matchFloorScope">The innermost scope a match may come from (may be <see langword="null" />).</param>
-        /// <returns>The cached chain.</returns>
-        private SourceScopeChain GetSourceScopeChain(IElement sourcePoco, INamespace sourceLocalScope, INamespace matchFloorScope)
-        {
-            if (sourcePoco == null)
-            {
-                return LocalScopeResolver.BuildChain(sourceLocalScope ?? this.RootNamespace, matchFloorScope);
-            }
-
-            if (this.sourceScopeChains.TryGetValue(sourcePoco.Id, out var cached))
-            {
-                return cached;
-            }
-
-            var chain = LocalScopeResolver.BuildChain(sourceLocalScope ?? this.RootNamespace, matchFloorScope);
-            this.sourceScopeChains[sourcePoco.Id] = chain;
-
-            return chain;
-        }
-
-        /// <summary>
-        /// Names an ALIAS <see cref="IMembership" /> through the alias itself, as
-        /// <c>{owning namespace}::{memberName}</c>.
-        /// </summary>
-        /// <remarks>
-        /// Returns <see langword="null" /> for an owning Membership, where the Membership and its
-        /// <c>memberElement</c> denote the same binding and the ordinary element path already names it.
-        /// </remarks>
-        /// <param name="membership">The Membership being imported.</param>
-        /// <param name="sourcePoco">The POCO at whose syntactic position the reference appears.</param>
-        /// <returns>The alias path, or <see langword="null" /> when the Membership is not an alias.</returns>
-        private string ResolveAliasMembership(IMembership membership, IElement sourcePoco)
-        {
-            if (ReferenceEquals(membership, membership.MemberElement.owningMembership))
-            {
-                return null;
-            }
-
-            var aliasName = !string.IsNullOrWhiteSpace(membership.MemberName)
-                ? membership.MemberName
-                : membership.MemberShortName;
-
-            if (string.IsNullOrWhiteSpace(aliasName) || membership.membershipOwningNamespace == null)
-            {
-                return null;
-            }
-
-            var namespacePath = this.Resolve(membership.membershipOwningNamespace, sourcePoco);
-
-            return string.IsNullOrWhiteSpace(namespacePath)
-                ? SegmentNaming.Escape(aliasName)
-                : $"{namespacePath}::{SegmentNaming.Escape(aliasName)}";
-        }
-
-        /// <summary>
-        /// Returns the scope in which a <see cref="IRedefinition" />'s <c>redefinedFeature</c> is resolved per
-        /// KerML §8.2.3.5.1: the general <c>Type</c> of each <c>ownedSpecialization</c> of the owning feature's
-        /// <c>owningType</c>, tried in turn until one binds the name. Falls back to the first such general type
-        /// so the qualified form is still anchored correctly.
-        /// </summary>
-        /// <param name="redefinition">The redefinition at the reference site.</param>
-        /// <param name="target">The redefined feature being named.</param>
-        /// <returns>The scope, or <see langword="null" /> when the exception does not apply.</returns>
-        private INamespace QueryRedefinedFeatureScope(IRedefinition redefinition, IElement target)
-        {
-            var owningType = redefinition.RedefiningFeature?.owningType;
-
-            if (owningType == null)
-            {
-                return null;
-            }
-
-            List<INamespace> generalScopes;
-
-            generalScopes =
-            [
-                ..owningType.ownedSpecialization
-                    .Select(specialization => specialization.General)
-                    .OfType<INamespace>()
-                    .Where(general => !ReferenceEquals(general, owningType))
-            ];
-
-            // A model exported without implied Relationships (§8.4.2) omits Specializations the abstract
-            // syntax requires. Appended last so declared supertypes keep priority.
-            generalScopes.AddRange(this.impliedRelationshipProvider.GetImpliedSpecializations(owningType)
-                .Select(specialization => this.index.ResolutionGraph.TranslateToResolutionGraph(specialization.General))
-                .OfType<INamespace>()
-                .Where(general => !ReferenceEquals(general, owningType) && !generalScopes.Contains(general)));
-
-            if (generalScopes.Count == 0)
-            {
-                return null;
-            }
-
-            var rawName = SegmentNaming.QueryPreferredRawName(target);
-
-            if (string.IsNullOrWhiteSpace(rawName))
-            {
-                return generalScopes[0];
-            }
-
-            // §8.2.3.5.1 stops at the first general where "a resolution is found" — a resolution being one
-            // whose Element also has the proper type for the context, here Redefinition::redefinedFeature,
-            // so any Feature qualifies and a non-Feature binding does not stop the walk. Selecting the
-            // first scope binding the name to the TARGET instead would skip an earlier general that
-            // shadows it, and a bare name emitted on that basis re-reads as the shadowing feature.
-            return generalScopes.FirstOrDefault(scope =>
-                this.ResolveSimpleNameInScope(scope, target, rawName, null, null, static element => element is IFeature)
-                    == SimpleNameResolution.Matched);
-        }
-
-        /// <summary>
-        /// Probes <paramref name="scope" />'s index for <paramref name="rawName" />. Mirrors the parser's
-        /// local resolution: the local referencer and the self-binding entry are excluded, candidates are
-        /// reduced to redefinition leaves (KerML §8.2.3.5.3 — at most one Membership per name), and the
-        /// name matches only when that leaf set is exactly the target.
-        /// </summary>
-        /// <param name="scope">The scope whose index is inspected.</param>
-        /// <param name="target">The element to look up.</param>
-        /// <param name="rawName">The simple-name lexical form to probe; must be non-blank.</param>
-        /// <param name="localRedefiner">Feature to exclude from the bucket, or <see langword="null" />.</param>
-        /// <param name="selfBinding">The binding the reference itself is, or <see langword="null" />.</param>
-        /// <param name="accept">Predicate deciding whether a bound element counts as the target, or <see langword="null" /> for reference identity.</param>
-        /// <returns>The resolution state.</returns>
-        private SimpleNameResolution ResolveSimpleNameInScope(INamespace scope, IElement target, string rawName, IFeature localRedefiner, SelfBinding selfBinding, Func<IElement, bool> accept = null)
-        {
-            var simpleNameIndex = this.index.GetSimpleNameIndex(scope);
-
-            if (!simpleNameIndex.TryGetValue(rawName, out var elements))
-            {
-                return SimpleNameResolution.NotBound;
-            }
-
-            accept ??= candidate => ReferenceEquals(candidate, target);
-
-            if (selfBinding != null && ReferenceEquals(scope, selfBinding.Scope))
-            {
-                var isBoundToOtherElement = elements.Any(element =>
-                    !accept(element) && !ReferenceEquals(element, localRedefiner));
-
-                if (isBoundToOtherElement)
+                if (resolved == null || (element is IFeature feature && this.QueryImpliedRedefinedFeatures(feature).Contains(resolved)))
                 {
-                    return SimpleNameResolution.Shadowed;
-                }
-
-                return this.BindsTargetIndependently(scope, rawName, target, selfBinding.Membership)
-                    ? SimpleNameResolution.Matched
-                    : SimpleNameResolution.NotBound;
-            }
-
-            var candidates = elements.Where(element => !ReferenceEquals(element, localRedefiner)).ToList();
-
-            if (candidates.Count == 0)
-            {
-                return SimpleNameResolution.NotBound;
-            }
-
-            if (candidates.Count == 1)
-            {
-                return accept(candidates[0])
-                    ? SimpleNameResolution.Matched
-                    : SimpleNameResolution.Shadowed;
-            }
-
-            candidates = NamespaceBindingIndex.PreferDirectlyOwnedOverInherited(scope, candidates);
-
-            var shadowed = new HashSet<IFeature>();
-
-            foreach (var candidate in candidates.OfType<IFeature>())
-            {
-                foreach (var redefined in candidate.AllRedefinedFeatures().Where(redefined => !ReferenceEquals(redefined, candidate)))
-                {
-                    shadowed.Add(redefined);
+                    return SegmentNaming.Escape(simpleName, this.language);
                 }
             }
 
-            IElement onlyLeaf = null;
-            var leafCount = 0;
+            var names = this.QueryNamesFromOutermost(element);
 
-            foreach (var element in candidates.Where(element => element is not IFeature feature || !shadowed.Contains(feature)))
+            if (names.Count != 0)
             {
-                leafCount++;
-
-                if (leafCount > 1)
-                {
-                    return SimpleNameResolution.Shadowed;
-                }
-
-                onlyLeaf = element;
+                return new NameCandidate(names).Write(this.language);
             }
 
-            return leafCount == 1 && accept(onlyLeaf)
-                ? SimpleNameResolution.Matched
-                : SimpleNameResolution.Shadowed;
-        }
-
-        /// <summary>
-        /// Determines whether <paramref name="scope" /> binds <paramref name="rawName" /> to
-        /// <paramref name="target" /> through a Membership OTHER than <paramref name="selfMembership" />,
-        /// the reference being emitted.
-        /// </summary>
-        /// <param name="scope">The scope to inspect.</param>
-        /// <param name="rawName">The simple-name lexical form.</param>
-        /// <param name="target">The referenced element.</param>
-        /// <param name="selfMembership">The Membership that IS the reference.</param>
-        /// <returns><see langword="true" /> when the binding survives without the reference itself.</returns>
-        /// <remarks>
-        /// A live query rather than index provenance; a source it fails to cover costs a longer name, never
-        /// an invalid one.
-        /// </remarks>
-        private bool BindsTargetIndependently(INamespace scope, string rawName, IElement target, IMembership selfMembership)
-        {
-            return this.QueryBindingMemberships(scope, false)
-                .Any(membership => !ReferenceEquals(membership, selfMembership) && BindsName(membership, rawName, target));
-        }
-
-        /// <summary>
-        /// Determines whether <paramref name="scope" /> binds <paramref name="rawName" /> to
-        /// <paramref name="target" /> among its VISIBLE Memberships — the test the parser applies to every
-        /// segment of a qualified name after the first.
-        /// </summary>
-        /// <param name="scope">The scope named by the preceding segment.</param>
-        /// <param name="rawName">The segment's simple-name lexical form.</param>
-        /// <param name="target">The element the segment must name.</param>
-        /// <returns><see langword="true" /> when the segment resolves visibly to the target.</returns>
-        /// <remarks>
-        /// <c>Namespace::resolve</c> resolves the FIRST segment with <c>resolveLocal</c> — the outward climb
-        /// over owned, imported and inherited Memberships of ANY visibility — but every following segment
-        /// with <c>resolveVisible</c>, i.e. <c>visibleMemberships(Set{}, false, false)</c>, which is public
-        /// only (KerML §8.2.3.5.3). The simple-name index cannot answer this: it is built with the
-        /// visibility filter of the path that REACHED the scope, and within the model that admits
-        /// everything. Emitting <c>A::b</c> for a <c>b</c> that is private in <c>A</c> would produce a name
-        /// no conformant parser resolves.
-        /// </remarks>
-        private bool BindsVisibly(INamespace scope, string rawName, IElement target)
-        {
-            return this.QueryBindingMemberships(scope, true)
-                .Any(membership => BindsName(membership, rawName, target));
-        }
-
-        /// <summary>
-        /// Enumerates the Memberships that give <paramref name="scope" /> its name bindings: owned,
-        /// imported, inherited, and those contributed by implied generals.
-        /// </summary>
-        /// <param name="scope">The scope whose bindings are collected.</param>
-        /// <param name="visibleOnly">Whether to keep only the bindings visible OUTSIDE the scope.</param>
-        /// <returns>The Memberships, with duplicates possible.</returns>
-        private List<IMembership> QueryBindingMemberships(INamespace scope, bool visibleOnly)
-        {
-            var memberships = new List<IMembership>(scope.ownedMembership.Where(ownedMember => ImportExpansion.PassesVisibilityFilter(ownedMember, visibleOnly)));
-
-            memberships.AddRange(ImportExpansion.QueryImportedMembershipsSafe(scope, visibleOnly));
-
-            if (scope is not IType type)
-            {
-                return memberships;
-            }
-
-            memberships.AddRange(ImportExpansion.QueryInheritedMemberships(type).Where(inheritedMember => ImportExpansion.PassesVisibilityFilter(inheritedMember, visibleOnly)));
-
-            var declaredSupertypes = type.AllSupertypes()
-                .Where(supertype => !ReferenceEquals(supertype, type))
-                .ToList();
-
-            foreach (var impliedGeneral in this.index.ResolutionGraph.QueryImpliedGeneralClosure(type, declaredSupertypes))
-            {
-                memberships.AddRange(impliedGeneral.ownedMembership
-                    .Where(ownedMember => ownedMember.Visibility != VisibilityKind.Private && ImportExpansion.PassesVisibilityFilter(ownedMember, visibleOnly)));
-
-                memberships.AddRange(ImportExpansion.QueryInheritedMemberships(impliedGeneral).Where(inheritedMember => ImportExpansion.PassesVisibilityFilter(inheritedMember, visibleOnly)));
-            }
-
-            return memberships;
-        }
-
-        /// <summary>
-        /// Determines whether <paramref name="membership" /> binds <paramref name="rawName" /> to
-        /// <paramref name="target" />, under either lexical form.
-        /// </summary>
-        /// <param name="membership">The Membership to test.</param>
-        /// <param name="rawName">The simple-name lexical form.</param>
-        /// <param name="target">The referenced element.</param>
-        /// <returns><see langword="true" /> when the membership binds the name to the target.</returns>
-        private static bool BindsName(IMembership membership, string rawName, IElement target)
-        {
-            if (membership?.MemberElement == null || !ReferenceEquals(membership.MemberElement, target))
-            {
-                return false;
-            }
-
-            var (shortName, longName) = SegmentNaming.QueryMembershipNames(membership, target);
-
-            return string.Equals(shortName, rawName, StringComparison.Ordinal)
-                   || string.Equals(longName, rawName, StringComparison.Ordinal);
+            return simpleName == null ? string.Empty : SegmentNaming.Escape(simpleName, this.language);
         }
     }
 }

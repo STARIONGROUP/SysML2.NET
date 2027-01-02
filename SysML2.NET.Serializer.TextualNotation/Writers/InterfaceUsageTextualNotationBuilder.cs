@@ -35,20 +35,15 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// </remarks>
         private static void BuildInterfaceUsageDeclarationHandCoded(IInterfaceUsage poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            var ownedRelationshipCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelationship", poco.OwnedRelationship);
+            var hasInterfacePart = poco.OwnedRelationship.OfType<IEndFeatureMembership>().Count() != 0;
 
-            var hasDeclaration = !string.IsNullOrWhiteSpace(poco.DeclaredShortName)
-                                 || !string.IsNullOrWhiteSpace(poco.DeclaredName)
-                                 || ownedRelationshipCursor.Current is ISpecialization
-                                 || ownedRelationshipCursor.Current is IConjugation;
-
-            if (hasDeclaration)
+            if (poco.HasFeatureDeclaration(writerContext) || !hasInterfacePart)
             {
                 // Alt 1: UsageDeclaration ValuePart? ('connect' InterfacePart)?
                 UsageTextualNotationBuilder.BuildUsageDeclaration(poco, writerContext, stringBuilder);
                 FeatureTextualNotationBuilder.BuildValuePart(poco, writerContext, stringBuilder);
 
-                if (poco.OwnedRelationship.OfType<IEndFeatureMembership>().Any())
+                if (hasInterfacePart)
                 {
                     stringBuilder.Append("connect ");
                     BuildInterfacePart(poco, writerContext, stringBuilder);

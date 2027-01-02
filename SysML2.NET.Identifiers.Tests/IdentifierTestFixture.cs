@@ -49,6 +49,24 @@ namespace SysML2.NET.Identifiers.Tests
         }
 
         [Test]
+        public void VerifyCreateVersion5()
+        {
+            var dnsNamespace = new Guid("6ba7b810-9dad-11d1-80b4-00c04fd430c8");
+            var package = Identifier.CreateVersion5(Identifier.UrlNamespace, "https://www.omg.org/spec/KerML/Base");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(Identifier.CreateVersion5(dnsNamespace, "python.org"), Is.EqualTo(new Guid("886313e1-3b8a-5372-9b90-0c9aee199e5d")));
+                Assert.That(package, Is.EqualTo(new Guid("cdd5d1e3-fe4b-52bd-8a01-51a53f22ba47")));
+                Assert.That(Identifier.CreateVersion5(package, "Base::Anything"), Is.EqualTo(new Guid("d5b4e7df-e644-5f2f-b95e-cf6f1f6c076d")));
+                Assert.That(Identifier.CreateVersion5(package, "Base::Anything"), Is.Not.EqualTo(Identifier.CreateVersion5(package, "Base::anything")));
+                Assert.That(Identifier.CreateVersion5(package, string.Empty).ToString()[14], Is.EqualTo('5'));
+                Assert.That(VariantDigits, Does.Contain(Identifier.CreateVersion5(package, string.Empty).ToString()[19]));
+                Assert.That(() => Identifier.CreateVersion5(package, null), Throws.TypeOf<ArgumentNullException>());
+            }
+        }
+
+        [Test]
         public void VerifyCreateVersion7()
         {
             var timestamp = DateTimeOffset.FromUnixTimeMilliseconds(0x0123_4567_89AB);

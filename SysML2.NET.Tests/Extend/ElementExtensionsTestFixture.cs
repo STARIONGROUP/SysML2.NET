@@ -306,6 +306,9 @@ namespace SysML2.NET.Tests.Extend
 
             element.DeclaredName = "non basic";
             Assert.That(element.ComputeEscapedNameOperation, Is.EqualTo("\'non basic\'"));
+
+            element.DeclaredName = "if";
+            Assert.That(element.ComputeEscapedNameOperation, Is.EqualTo("if"));
         }
 
         [Test]

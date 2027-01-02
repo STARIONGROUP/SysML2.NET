@@ -49,7 +49,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
                     if (ownedRelationshipCursor.Current is IParameterMembership argumentExpressionMember)
                     {
-                        ParameterMembershipTextualNotationBuilder.BuildArgumentExpressionMember(argumentExpressionMember, writerContext, stringBuilder);
+                        ParameterMembershipTextualNotationBuilder.BuildSysMLArgumentExpressionMember(argumentExpressionMember, writerContext, stringBuilder);
                         ownedRelationshipCursor.Move();
                     }
 

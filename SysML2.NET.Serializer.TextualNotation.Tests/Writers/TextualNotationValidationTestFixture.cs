@@ -231,6 +231,12 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
 
             var expectedContent = await File.ReadAllTextAsync(expectedFilePath);
             Assert.That(expectedContent, Is.EqualTo(textualNotation));
+
+            var writer = new TextualNotationWriter(
+                createImpliedRelationshipProvider: this.serviceProvider.GetRequiredService<IImpliedRelationshipProviderFactory>().Create,
+                fixedLibraries: new FixedLibraries(readResult.ReferencedNamespaces));
+
+            Assert.That(writer.Write(rootNamespace, new TextualNotationWriterOptions { EmitOperatorParentheses = true }), Is.EqualTo(textualNotation));
         }
     }
 }

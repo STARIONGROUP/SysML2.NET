@@ -218,3 +218,7 @@ dotnet_diagnostic.CS1584.severity = none
 dotnet_diagnostic.CS1658.severity = none
 # Disable CA1815: generated value types carry data only; equality semantics are not part of their contract
 dotnet_diagnostic.CA1815.severity = none
+
+[*.Tests/**.cs]
+# Disable CA1861: an expected value is easier to read beside its assertion than in a static field
+dotnet_diagnostic.CA1861.severity = none

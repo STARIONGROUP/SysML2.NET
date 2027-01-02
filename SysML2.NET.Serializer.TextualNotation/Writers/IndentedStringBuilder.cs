@@ -12,7 +12,8 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     using System.Collections.Generic;
     using System.Text;
 
-    using SysML2.NET.LexicalRules;
+    using SysML2.NET.Serializer.TextualNotation.NameResolution;
+    using SysML2.NET.Serializer.TextualNotation.Readers;
 
     /// <summary>
     /// A thin wrapper around <see cref="StringBuilder"/> that produces an indentation-aware,
@@ -78,6 +79,27 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// (<i>Intro to the SysML v2 Language — Textual Notation</i>, SST).
         /// </summary>
         private const string IndentUnit = "    ";
+
+        /// <summary>
+        /// The language whose reserved keywords keep their space before an opening parenthesis.
+        /// </summary>
+        private readonly TextualNotationLanguage language;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="IndentedStringBuilder"/> class that spaces the text as SysML.
+        /// </summary>
+        public IndentedStringBuilder() : this(TextualNotationLanguage.SysML)
+        {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="IndentedStringBuilder"/> class.
+        /// </summary>
+        /// <param name="language">The language that is written, which decides the spacing after its reserved keywords only.</param>
+        public IndentedStringBuilder(TextualNotationLanguage language)
+        {
+            this.language = language;
+        }
 
         /// <summary>
         /// Terminals whose canonical SST form has NO space before but DO have a space after
@@ -501,7 +523,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// it introduces a grouped or n-ary construct and keeps its separating space
         /// (<c>connect (a, b, c)</c>, <c>not (x or y)</c>, <c>= (1, 2, 3)</c>).</para>
         /// <para>The distinction is exactly "is the preceding word a reserved keyword", which
-        /// <see cref="Keywords.ReservedKeywords"/> already answers — so no grammar-rule knowledge is needed
+        /// <see cref="SegmentNaming.IsReservedKeyword"/> answers for the language written — so no grammar-rule knowledge is needed
         /// here. A trailing <c>'</c> counts as part of a name so that a call on an unrestricted name
         /// (<c>'my func'(x)</c>) is treated like any other call.</para>
         /// </summary>
@@ -545,7 +567,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             var precedingToken = this.builder.ToString(startOfPrecedingToken, endOfPrecedingToken - startOfPrecedingToken);
 
-            return !Keywords.ReservedKeywords.Contains(precedingToken);
+            return !SegmentNaming.IsReservedKeyword(precedingToken, this.language);
         }
 
         /// <summary>

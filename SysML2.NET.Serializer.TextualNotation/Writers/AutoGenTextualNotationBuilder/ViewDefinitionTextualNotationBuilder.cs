@@ -71,7 +71,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             }
             else if (ownedRelationshipCursor.Current is SysML2.NET.Core.POCO.Kernel.Packages.IElementFilterMembership elementFilterMembership)
             {
-                ElementFilterMembershipTextualNotationBuilder.BuildElementFilterMember(elementFilterMembership, writerContext, stringBuilder);
+                ElementFilterMembershipTextualNotationBuilder.BuildSysMLElementFilterMember(elementFilterMembership, writerContext, stringBuilder);
                 ownedRelationshipCursor.Move();
             }
             else

@@ -24,8 +24,28 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
     public static partial class {{this.Context.Name}}TextualNotationBuilder
     {
         {{#each this.Rules as | rule | }}
+            {{#if (RulesHelper.HasKerMLVariant rule ../this.Rules)}}
             /// <summary>
-            /// Builds the Textual Notation string for the rule {{Rule.RuleName}}
+            /// Builds the Textual Notation string for the rule {{rule.RuleName}} in the language that is written
+            /// </summary>
+            /// <param name="poco">The <see cref="{{ #NamedElement.WriteFullyQualifiedTypeName ../this.Context }}" /> from which the rule should be build</param>
+            /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+            /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+            public static void Build{{rule.RuleName}}({{ #NamedElement.WriteFullyQualifiedTypeName ../this.Context }} poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+            {
+                if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+                {
+                    BuildKerML{{rule.RuleName}}(poco, writerContext, stringBuilder);
+                }
+                else
+                {
+                    {{RulesHelper.WriteBuilderMethodName rule ../this.AllRules}}(poco, writerContext, stringBuilder);
+                }
+            }
+
+            {{/if}}
+            /// <summary>
+            /// {{RulesHelper.WriteRuleSummary rule ../this.AllRules}}
             /// <para>{{Rule.RawRule}}</para>
             /// </summary>
             /// <param name="poco">The <see cref="{{ #NamedElement.WriteFullyQualifiedTypeName ../this.Context }}" /> from which the rule should be build</param>
@@ -34,7 +54,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             {{#if (RulesHelper.IsRuleUnreachable rule.RuleName ../this.UnreachableRuleNames)}}
             [GrammarUnreachable("No production in the effective SysML v2 textual grammar (SysML definitions override same-named KerML ones) references this rule, so it can never be reached from RootNamespace.")]
             {{/if}}
-            public static void Build{{rule.RuleName}}({{ #NamedElement.WriteFullyQualifiedTypeName ../this.Context }} poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+            public static void {{RulesHelper.WriteBuilderMethodName rule ../this.AllRules}}({{ #NamedElement.WriteFullyQualifiedTypeName ../this.Context }} poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
             {
                 {{RulesHelper.WriteRule rule ../this.Context ../this.AllRules}}
             }

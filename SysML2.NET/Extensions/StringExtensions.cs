@@ -9,8 +9,9 @@
 
 namespace SysML2.NET.Extensions
 {
+    using System;
+    using System.Linq;
     using System.Text;
-    using System.Text.RegularExpressions;
 
     using SysML2.NET.LexicalRules;
 
@@ -26,7 +27,23 @@ namespace SysML2.NET.Extensions
         /// <returns><c>true</c> if the name is a basic name, <c>false</c> otherwise</returns>
         public static bool QueryIsValidBasicName(this string name)
         {
-            return Regex.IsMatch(name, "^[a-zA-Z_][a-zA-Z0-9_]*$") && !Keywords.ReservedKeywords.Contains(name);
+            return name.QueryHasBasicNameForm() && !Keywords.ReservedKeywords.Contains(name);
+        }
+
+        /// <summary>
+        /// Queries whether a name has the form of a basic name (KerML §8.2.2.3), which a reserved keyword has as well.
+        /// </summary>
+        /// <param name="name">The name.</param>
+        /// <returns><c>true</c> when the name consists of letters, digits and underscores and does not start with a digit.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="name" /> is <c>null</c>.</exception>
+        public static bool QueryHasBasicNameForm(this string name)
+        {
+            if (name == null)
+            {
+                throw new ArgumentNullException(nameof(name));
+            }
+
+            return name.Length > 0 && name[0] is not (>= '0' and <= '9') && name.All(IsBasicNameCharacter);
         }
 
         /// <summary>
@@ -163,6 +180,16 @@ namespace SysML2.NET.Extensions
             }
 
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Queries whether a character can occur in a basic name (KerML §8.2.2.3).
+        /// </summary>
+        /// <param name="character">The character.</param>
+        /// <returns><c>true</c> when the character is an ASCII letter, a digit or an underscore.</returns>
+        private static bool IsBasicNameCharacter(char character)
+        {
+            return character is (>= 'a' and <= 'z') or (>= 'A' and <= 'Z') or (>= '0' and <= '9') or '_';
         }
     }
 }

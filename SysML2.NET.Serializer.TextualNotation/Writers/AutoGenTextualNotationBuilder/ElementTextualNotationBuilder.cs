@@ -36,7 +36,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (!string.IsNullOrWhiteSpace(poco.DeclaredShortName))
             {
                 stringBuilder.Append("<");
-                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredShortName);
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredShortName, writerContext);
                 stringBuilder.Append(">");
                 stringBuilder.Append(' ');
             }
@@ -44,7 +44,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
 
             if (!string.IsNullOrWhiteSpace(poco.DeclaredName))
             {
-                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName);
+                SharedTextualNotationBuilder.AppendName(stringBuilder, poco.DeclaredName, writerContext);
             }
 
 
@@ -140,158 +140,353 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
                     DefinitionTextualNotationBuilder.BuildExtendedDefinition(pocoDefinition, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Packages.ILibraryPackage pocoLibraryPackage:
-                    LibraryPackageTextualNotationBuilder.BuildLibraryPackage(pocoLibraryPackage, writerContext, stringBuilder);
+                    LibraryPackageTextualNotationBuilder.BuildSysMLLibraryPackage(pocoLibraryPackage, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Packages.IPackage pocoPackage:
-                    PackageTextualNotationBuilder.BuildPackage(pocoPackage, writerContext, stringBuilder);
+                    PackageTextualNotationBuilder.BuildSysMLPackage(pocoPackage, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Root.Dependencies.IDependency pocoDependency:
-                    DependencyTextualNotationBuilder.BuildDependency(pocoDependency, writerContext, stringBuilder);
+                    DependencyTextualNotationBuilder.BuildSysMLDependency(pocoDependency, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement pocoAnnotatingElement:
-                    AnnotatingElementTextualNotationBuilder.BuildAnnotatingElement(pocoAnnotatingElement, writerContext, stringBuilder);
+                    AnnotatingElementTextualNotationBuilder.BuildSysMLAnnotatingElement(pocoAnnotatingElement, writerContext, stringBuilder);
                     break;
             }
 
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule OwnedRelatedElement
+        /// Builds the Textual Notation string for the rule OwnedRelatedElement in the language that is written
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Elements.IElement" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildOwnedRelatedElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLOwnedRelatedElement(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLOwnedRelatedElement(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule OwnedRelatedElement when SysML is written
         /// <para>OwnedRelatedElement:Element=NonFeatureElement|FeatureElement</para>
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Elements.IElement" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         [GrammarUnreachable("No production in the effective SysML v2 textual grammar (SysML definitions override same-named KerML ones) references this rule, so it can never be reached from RootNamespace.")]
-        public static void BuildOwnedRelatedElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        public static void BuildSysMLOwnedRelatedElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
             switch (poco)
             {
                 case SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange pocoMultiplicityRange:
-                    BuildNonFeatureElement(pocoMultiplicityRange, writerContext, stringBuilder);
+                    BuildSysMLNonFeatureElement(pocoMultiplicityRange, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Types.IMultiplicity pocoMultiplicity:
-                    BuildNonFeatureElement(pocoMultiplicity, writerContext, stringBuilder);
+                    BuildSysMLNonFeatureElement(pocoMultiplicity, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Features.IFeature pocoFeature:
-                    FeatureTextualNotationBuilder.BuildFeatureElement(pocoFeature, writerContext, stringBuilder);
+                    FeatureTextualNotationBuilder.BuildSysMLFeatureElement(pocoFeature, writerContext, stringBuilder);
                     break;
                 default:
-                    BuildNonFeatureElement(poco, writerContext, stringBuilder);
+                    BuildSysMLNonFeatureElement(poco, writerContext, stringBuilder);
                     break;
             }
 
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule MemberElement
-        /// <para>MemberElement:Element=AnnotatingElement|NonFeatureElement</para>
+        /// Builds the Textual Notation string for the rule MemberElement in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Elements.IElement" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildMemberElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLMemberElement(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLMemberElement(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule MemberElement when SysML is written
+        /// <para>MemberElement:Element=AnnotatingElement|NonFeatureElement</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Elements.IElement" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLMemberElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             switch (poco)
             {
                 case SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement pocoAnnotatingElement:
-                    AnnotatingElementTextualNotationBuilder.BuildAnnotatingElement(pocoAnnotatingElement, writerContext, stringBuilder);
+                    AnnotatingElementTextualNotationBuilder.BuildSysMLAnnotatingElement(pocoAnnotatingElement, writerContext, stringBuilder);
                     break;
                 default:
-                    BuildNonFeatureElement(poco, writerContext, stringBuilder);
+                    BuildSysMLNonFeatureElement(poco, writerContext, stringBuilder);
                     break;
             }
 
         }
 
         /// <summary>
-        /// Builds the Textual Notation string for the rule NonFeatureElement
-        /// <para>NonFeatureElement:Element=Dependency|Namespace|Type|Classifier|DataType|Class|Structure|Metaclass|Association|AssociationStructure|Interaction|Behavior|Function|Predicate|Multiplicity|Package|LibraryPackage|Specialization|Conjugation|Subclassification|Disjoining|FeatureInverting|FeatureTyping|Subsetting|Redefinition|TypeFeaturing</para>
+        /// Builds the Textual Notation string for the rule NonFeatureElement in the language that is written
         /// </summary>
         /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Elements.IElement" /> from which the rule should be build</param>
         /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildNonFeatureElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
+            if (writerContext.Language == SysML2.NET.Serializer.TextualNotation.Readers.TextualNotationLanguage.KerML)
+            {
+                BuildKerMLNonFeatureElement(poco, writerContext, stringBuilder);
+            }
+            else
+            {
+                BuildSysMLNonFeatureElement(poco, writerContext, stringBuilder);
+            }
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule NonFeatureElement when SysML is written
+        /// <para>NonFeatureElement:Element=Dependency|Namespace|Type|Classifier|DataType|Class|Structure|Metaclass|Association|AssociationStructure|Interaction|Behavior|Function|Predicate|Multiplicity|Package|LibraryPackage|Specialization|Conjugation|Subclassification|Disjoining|FeatureInverting|FeatureTyping|Subsetting|Redefinition|TypeFeaturing</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Elements.IElement" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildSysMLNonFeatureElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
             switch (poco)
             {
                 case SysML2.NET.Core.POCO.Kernel.Associations.IAssociationStructure pocoAssociationStructure:
-                    AssociationStructureTextualNotationBuilder.BuildAssociationStructure(pocoAssociationStructure, writerContext, stringBuilder);
+                    AssociationStructureTextualNotationBuilder.BuildSysMLAssociationStructure(pocoAssociationStructure, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Interactions.IInteraction pocoInteraction:
-                    InteractionTextualNotationBuilder.BuildInteraction(pocoInteraction, writerContext, stringBuilder);
+                    InteractionTextualNotationBuilder.BuildSysMLInteraction(pocoInteraction, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Functions.IPredicate pocoPredicate:
-                    PredicateTextualNotationBuilder.BuildPredicate(pocoPredicate, writerContext, stringBuilder);
+                    PredicateTextualNotationBuilder.BuildSysMLPredicate(pocoPredicate, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Metadata.IMetaclass pocoMetaclass:
-                    MetaclassTextualNotationBuilder.BuildMetaclass(pocoMetaclass, writerContext, stringBuilder);
+                    MetaclassTextualNotationBuilder.BuildSysMLMetaclass(pocoMetaclass, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Functions.IFunction pocoFunction:
-                    FunctionTextualNotationBuilder.BuildFunction(pocoFunction, writerContext, stringBuilder);
+                    FunctionTextualNotationBuilder.BuildSysMLFunction(pocoFunction, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Structures.IStructure pocoStructure:
-                    StructureTextualNotationBuilder.BuildStructure(pocoStructure, writerContext, stringBuilder);
+                    StructureTextualNotationBuilder.BuildSysMLStructure(pocoStructure, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Associations.IAssociation pocoAssociation:
-                    AssociationTextualNotationBuilder.BuildAssociation(pocoAssociation, writerContext, stringBuilder);
+                    AssociationTextualNotationBuilder.BuildSysMLAssociation(pocoAssociation, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Behaviors.IBehavior pocoBehavior:
-                    BehaviorTextualNotationBuilder.BuildBehavior(pocoBehavior, writerContext, stringBuilder);
+                    BehaviorTextualNotationBuilder.BuildSysMLBehavior(pocoBehavior, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.DataTypes.IDataType pocoDataType:
-                    DataTypeTextualNotationBuilder.BuildDataType(pocoDataType, writerContext, stringBuilder);
+                    DataTypeTextualNotationBuilder.BuildSysMLDataType(pocoDataType, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Classes.IClass pocoClass:
-                    ClassTextualNotationBuilder.BuildClass(pocoClass, writerContext, stringBuilder);
+                    ClassTextualNotationBuilder.BuildSysMLClass(pocoClass, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Types.IMultiplicity pocoMultiplicity:
-                    MultiplicityTextualNotationBuilder.BuildMultiplicity(pocoMultiplicity, writerContext, stringBuilder);
+                    MultiplicityTextualNotationBuilder.BuildSysMLMultiplicity(pocoMultiplicity, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Features.IRedefinition pocoRedefinition:
-                    RedefinitionTextualNotationBuilder.BuildRedefinition(pocoRedefinition, writerContext, stringBuilder);
+                    RedefinitionTextualNotationBuilder.BuildSysMLRedefinition(pocoRedefinition, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Classifiers.IClassifier pocoClassifier:
-                    ClassifierTextualNotationBuilder.BuildClassifier(pocoClassifier, writerContext, stringBuilder);
+                    ClassifierTextualNotationBuilder.BuildSysMLClassifier(pocoClassifier, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Packages.ILibraryPackage pocoLibraryPackage:
-                    LibraryPackageTextualNotationBuilder.BuildLibraryPackage(pocoLibraryPackage, writerContext, stringBuilder);
+                    LibraryPackageTextualNotationBuilder.BuildSysMLLibraryPackage(pocoLibraryPackage, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Classifiers.ISubclassification pocoSubclassification:
-                    SubclassificationTextualNotationBuilder.BuildSubclassification(pocoSubclassification, writerContext, stringBuilder);
+                    SubclassificationTextualNotationBuilder.BuildSysMLSubclassification(pocoSubclassification, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Features.IFeatureTyping pocoFeatureTyping:
-                    FeatureTypingTextualNotationBuilder.BuildFeatureTyping(pocoFeatureTyping, writerContext, stringBuilder);
+                    FeatureTypingTextualNotationBuilder.BuildSysMLFeatureTyping(pocoFeatureTyping, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Features.ISubsetting pocoSubsetting:
-                    SubsettingTextualNotationBuilder.BuildSubsetting(pocoSubsetting, writerContext, stringBuilder);
+                    SubsettingTextualNotationBuilder.BuildSysMLSubsetting(pocoSubsetting, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Root.Dependencies.IDependency pocoDependency:
-                    DependencyTextualNotationBuilder.BuildDependency(pocoDependency, writerContext, stringBuilder);
+                    DependencyTextualNotationBuilder.BuildSysMLDependency(pocoDependency, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Types.IType pocoType:
-                    TypeTextualNotationBuilder.BuildType(pocoType, writerContext, stringBuilder);
+                    TypeTextualNotationBuilder.BuildSysMLType(pocoType, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Kernel.Packages.IPackage pocoPackage:
-                    PackageTextualNotationBuilder.BuildPackage(pocoPackage, writerContext, stringBuilder);
+                    PackageTextualNotationBuilder.BuildSysMLPackage(pocoPackage, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Types.ISpecialization pocoSpecialization:
-                    SpecializationTextualNotationBuilder.BuildSpecialization(pocoSpecialization, writerContext, stringBuilder);
+                    SpecializationTextualNotationBuilder.BuildSysMLSpecialization(pocoSpecialization, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Types.IConjugation pocoConjugation:
-                    ConjugationTextualNotationBuilder.BuildConjugation(pocoConjugation, writerContext, stringBuilder);
+                    ConjugationTextualNotationBuilder.BuildSysMLConjugation(pocoConjugation, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Types.IDisjoining pocoDisjoining:
-                    DisjoiningTextualNotationBuilder.BuildDisjoining(pocoDisjoining, writerContext, stringBuilder);
+                    DisjoiningTextualNotationBuilder.BuildSysMLDisjoining(pocoDisjoining, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Features.IFeatureInverting pocoFeatureInverting:
-                    FeatureInvertingTextualNotationBuilder.BuildFeatureInverting(pocoFeatureInverting, writerContext, stringBuilder);
+                    FeatureInvertingTextualNotationBuilder.BuildSysMLFeatureInverting(pocoFeatureInverting, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Core.Features.ITypeFeaturing pocoTypeFeaturing:
-                    TypeFeaturingTextualNotationBuilder.BuildTypeFeaturing(pocoTypeFeaturing, writerContext, stringBuilder);
+                    TypeFeaturingTextualNotationBuilder.BuildSysMLTypeFeaturing(pocoTypeFeaturing, writerContext, stringBuilder);
                     break;
                 case SysML2.NET.Core.POCO.Root.Namespaces.INamespace pocoNamespace:
-                    NamespaceTextualNotationBuilder.BuildNamespace(pocoNamespace, writerContext, stringBuilder);
+                    NamespaceTextualNotationBuilder.BuildSysMLNamespace(pocoNamespace, writerContext, stringBuilder);
+                    break;
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule OwnedRelatedElement when KerML is written
+        /// <para>OwnedRelatedElement:Element=NonFeatureElement|FeatureElement</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Elements.IElement" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLOwnedRelatedElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            switch (poco)
+            {
+                case SysML2.NET.Core.POCO.Kernel.Multiplicities.IMultiplicityRange pocoMultiplicityRange:
+                    BuildKerMLNonFeatureElement(pocoMultiplicityRange, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Types.IMultiplicity pocoMultiplicity:
+                    BuildKerMLNonFeatureElement(pocoMultiplicity, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Features.IFeature pocoFeature:
+                    FeatureTextualNotationBuilder.BuildKerMLFeatureElement(pocoFeature, writerContext, stringBuilder);
+                    break;
+                default:
+                    BuildKerMLNonFeatureElement(poco, writerContext, stringBuilder);
+                    break;
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule MemberElement when KerML is written
+        /// <para>MemberElement:Element=AnnotatingElement|NonFeatureElement</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Elements.IElement" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLMemberElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            switch (poco)
+            {
+                case SysML2.NET.Core.POCO.Root.Annotations.IAnnotatingElement pocoAnnotatingElement:
+                    AnnotatingElementTextualNotationBuilder.BuildKerMLAnnotatingElement(pocoAnnotatingElement, writerContext, stringBuilder);
+                    break;
+                default:
+                    BuildKerMLNonFeatureElement(poco, writerContext, stringBuilder);
+                    break;
+            }
+
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule NonFeatureElement when KerML is written
+        /// <para>NonFeatureElement:Element=Dependency|Namespace|Type|Classifier|DataType|Class|Structure|Metaclass|Association|AssociationStructure|Interaction|Behavior|Function|Predicate|Multiplicity|Package|LibraryPackage|Specialization|Conjugation|Subclassification|Disjoining|FeatureInverting|FeatureTyping|Subsetting|Redefinition|TypeFeaturing</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Root.Elements.IElement" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLNonFeatureElement(SysML2.NET.Core.POCO.Root.Elements.IElement poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            switch (poco)
+            {
+                case SysML2.NET.Core.POCO.Kernel.Associations.IAssociationStructure pocoAssociationStructure:
+                    AssociationStructureTextualNotationBuilder.BuildKerMLAssociationStructure(pocoAssociationStructure, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Interactions.IInteraction pocoInteraction:
+                    InteractionTextualNotationBuilder.BuildKerMLInteraction(pocoInteraction, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Functions.IPredicate pocoPredicate:
+                    PredicateTextualNotationBuilder.BuildKerMLPredicate(pocoPredicate, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Metadata.IMetaclass pocoMetaclass:
+                    MetaclassTextualNotationBuilder.BuildKerMLMetaclass(pocoMetaclass, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Functions.IFunction pocoFunction:
+                    FunctionTextualNotationBuilder.BuildKerMLFunction(pocoFunction, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Structures.IStructure pocoStructure:
+                    StructureTextualNotationBuilder.BuildKerMLStructure(pocoStructure, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Associations.IAssociation pocoAssociation:
+                    AssociationTextualNotationBuilder.BuildKerMLAssociation(pocoAssociation, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Behaviors.IBehavior pocoBehavior:
+                    BehaviorTextualNotationBuilder.BuildKerMLBehavior(pocoBehavior, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.DataTypes.IDataType pocoDataType:
+                    DataTypeTextualNotationBuilder.BuildKerMLDataType(pocoDataType, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Classes.IClass pocoClass:
+                    ClassTextualNotationBuilder.BuildKerMLClass(pocoClass, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Types.IMultiplicity pocoMultiplicity:
+                    MultiplicityTextualNotationBuilder.BuildKerMLMultiplicity(pocoMultiplicity, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Features.IRedefinition pocoRedefinition:
+                    RedefinitionTextualNotationBuilder.BuildKerMLRedefinition(pocoRedefinition, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Classifiers.IClassifier pocoClassifier:
+                    ClassifierTextualNotationBuilder.BuildKerMLClassifier(pocoClassifier, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Packages.ILibraryPackage pocoLibraryPackage:
+                    LibraryPackageTextualNotationBuilder.BuildKerMLLibraryPackage(pocoLibraryPackage, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Classifiers.ISubclassification pocoSubclassification:
+                    SubclassificationTextualNotationBuilder.BuildKerMLSubclassification(pocoSubclassification, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Features.IFeatureTyping pocoFeatureTyping:
+                    FeatureTypingTextualNotationBuilder.BuildKerMLFeatureTyping(pocoFeatureTyping, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Features.ISubsetting pocoSubsetting:
+                    SubsettingTextualNotationBuilder.BuildKerMLSubsetting(pocoSubsetting, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Root.Dependencies.IDependency pocoDependency:
+                    DependencyTextualNotationBuilder.BuildKerMLDependency(pocoDependency, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Types.IType pocoType:
+                    TypeTextualNotationBuilder.BuildKerMLType(pocoType, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Kernel.Packages.IPackage pocoPackage:
+                    PackageTextualNotationBuilder.BuildKerMLPackage(pocoPackage, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Types.ISpecialization pocoSpecialization:
+                    SpecializationTextualNotationBuilder.BuildKerMLSpecialization(pocoSpecialization, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Types.IConjugation pocoConjugation:
+                    ConjugationTextualNotationBuilder.BuildKerMLConjugation(pocoConjugation, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Types.IDisjoining pocoDisjoining:
+                    DisjoiningTextualNotationBuilder.BuildKerMLDisjoining(pocoDisjoining, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Features.IFeatureInverting pocoFeatureInverting:
+                    FeatureInvertingTextualNotationBuilder.BuildKerMLFeatureInverting(pocoFeatureInverting, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Core.Features.ITypeFeaturing pocoTypeFeaturing:
+                    TypeFeaturingTextualNotationBuilder.BuildKerMLTypeFeaturing(pocoTypeFeaturing, writerContext, stringBuilder);
+                    break;
+                case SysML2.NET.Core.POCO.Root.Namespaces.INamespace pocoNamespace:
+                    NamespaceTextualNotationBuilder.BuildKerMLNamespace(pocoNamespace, writerContext, stringBuilder);
                     break;
             }
 

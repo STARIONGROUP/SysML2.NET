@@ -31,6 +31,13 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             if (poco.OwnedRelatedElement.Contains(poco.ImportedNamespace) && poco.ImportedNamespace is IPackage filterPackage)
             {
                 PackageTextualNotationBuilder.BuildFilterPackage(filterPackage, writerContext, stringBuilder);
+
+                var ownedRelatedElementCursor = writerContext.CursorCache.GetOrCreateCursor(poco.Id, "ownedRelatedElement", poco.OwnedRelatedElement);
+
+                if (ReferenceEquals(ownedRelatedElementCursor.Current, filterPackage))
+                {
+                    ownedRelatedElementCursor.Move();
+                }
             }
             else if (poco.ImportedNamespace != null)
             {

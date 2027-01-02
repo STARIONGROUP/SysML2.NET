@@ -28,6 +28,20 @@ namespace SysML2.NET.Semantics.Implied
     public class ImpliedSpecializationReducer : IImpliedSpecializationReducer
     {
         /// <summary>
+        /// Answers the questions about the general Types.
+        /// </summary>
+        private readonly ITypeQueries typeQueries;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ImpliedSpecializationReducer" /> class.
+        /// </summary>
+        /// <param name="typeQueries">Answers the questions about the general Types, or <c>null</c> to answer them from the model each time.</param>
+        public ImpliedSpecializationReducer(ITypeQueries typeQueries = null)
+        {
+            this.typeQueries = typeQueries ?? new TypeQueries();
+        }
+
+        /// <summary>
         /// Reduces the candidate implied Specializations of a Type to the non-redundant set.
         /// </summary>
         /// <param name="type">The Type the candidates were computed for.</param>
@@ -62,7 +76,7 @@ namespace SysML2.NET.Semantics.Implied
                     continue;
                 }
 
-                if (IsSupersededBy(candidate.General, declaredGenerals))
+                if (this.IsSupersededBy(candidate.General, declaredGenerals))
                 {
                     continue;
                 }
@@ -77,7 +91,7 @@ namespace SysML2.NET.Semantics.Implied
             // excluded from the comparison, since AllSupertypes includes the Type itself and would
             // otherwise make every candidate supersede itself.
             return retained
-                .Where(candidate => !IsStrictlySupersededBy(candidate.General, retainedGenerals))
+                .Where(candidate => !this.IsStrictlySupersededBy(candidate.General, retainedGenerals))
                 .ToList();
         }
 
@@ -88,10 +102,10 @@ namespace SysML2.NET.Semantics.Implied
         /// <param name="candidateGeneral">The general Type of the candidate Specialization.</param>
         /// <param name="generals">The general Types to test against.</param>
         /// <returns>True when one of <paramref name="generals" /> is the same Type or a subtype of it.</returns>
-        private static bool IsSupersededBy(IType candidateGeneral, IReadOnlyList<IType> generals)
+        private bool IsSupersededBy(IType candidateGeneral, IReadOnlyList<IType> generals)
         {
             return generals.Any(general => general == candidateGeneral
-                                           || (general != null && general.AllSupertypes().Contains(candidateGeneral)));
+                                           || (general != null && this.typeQueries.QueryAllSupertypes(general).Contains(candidateGeneral)));
         }
 
         /// <summary>
@@ -101,11 +115,11 @@ namespace SysML2.NET.Semantics.Implied
         /// <param name="candidateGeneral">The general Type of the candidate Specialization.</param>
         /// <param name="generals">The general Types to test against, which may include the candidate's own.</param>
         /// <returns>True when a different Type in <paramref name="generals" /> is a strict subtype of it.</returns>
-        private static bool IsStrictlySupersededBy(IType candidateGeneral, IReadOnlyList<IType> generals)
+        private bool IsStrictlySupersededBy(IType candidateGeneral, IReadOnlyList<IType> generals)
         {
             return generals
                 .Where(general => general != null && general != candidateGeneral)
-                .Any(general => general.AllSupertypes().Contains(candidateGeneral));
+                .Any(general => this.typeQueries.QueryAllSupertypes(general).Contains(candidateGeneral));
         }
     }
 }

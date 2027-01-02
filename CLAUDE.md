@@ -98,7 +98,7 @@ Files marked `THIS IS AN AUTOMATICALLY GENERATED FILE. ANY MANUAL CHANGES WILL B
 
 Favour duplicated, statically-defined generated methods over reflection-based code. To add a metaclass: update the XMI, then run the generators.
 
-When working on the grammar/textual-notation generator (`SysML2.NET.CodeGenerator/HandleBarHelpers/RulesHelper.cs`), read `SysML2.NET.CodeGenerator/GRAMMAR.md` for the KEBNF model, cursor/builder conventions, and existing code-gen patterns.
+When working on the grammar/textual-notation generator (`RulesHelper.cs` and `RuleProcessor*.cs` in `SysML2.NET.CodeGenerator/HandleBarHelpers/`), read `SysML2.NET.CodeGenerator/GRAMMAR.md` for the KEBNF model, cursor/builder conventions, and existing code-gen patterns.
 
 ### OpenAPI-based generation: the `PrimitiveConstraint[Request].value` rule
 
@@ -115,7 +115,7 @@ The `OpenApi*Generator`s read `Resources/ptc-25-02-30.json` and emit the PSM DTO
 
 - anything under `SysML2.NET.Serializer.TextualNotation/Writers/` (hand-coded partials, `AutoGenTextualNotationBuilder/*.cs`, `TextualNotationValidationExtensions.cs`, membership/string/cursor helpers)
 - anything under `SysML2.NET/LexicalRules/` (including `AutoGenLexicalRules/*.cs`)
-- `RulesHelper.cs` and any `Templates/Uml/*.hbs` emitting textual-notation or lexical-rules code
+- `RulesHelper.cs`, `RuleProcessor*.cs`, `RuleGenerationContext.cs`, `RuleQueryUtilities.cs`, `GuardedBodyItemRuleAnalysis.cs`, `NoTargetRuleResolver.cs` (all in `SysML2.NET.CodeGenerator/HandleBarHelpers/`) and any `Templates/Uml/*.hbs` emitting textual-notation or lexical-rules code
 
 Author and reviewer both re-ground in `SysML2.NET.CodeGenerator/GRAMMAR.md`, `Resources/SysML-textual-bnf.kebnf` / `Resources/KerML-textual-bnf.kebnf`, and the rule's `<para>{…}</para>` XML doc on the generated sibling method. The agent enforces the `Move()` ↔ `+=` Golden Rule, EBNF quantifier semantics (`?` → single `if`; `*` → `while`; `+` → emit-once then loop), correct runtime type discriminators, absence of greedy-builder element drops, and consistency with the grammar rule. Reviewer passes have caught real bugs that no existing test would have failed on.
 

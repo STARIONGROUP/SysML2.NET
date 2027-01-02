@@ -9,6 +9,7 @@
 
 namespace SysML2.NET.CodeGenerator.Grammar
 {
+    using System;
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
@@ -31,14 +32,36 @@ namespace SysML2.NET.CodeGenerator.Grammar
         /// <exception cref="FileNotFoundException">If the <paramref name="fileUri"/> does not locate an existing <see cref="File"/></exception>
         public static TextualNotationSpecification LoadTextualNotationSpecification(string fileUri)
         {
+            return Load(fileUri, GrammarErrata.ApplyProductions);
+        }
+
+        /// <summary>
+        /// Loads the <see cref="TextualNotationSpecification" /> a reader is generated from, which admits
+        /// the notation the reader corrections of <see cref="GrammarErrata" /> add.
+        /// </summary>
+        /// <param name="fileUri">The string uri that locates the KEBNF file to load</param>
+        /// <returns>The loaded <see cref="TextualNotationSpecification"/></returns>
+        /// <exception cref="FileNotFoundException">If the <paramref name="fileUri"/> does not locate an existing <see cref="File"/></exception>
+        public static TextualNotationSpecification LoadReaderTextualNotationSpecification(string fileUri)
+        {
+            return Load(fileUri, GrammarErrata.ApplyReaderProductions);
+        }
+
+        /// <summary>
+        /// Loads a <see cref="TextualNotationSpecification" /> from the corrected text of a KEBNF file.
+        /// </summary>
+        /// <param name="fileUri">The string uri that locates the KEBNF file to load</param>
+        /// <param name="correct">The corrections to apply to the text of the file.</param>
+        /// <returns>The loaded <see cref="TextualNotationSpecification"/></returns>
+        /// <exception cref="FileNotFoundException">If the <paramref name="fileUri"/> does not locate an existing <see cref="File"/></exception>
+        private static TextualNotationSpecification Load(string fileUri, Func<string, string> correct)
+        {
             if (!File.Exists(fileUri))
             {
                 throw new FileNotFoundException("File not found", fileUri);
             }
-            
-            // The KEBNF files are OMG source and are never edited, so a defective production is corrected
-            // here, on the way into the parser — see GrammarErrata.ApplyProductions.
-            var stream = CharStreams.fromString(GrammarErrata.ApplyProductions(File.ReadAllText(fileUri)));
+
+            var stream = CharStreams.fromString(correct(File.ReadAllText(fileUri)));
             var lexer = new kebnfLexer(stream);
             var tokens = new CommonTokenStream(lexer);
             var parser = new kebnfParser(tokens);

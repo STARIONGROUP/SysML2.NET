@@ -100,6 +100,7 @@ namespace SysML2.NET.Semantics.Tests.Implied
             {
                 // No Redefinition rule is registered yet, so none is produced.
                 Assert.That(provider.GetImpliedRedefinitions(this.variant), Is.Empty);
+                Assert.That(provider.GetImpliedRedefinitions(this.variant), Is.SameAs(provider.GetImpliedRedefinitions(this.variant)));
                 Assert.That(() => provider.GetImpliedRedefinitions(null), Throws.TypeOf<ArgumentNullException>());
             }
         }

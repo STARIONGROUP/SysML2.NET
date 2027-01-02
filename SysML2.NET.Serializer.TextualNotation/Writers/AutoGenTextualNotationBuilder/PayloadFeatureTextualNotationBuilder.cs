@@ -32,8 +32,20 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
         /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
         public static void BuildFlowPayloadFeature(SysML2.NET.Core.POCO.Kernel.Interactions.IPayloadFeature poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
         {
-            FeatureTextualNotationBuilder.BuildPayloadFeature(poco, writerContext, stringBuilder);
+            FeatureTextualNotationBuilder.BuildSysMLPayloadFeature(poco, writerContext, stringBuilder);
 
+        }
+
+        /// <summary>
+        /// Builds the Textual Notation string for the rule PayloadFeature when KerML is written
+        /// <para>PayloadFeature=IdentificationPayloadFeatureSpecializationPartValuePart?|IdentificationValuePart|ownedRelationship+=OwnedFeatureTyping(ownedRelationship+=OwnedMultiplicity)?|ownedRelationship+=OwnedMultiplicityownedRelationship+=OwnedFeatureTyping</para>
+        /// </summary>
+        /// <param name="poco">The <see cref="SysML2.NET.Core.POCO.Kernel.Interactions.IPayloadFeature" /> from which the rule should be build</param>
+        /// <param name="writerContext">The <see cref="TextualNotationWriterContext" /> providing the serialization context for the current <paramref name="poco"/></param>
+        /// <param name="stringBuilder">The <see cref="IndentedStringBuilder" /> that accumulates the entire textual notation with indentation</param>
+        public static void BuildKerMLPayloadFeature(SysML2.NET.Core.POCO.Kernel.Interactions.IPayloadFeature poco, TextualNotationWriterContext writerContext, IndentedStringBuilder stringBuilder)
+        {
+            BuildPayloadFeatureHandCoded(poco, writerContext, stringBuilder);
         }
     }
 }

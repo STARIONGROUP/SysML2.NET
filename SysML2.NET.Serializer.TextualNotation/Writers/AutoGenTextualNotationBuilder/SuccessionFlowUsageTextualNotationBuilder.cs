@@ -35,7 +35,7 @@ namespace SysML2.NET.Serializer.TextualNotation.Writers
             OccurrenceUsageTextualNotationBuilder.BuildOccurrenceUsagePrefix(poco, writerContext, stringBuilder);
             stringBuilder.Append("succession ");
             stringBuilder.Append("flow ");
-            FlowUsageTextualNotationBuilder.BuildFlowDeclaration(poco, writerContext, stringBuilder);
+            FlowUsageTextualNotationBuilder.BuildSysMLFlowDeclaration(poco, writerContext, stringBuilder);
             TypeTextualNotationBuilder.BuildDefinitionBody(poco, writerContext, stringBuilder);
 
         }

@@ -13,6 +13,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
     using System.Linq;
 
+    using SysML2.NET.CodeGenerator.Grammar;
     using SysML2.NET.CodeGenerator.Grammar.Model;
 
     using uml4net.CommonStructure;
@@ -59,6 +60,16 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         public TextualNotationRule FindRule(string ruleName)
         {
             return this.AllRules.SingleOrDefault(x => x.RuleName == ruleName);
+        }
+
+        /// <summary>
+        /// Queries the name of the method that builds a rule.
+        /// </summary>
+        /// <param name="ruleName">The name of the rule in the combined specification.</param>
+        /// <returns>The name of the method, which states the language when each language has a method of its own.</returns>
+        public string QueryBuilderMethodName(string ruleName)
+        {
+            return GrammarCombiner.QueryBuilderMethodName(ruleName, this.AllRules);
         }
 
         /// <summary>

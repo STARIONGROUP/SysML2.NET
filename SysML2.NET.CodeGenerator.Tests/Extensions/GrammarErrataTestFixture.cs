@@ -53,6 +53,15 @@ namespace SysML2.NET.CodeGenerator.Tests.Extensions
                 Assert.That(GrammarErrata.ApplyProductions(corrected), Is.EqualTo(corrected));
             }
 
+            const string typeFeaturingOriginal = "TypeFeaturingPart : Feature =\r\n    'featured' 'by' ownedRelationship += OwnedTypeFeaturing\r\n    ( ',' ownedTypeFeaturing += OwnedTypeFeaturing )*";
+            const string featureInvertingOriginal = "    'of'\r\n    ( invertingFeature = [QualifiedName]\r\n    | ownedRelatedElement += OwnedFeatureChain\r\n      { ownedRelatedElement += invertingFeature }\r\n    )";
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(GrammarErrata.ApplyProductions(typeFeaturingOriginal), Does.Contain("( ',' ownedRelationship += OwnedTypeFeaturing )*").And.Not.Contain("ownedTypeFeaturing"));
+                Assert.That(GrammarErrata.ApplyProductions(featureInvertingOriginal), Does.Contain("| invertingFeature = OwnedFeatureChain").And.Not.Contain("| ownedRelatedElement += OwnedFeatureChain"));
+            }
+
             // The correction is applied verbatim wherever it appears, leaving surrounding text intact.
             var embedded = GrammarErrata.ApplyProductions($"// leading\r\n{CaseBodyItemOriginal}\r\n// trailing");
 
@@ -127,6 +136,41 @@ namespace SysML2.NET.CodeGenerator.Tests.Extensions
                 Assert.That(unapplied, Is.Not.Null);
                 Assert.That(unapplied.All(erratum => !string.IsNullOrWhiteSpace(erratum.RuleName)), Is.True);
                 Assert.That(unapplied.All(erratum => !string.IsNullOrWhiteSpace(erratum.Justification)), Is.True);
+            }
+        }
+
+        [Test]
+        public void VerifyApplyReaderProductions()
+        {
+            const string satisfyOriginal = "OccurrenceUsagePrefix 'assert' ( isNegated ?= 'not' ) 'satisfy'";
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(GrammarErrata.ApplyReaderProductions(null), Is.Null);
+                Assert.That(GrammarErrata.ApplyReaderProductions(string.Empty), Is.Empty);
+                Assert.That(GrammarErrata.ApplyReaderProductions("   "), Is.EqualTo("   "));
+                Assert.That(GrammarErrata.ApplyReaderProductions("Foo : Bar =\r\n      Baz"), Is.EqualTo("Foo : Bar =\n      Baz"));
+                Assert.That(GrammarErrata.ApplyReaderProductions(satisfyOriginal), Is.EqualTo("OccurrenceUsagePrefix 'assert'? ( isNegated ?= 'not' )? 'satisfy'"));
+                Assert.That(GrammarErrata.ApplyReaderProductions("DefaultReferenceUsage : ReferenceUsage =\r\n    RefPrefix Usage"), Does.Contain("( isEnd ?= 'end' | RefPrefix ) Usage"));
+                Assert.That(GrammarErrata.ApplyReaderProductions(CaseBodyItemOriginal), Does.Contain("CalculationBodyItem"));
+                Assert.That(GrammarErrata.ApplyProductions(satisfyOriginal), Is.EqualTo(satisfyOriginal));
+            }
+        }
+
+        [Test]
+        public void VerifyQueryUnappliedReaderErrata()
+        {
+            var textualRulesFolder = Path.Combine(TestContext.CurrentContext.TestDirectory, "datamodel");
+
+            GrammarLoader.LoadReaderTextualNotationSpecification(Path.Combine(textualRulesFolder, "KerML-textual-bnf.kebnf"));
+            GrammarLoader.LoadReaderTextualNotationSpecification(Path.Combine(textualRulesFolder, "SysML-textual-bnf.kebnf"));
+
+            var unapplied = GrammarErrata.QueryUnappliedReaderErrata();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(unapplied.Select(erratum => erratum.RuleName), Is.Empty);
+                Assert.That(GrammarErrata.QueryUnappliedErrata().Select(erratum => erratum.RuleName), Is.Empty);
             }
         }
 

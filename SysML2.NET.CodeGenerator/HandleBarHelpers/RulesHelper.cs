@@ -15,6 +15,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
     using HandlebarsDotNet;
 
+    using SysML2.NET.CodeGenerator.Grammar;
     using SysML2.NET.CodeGenerator.Grammar.Model;
 
     using uml4net.CommonStructure;
@@ -55,6 +56,45 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                 return arguments[1] is not IReadOnlySet<string> unreachableRuleNames
                     ? throw new ArgumentException("RulesHelper.IsRuleUnreachable expects a set of unreachable rule names as second argument")
                     : unreachableRuleNames.Contains(ruleName);
+            });
+
+            handlebars.RegisterHelper("RulesHelper.HasKerMLVariant", (_, arguments) =>
+            {
+                if (arguments.Length != 2 || arguments[0] is not TextualNotationRule rule || arguments[1] is not List<TextualNotationRule> rulesOfTheBuilder)
+                {
+                    throw new ArgumentException("RulesHelper.HasKerMLVariant expects a TextualNotationRule and the list of TextualNotationRule of its builder");
+                }
+
+                return GrammarCombiner.HasKerMLVariant(rule.RuleName, rulesOfTheBuilder);
+            });
+
+            handlebars.RegisterHelper("RulesHelper.WriteBuilderMethodName", (writer, _, arguments) =>
+            {
+                if (arguments.Length != 2 || arguments[0] is not TextualNotationRule rule || arguments[1] is not List<TextualNotationRule> allRules)
+                {
+                    throw new ArgumentException("RulesHelper.WriteBuilderMethodName expects a TextualNotationRule and the list of every TextualNotationRule");
+                }
+
+                writer.WriteSafeString(GrammarCombiner.QueryBuilderMethodName(rule.RuleName, allRules));
+            });
+
+            handlebars.RegisterHelper("RulesHelper.WriteRuleSummary", (writer, _, arguments) =>
+            {
+                if (arguments.Length != 2 || arguments[0] is not TextualNotationRule rule || arguments[1] is not List<TextualNotationRule> allRules)
+                {
+                    throw new ArgumentException("RulesHelper.WriteRuleSummary expects a TextualNotationRule and the list of every TextualNotationRule");
+                }
+
+                var sourceRuleName = GrammarCombiner.QuerySourceRuleName(rule.RuleName);
+
+                var condition = rule.RuleName switch
+                {
+                    _ when sourceRuleName != rule.RuleName => " when KerML is written",
+                    _ when GrammarCombiner.HasKerMLVariant(rule.RuleName, allRules) => " when SysML is written",
+                    _ => string.Empty
+                };
+
+                writer.WriteSafeString($"Builds the Textual Notation string for the rule {sourceRuleName}{condition}");
             });
 
             handlebars.RegisterHelper("RulesHelper.ContainsAnyDispatcherRules", (_, arguments) =>
@@ -101,7 +141,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
                     ruleGenerationContext.AllRules.AddRange(allRules);
 
                     var isOperatorExpressionRule = IsOperatorExpressionRule(umlClass);
-                    var isOwnedExpressionRule = string.Equals(textualRule.RuleName, "OwnedExpression", StringComparison.Ordinal);
+                    var isOwnedExpressionRule = string.Equals(GrammarCombiner.QuerySourceRuleName(textualRule.RuleName), "OwnedExpression", StringComparison.Ordinal);
                     var isInlineBraceBodyRule = IsInlineBraceBodyRule(textualRule);
 
                     if (isOwnedExpressionRule)
@@ -134,7 +174,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
 
                     if (RequiresHandCodedBody(textualRule.RuleName))
                     {
-                        writer.WriteSafeString($"Build{textualRule.RuleName}HandCoded(poco, writerContext, stringBuilder);{Environment.NewLine}");
+                        writer.WriteSafeString($"Build{GrammarCombiner.QuerySourceRuleName(textualRule.RuleName)}HandCoded(poco, writerContext, stringBuilder);{Environment.NewLine}");
                     }
                     else
                     {
@@ -186,7 +226,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         /// <returns><c>true</c> when the codegen should delegate the entire body.</returns>
         private static bool RequiresHandCodedBody(string ruleName)
         {
-            return string.Equals(ruleName, "FunctionOperationExpression", StringComparison.Ordinal);
+            return string.Equals(GrammarCombiner.QuerySourceRuleName(ruleName), "FunctionOperationExpression", StringComparison.Ordinal);
         }
 
         /// <summary>
@@ -198,7 +238,7 @@ namespace SysML2.NET.CodeGenerator.HandleBarHelpers
         /// drops in favour of SysML's unrelated FlowDeclaration : FlowUsage, taking with it the
         /// merged grammar's only textual reference to PayloadFeatureMember.
         /// </summary>
-        public static readonly IReadOnlySet<string> HandCodedReachableRuleNames = new HashSet<string> { "PayloadFeatureMember" };
+        public static readonly IReadOnlySet<string> HandCodedReachableRuleNames = new HashSet<string> { "PayloadFeatureMember", GrammarCombiner.KerMLVariantPrefix + "PayloadFeatureMember" };
 
         /// <summary>
         /// Determines whether <paramref name="rule"/> targets an <c>IOperatorExpression</c>
