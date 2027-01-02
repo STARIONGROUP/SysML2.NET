@@ -9,3 +9,8 @@ This product includes files of the Apollo 11 SysML v2 Model (https://github.com/
 release 1.0.0, commit ab921aeb, Copyright (c) 2026 AIRBUS and its affiliates, in the folder
 SySML2.NET.REST.Conformance.Tests/Scenarios/Data/Apollo11. They are licensed under the Mozilla Public License,
 Version 2.0, and not under the Apache License, Version 2.0. See LICENSE.md and README.md in that folder.
+
+This product includes files of the Apollo 11 SysML v2 Model (https://github.com/airbus/apollo-11-sysml-v2),
+release 1.1.0, commit e430b21e, Copyright (c) 2026 AIRBUS and its affiliates, in the folder
+SysML2.NET.Serializer.TextualNotation.Tests/Models/Apollo11. They are licensed under the Mozilla Public License,
+Version 2.0, and not under the Apache License, Version 2.0. See LICENSE.md and README.md in that folder.

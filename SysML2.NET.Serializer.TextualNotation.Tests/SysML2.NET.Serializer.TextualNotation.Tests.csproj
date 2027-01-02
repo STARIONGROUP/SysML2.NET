@@ -49,6 +49,9 @@
         <Content Include="..\SysML2.NET.Serializer.Xmi.Tests\Resources\**\*.kermlx" Link="Resources\%(RecursiveDir)%(Filename)%(Extension)">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
+        <Content Include="..\Resources\sysml.library.kpar\*.kpar" Link="Library\%(Filename)%(Extension)">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
     </ItemGroup>
 
     <ItemGroup>
@@ -57,6 +60,9 @@
       </None>
       <None Update="Expected\**\*.sysml">
         <CopyToOutputDirectory>Always</CopyToOutputDirectory>
+      </None>
+      <None Update="Models\**\*.sysml">
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       </None>
     </ItemGroup>
 

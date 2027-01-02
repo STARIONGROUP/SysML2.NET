@@ -95,6 +95,20 @@ namespace SysML2.NET.Serializer.TextualNotation.Tests.Writers
         }
 
         [Test]
+        public void Write_WithOptions_WritesTheFormThatIsAskedFor()
+        {
+            var model = new TextualNotationReader().Read("attribute a; attribute b; attribute c; attribute d = a or b and c; state def S { state s; transition first s then t; state t; }", TextualNotationLanguage.SysML).Root;
+            var writer = new TextualNotationWriter();
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(writer.Write(model), Does.Contain("a or (b and c)").And.Not.Contain("transition s"));
+                Assert.That(writer.Write(model, new TextualNotationWriterOptions { EmitOperatorParentheses = false }), Does.Contain("a or b and c"));
+                Assert.That(writer.Write(model, new TextualNotationWriterOptions { TransitionSourceNotation = TransitionSourceNotation.AsRecorded }), Does.Contain("transition s then t;"));
+            }
+        }
+
+        [Test]
         public void Write_WithFixedLibraries_GivesTheSameTextAsWithout()
         {
             var libraryPackage = (Package)this.library.ownedMember[0];
